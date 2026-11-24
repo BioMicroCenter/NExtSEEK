@@ -12,7 +12,11 @@ from typing import Callable
 
 COMMON_TOKENS: tuple[str, ...] = (
     "fastq_stem", "run_date", "gex_name", "row_name", "nextseek_user", "lab",
-    "genome_path", "gtf_path", "file_stem")
+    "genome_path", "genome_name", "gtf_path", "file_stem")
+
+#: Tokens whose value the run itself supplies (read from its params), so a chat
+#: answer may not fill them (`answers.run_sourced_attributes`), like a `$` ref.
+RUN_SOURCED_TOKENS: frozenset[str] = frozenset({"genome_name"})
 
 PIPELINE_TOKENS: dict[str, tuple[str, ...]] = {
     "differentialabundance": (

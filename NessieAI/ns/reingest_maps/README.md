@@ -396,7 +396,8 @@ does not apply to its tables (they are `.txt`) and chipseq's MultiQC 1.23 does: 
 table files at all, only plot data and `multiqc_data.json`, which the harvest does not read.
 Both maps set `replicate_samples`, so each replicate's own D.SEQ takes the QC backfill; only
 lanes of one replicate, a multi-run sample, get none (`mapper._NO_BACKFILL`), as in every
-pipeline. Where each value comes from (owner's ruling of 2026-10-30 on the peak-quality
+pipeline, unless every lane resolved to the same one D.SEQ (`multirun_one_parent`), which
+then takes it. Where each value comes from (owner's ruling of 2026-10-30 on the peak-quality
 metrics: a peak set's own on its peak row, A.ATAC for atacseq and A.CHRM for chipseq, a library's on its D.SEQ):
 
 | Attribute | Row | atacseq 2.1.2 | chipseq 2.1.0 |

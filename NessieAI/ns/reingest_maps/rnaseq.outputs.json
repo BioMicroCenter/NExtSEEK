@@ -33,7 +33,7 @@
       "attributes": { "DataType": "BAM",
                       "Name": "@fastq_stem", "Scientist": "@nextseek_user",
                       "SampleCreationDate": "@run_date",
-                      "Aligner": "$params.aligner", "Genome": "$params.genome",
+                      "Aligner": "$params.aligner", "Genome": "@genome_name",
                       "Software": "$software_versions.star" } },
 
     { "id": "gene_counts", "candidates": ["{star_salmon,star_rsem}/*.merged.gene_counts.tsv", "{salmon,kallisto}/*.merged.gene_counts.tsv"],
@@ -49,7 +49,7 @@
     "PipelineVersion":      "$pipeline.version",
     "Aligner":              "$params.aligner",
     "Pseudo_Aligner":       "$params.pseudo_aligner",
-    "ReferenceGenome":      "$params.genome",
+    "ReferenceGenome":      "@genome_name",
     "Link_ReferenceGenome": "@genome_path",
     "AnnotationGTF":        "@gtf_path",
     "Link_GTF":             "@gtf_path",

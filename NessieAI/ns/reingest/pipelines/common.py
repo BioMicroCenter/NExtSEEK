@@ -165,6 +165,38 @@ def _computed_genome_path(run_manifest, sample, context) -> str | None:
     return _redact_reference_path((run_manifest.params or {}).get("fasta"))
 
 
+#: A genome assembly name as it appears in a reference FASTA's file name: Ensembl
+#: ("Mus_musculus.GRCm39.dna.primary_assembly.fa"), GENCODE ("GRCh38.primary_
+#: assembly.genome.fa") and UCSC ("mm39.fa") all carry it as one dot-separated part.
+_ASSEMBLY = re.compile(
+    r"^(GRC[a-z]\d+(\.p\d+)?|T2T-CHM13(v\d+(\.\d+)?)?|CHM13(v\d+(\.\d+)?)?"
+    r"|hg\d+|mm\d+|rn\d+|danRer\d+|dm\d+|ce\d+|sacCer\d+|galGal\d+|susScr\d+)$")
+
+
+def _computed_genome_name(run_manifest, sample, context) -> str | None:
+    """The reference assembly: `params.genome` when the run named one (an iGenomes
+    key such as "GRCh38"), else the assembly in `params.fasta`'s file name
+    ("GRCm39" from ".../Mus_musculus.GRCm39.dna.primary_assembly.fa"). None when
+    neither says it, never a guess: a custom FASTA with no assembly in its name
+    stays blank for the curator."""
+    params = run_manifest.params or {}
+    genome = str(params.get("genome") or "").strip()
+    if genome:
+        return genome
+    fasta = os.path.basename(str(params.get("fasta") or "").strip())
+    for suffix in (".gz", ".fa", ".fasta", ".fna"):
+        if fasta.endswith(suffix):
+            fasta = fasta[: -len(suffix)]
+    parts = fasta.split(".")
+    for i, part in enumerate(parts):
+        if _ASSEMBLY.match(part):
+            # "GRCh38.p14" is split by the dot; keep the patch level with it.
+            if i + 1 < len(parts) and re.fullmatch(r"p\d+", parts[i + 1]):
+                return f"{part}.{parts[i + 1]}"
+            return part
+    return None
+
+
 def _computed_gtf_path(run_manifest, sample, context) -> str | None:
     """`params.gtf`, with the identifying leading path removed."""
     return _redact_reference_path((run_manifest.params or {}).get("gtf"))
@@ -233,6 +265,7 @@ COMPUTED = {
     "nextseek_user": _computed_nextseek_user,
     "lab": _computed_lab,
     "genome_path": _computed_genome_path,
+    "genome_name": _computed_genome_name,
     "gtf_path": _computed_gtf_path,
     "file_stem": _computed_file_stem,
 }

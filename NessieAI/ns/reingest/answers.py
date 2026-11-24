@@ -25,6 +25,7 @@ import os
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
+from NessieAI.ns.reingest.pipelines import RUN_SOURCED_TOKENS
 from NessieAI.ns.reingest import mapper
 from NessieAI.ns.reingest.mapper import ORIGIN_CURATOR, ORIGIN_MAP, MappedAttribute
 from NessieAI.ns.reingest_qa import _value_missing, group_members_for_label
@@ -119,7 +120,8 @@ def run_sourced_attributes(pipeline_map, approved_rules, sample_type: str) -> fr
 
     Derived from the map, so an attribute added to a map later is unwritable
     from chat by default. A ``@computed`` value (the session user, the run
-    date, a name ordinal) is not a measurement and is not included.
+    date, a name ordinal) is not a measurement and is not included, except the
+    tokens read from the run (``pipelines.RUN_SOURCED_TOKENS``).
 
     Pass the map ``maps.effective`` returned for the run's version: a rule
     that only a version override adds is otherwise missing here. Counted, for
@@ -142,7 +144,9 @@ def run_sourced_attributes(pipeline_map, approved_rules, sample_type: str) -> fr
         provenance = pipeline_map.provenance_attributes if rule.include_provenance else {}
         merged = {**pipeline_map.row_defaults, **provenance, **rule.attributes}
         out |= {name for name, value in merged.items()
-                if isinstance(value, str) and value.startswith("$")}
+                if isinstance(value, str) and (
+                    value.startswith("$")
+                    or (value.startswith("@") and value[1:] in RUN_SOURCED_TOKENS))}
         if rule.primary_data:
             out |= set(_PRIMARY)
         if rule.companions or (rule.primary_data and len(rule.candidates) > 1):

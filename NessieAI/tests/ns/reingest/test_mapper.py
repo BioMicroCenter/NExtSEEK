@@ -234,6 +234,25 @@ def test_a_multirun_sample_whose_rows_resolve_ships_a_child_with_the_joined_pare
     assert gex.attributes["Parent"].value == "D.SEQ-LANE-1;D.SEQ-LANE-2"
 
 
+def test_a_multirun_sample_with_one_parent_takes_the_qc_backfill():
+    # Every row of the sample resolved to the same D.SEQ (harvest.py promotes
+    # it): its merged QC belongs to that one record, so the D.SEQ backfill
+    # row is written, and the children name it as their single Parent.
+    run = _run(metrics={"star-uniquely_mapped_percent": 91.4})
+    run.samples[0].uid_resolution = manifest.RESOLUTION_MULTIRUN_ONE_PARENT
+    run.samples[0].d_seq_uid = "D.SEQ-ONE"
+    run.samples[0].d_seq_uid_multirun = []
+    run.samples[0].parent_sample_type = "D.SEQ"
+    result = mapper.apply(run, maps.load("rnaseq"))
+    dseq = [r for r in result.rows if r.sample_type == "D.SEQ"]
+    assert len(dseq) == 1
+    assert dseq[0].attributes["MappedPercent"].value in (91.4, "91.4")
+    aln = next(r for r in result.rows if r.sample_type == "A.ALN")
+    assert aln.attributes["Parent"].value == "D.SEQ-ONE"
+    gex = next(r for r in result.rows if r.sample_type == "A.GEX")
+    assert gex.attributes["Parent"].value == "D.SEQ-ONE"
+
+
 def test_a_multirun_samples_partial_parent_list_ships_as_is():
     # Only one of two contributing rows resolved (see uid_resolve's own
     # partial-resolution tests) -- the child ships with exactly that partial
@@ -2188,3 +2207,37 @@ def test_a_url_run_dir_keeps_its_scheme_in_the_data_file_links():
     assert mapper.run_file_path(run, "preprocessing/S1.cram") == "s3://bucket/sarek/results-1/test_full/preprocessing/S1.cram"
     run.run_dir = "/net/cluster/runs/r/"
     assert mapper.run_file_path(run, "./x/../y.bam") == "/net/cluster/runs/r/y.bam"
+
+
+# --- @genome_name: params.genome, else the assembly in params.fasta's name ---
+
+def test_genome_falls_back_to_the_assembly_in_the_fasta_name():
+    run = _run(params={"aligner": "star_salmon", "genome": None,
+                       "fasta": "/net/x/Genomes/mm39_ens113/Mus_musculus.GRCm39.dna.primary_assembly.fa"})
+    result = mapper.apply(run, maps.load("rnaseq"))
+    aln = next(r for r in result.rows if r.sample_type == "A.ALN")
+    gex = next(r for r in result.rows if r.sample_type == "A.GEX")
+    assert aln.attributes["Genome"].value == "GRCm39"
+    assert gex.attributes["ReferenceGenome"].value == "GRCm39"
+
+
+def test_a_named_genome_wins_over_the_fasta_name():
+    run = _run(params={"aligner": "star_salmon", "genome": "GRCh38",
+                       "fasta": "/refs/Mus_musculus.GRCm39.dna.primary_assembly.fa"})
+    aln = next(r for r in mapper.apply(run, maps.load("rnaseq")).rows if r.sample_type == "A.ALN")
+    assert aln.attributes["Genome"].value == "GRCh38"
+
+
+def test_genome_name_reads_gencode_ucsc_and_patch_levels():
+    from NessieAI.ns.reingest.pipelines import common
+    def name(fasta):
+        return common._computed_genome_name(_run(params={"fasta": fasta}), None, None)
+    assert name("/r/GRCh38.primary_assembly.genome.fa.gz") == "GRCh38"
+    assert name("/r/mm39.fa") == "mm39"
+    assert name("/r/Homo_sapiens.GRCh38.p14.dna.toplevel.fa") == "GRCh38.p14"
+
+
+def test_a_fasta_with_no_assembly_in_its_name_leaves_genome_blank():
+    run = _run(params={"aligner": "star_salmon", "fasta": "/refs/my_transgenes_fixed.fasta"})
+    aln = next(r for r in mapper.apply(run, maps.load("rnaseq")).rows if r.sample_type == "A.ALN")
+    assert "Genome" not in aln.attributes

@@ -547,8 +547,55 @@ def test_a_multirun_samples_two_rows_resolving_to_the_same_parent_is_not_partial
         str(root), lookup_by_fastq=lambda p, types=None: ["D.SEQ-SAME-RECORD"])
 
     sample = next(s for s in got.samples if s.nfcore_sample == "S1")
-    assert sample.d_seq_uid_multirun == ["D.SEQ-SAME-RECORD"]
     assert not any("S1" in w and "partial" in w for w in got.warnings)
+    # ...and with every row on that one record, the sample has exactly one
+    # parent, so it takes it as its single parent (and the QC backfill).
+    assert sample.uid_resolution == manifest.RESOLUTION_MULTIRUN_ONE_PARENT
+    assert sample.d_seq_uid == "D.SEQ-SAME-RECORD"
+    assert sample.d_seq_uid_multirun == []
+
+
+def test_a_multirun_sample_with_one_parent_gets_its_parent_type(tmp_path):
+    root = tmp_path / "run"
+    _minimal_run(root)
+    _multirun_samplesheet(root)
+
+    got = harvest.harvest_local(
+        str(root), lookup_by_fastq=lambda p, types=None: ["D.SEQ-SAME-RECORD"],
+        sample_type_lookup=lambda uids: {u: "D.SEQ" for u in uids})
+
+    sample = next(s for s in got.samples if s.nfcore_sample == "S1")
+    assert sample.parent_sample_type == "D.SEQ"
+
+
+def test_a_multirun_sample_with_one_parent_but_an_unresolved_row_stays_multirun(tmp_path):
+    # One row resolved, the other did not: the partial list is not promoted,
+    # even though it names a single D.SEQ.
+    root = tmp_path / "run"
+    _minimal_run(root)
+    _multirun_samplesheet(root)
+    mapping = {"/net/cluster/fastq/S1_L001_R1.fastq.gz": ["D.SEQ-LANE-1"]}
+
+    got = harvest.harvest_local(str(root), lookup_by_fastq=lambda p, types=None: mapping.get(p, []))
+
+    sample = next(s for s in got.samples if s.nfcore_sample == "S1")
+    assert sample.uid_resolution == manifest.RESOLUTION_MULTIRUN
+    assert sample.d_seq_uid is None
+
+
+def test_a_multirun_sample_with_an_ambiguous_row_stays_multirun(tmp_path):
+    # A row matching two D.SEQ resolves to nothing, so not every row resolved.
+    root = tmp_path / "run"
+    _minimal_run(root)
+    _multirun_samplesheet(root)
+    mapping = {"/net/cluster/fastq/S1_L001_R1.fastq.gz": ["D.SEQ-LANE-1"],
+               "/net/cluster/fastq/S1_L002_R1.fastq.gz": ["D.SEQ-LANE-1", "D.SEQ-OTHER"]}
+
+    got = harvest.harvest_local(str(root), lookup_by_fastq=lambda p, types=None: mapping.get(p, []))
+
+    sample = next(s for s in got.samples if s.nfcore_sample == "S1")
+    assert sample.uid_resolution == manifest.RESOLUTION_MULTIRUN
+    assert sample.d_seq_uid is None
 
 
 # ---------------------------------------------------------------------------

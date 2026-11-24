@@ -57,11 +57,15 @@ _NO_CHILD_ROW = {
 # `sample.d_seq_uid` stays None for it by construction (see manifest.py) --
 # its (possibly several, possibly partial) parents live in
 # `sample.d_seq_uid_multirun` instead, and are joined separately wherever
-# this set is checked (`_per_sample_rows`, `_per_run_row`).
+# this set is checked (`_per_sample_rows`, `_per_run_row`). A multi-run sample
+# whose rows ALL resolved to one D.SEQ is RESOLUTION_MULTIRUN_ONE_PARENT
+# instead (harvest.py): it has that single parent, so it is in this set and
+# not in `_NO_BACKFILL`.
 _HAS_PARENT = {
     manifest.RESOLUTION_LAUNCH_RECORD,
     manifest.RESOLUTION_FASTQ_EXACT,
     manifest.RESOLUTION_FASTQ_BASENAME,
+    manifest.RESOLUTION_MULTIRUN_ONE_PARENT,
 }
 
 

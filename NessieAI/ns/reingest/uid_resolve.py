@@ -26,7 +26,10 @@ the single figure it reports cannot honestly be attributed to any one
 contributing D.SEQ. This is a measurement limit, not an identity one:
 analysis children can still cite every contributing D.SEQ as `Parent` (see
 the fourth element `resolve()` returns, below), but the QC backfill cannot
-pick one.
+pick one. The one exception is decided in harvest.py, which knows the row
+count: when every contributing row resolved, all to the same D.SEQ, there is
+only one record the figure can belong to, and the sample becomes
+RESOLUTION_MULTIRUN_ONE_PARENT with that D.SEQ as its single parent.
 """
 from __future__ import annotations
 

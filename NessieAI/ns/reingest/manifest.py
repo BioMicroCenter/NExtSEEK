@@ -17,6 +17,10 @@ RESOLUTION_FASTQ_EXACT = "fastq_path_exact"
 RESOLUTION_FASTQ_BASENAME = "fastq_basename"
 RESOLUTION_AMBIGUOUS = "ambiguous"
 RESOLUTION_MULTIRUN = "multirun"
+# A multi-run sample every one of whose samplesheet rows resolved to the same
+# single D.SEQ (one record listing all the FASTQs): `d_seq_uid` is that D.SEQ,
+# `d_seq_uid_multirun` stays empty, and it takes the QC backfill (harvest.py).
+RESOLUTION_MULTIRUN_ONE_PARENT = "multirun_one_parent"
 RESOLUTION_UNRESOLVED = "unresolved"
 
 RUN_COMPLETE = "complete"

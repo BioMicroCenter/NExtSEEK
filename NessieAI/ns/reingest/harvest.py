@@ -633,6 +633,14 @@ def harvest_local(root: str, *, inventory=None, lookup_by_fastq=None,
                     f"{name}: multi-run sample resolved {resolved_rows} of "
                     f"{row_counts[name]} contributing D.SEQ parents; Parent "
                     "will be a partial list")
+            elif resolved_rows == row_counts[name] and len(parents) == 1:
+                # Every contributing row resolved, and all to the SAME D.SEQ:
+                # one library sequenced more than once, with every FASTQ on one
+                # record. nf-core's merged QC then has exactly one record it can
+                # belong to, so the sample takes that single parent (and with it
+                # the QC backfill) instead of staying multi-run. Two or more
+                # distinct D.SEQ, or any row unresolved, stays MULTIRUN.
+                uid, how, parents = parents[0], manifest.RESOLUTION_MULTIRUN_ONE_PARENT, ()
         metrics = {**_module_metrics(name, module_tables),
                    **_sample_file_metrics(base, name, pipeline_map, read, sources),
                    **_sample_metrics(name, stats, sample_names=set(row_counts),

@@ -1500,6 +1500,7 @@ def _foreign_run_evidence(run_manifest, user):
 _HOW_MATCHED = {
     "fastq_path_exact": "by the full read path",
     "fastq_basename": "by the read file name only",
+    "multirun_one_parent": "every run of this sample matched this one D.SEQ",
 }
 
 
