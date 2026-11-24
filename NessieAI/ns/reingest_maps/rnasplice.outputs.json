@@ -16,6 +16,7 @@
       "primary_data": true,
       "companions": [{"glob": "{star,star_salmon}/*_sorted.bam.bai"}],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "BAM",
         "Name": "@fastq_stem",
         "Scientist": "@nextseek_user",
@@ -33,6 +34,7 @@
       "primary_data": true,
       "include_provenance": true,
       "attributes": {
+        "Protocol": "@protocol_sop",
         "Matrix": "gene_counts",
         "Name": "@gex_name",
         "Scientist": "@nextseek_user",
@@ -59,7 +61,7 @@
       "datatype": "string", "provenance": "seed"
     },
     "Genome": {
-      "from": "$params.genome", "target": "D.SEQ", "datatype": "string",
+      "from": "@genome_name", "target": "D.SEQ", "datatype": "string",
       "provenance": "seed"
     },
     "GCPercent": {"from": "fastqc-percent_gc", "target": "D.SEQ", "datatype": "number", "alternates": ["fastqc-percent_gc@R1", "FastQC_mqc-generalstats-fastqc-percent_gc", "FastQC_mqc-generalstats-fastqc-percent_gc@R1"], "note": "FastQC on the raw reads; single-end runs write it on the sample row, paired-end on <sample>_1 (@R1). 2.0.0's MultiQC 1.35 spells it fastqc-, 1.0.4's MultiQC 1.18 FastQC_mqc-generalstats-fastqc-; the trimmed reads' FastQC (<sample>_1_val_1) is never folded", "provenance": "seed"},

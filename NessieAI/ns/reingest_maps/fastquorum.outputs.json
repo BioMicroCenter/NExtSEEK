@@ -66,6 +66,7 @@
         {"glob": "consensus_filtering/filtered/*/*.cons.filtered.bam.bai"}
       ],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "BAM",
         "Name": "@fastq_stem",
         "Scientist": "@nextseek_user",

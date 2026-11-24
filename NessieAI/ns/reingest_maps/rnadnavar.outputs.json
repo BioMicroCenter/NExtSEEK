@@ -83,6 +83,7 @@
         {"glob": "preprocessing/markduplicates/*/*.md.cram.crai"}
       ],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "CRAM",
         "Name": "@fastq_stem",
         "Scientist": "@nextseek_user",
@@ -100,7 +101,7 @@
       "provenance": "seed"
     },
     "Genome": {
-      "from": "$params.genome",
+      "from": "@genome_name",
       "target": "D.SEQ",
       "datatype": "string",
       "provenance": "seed"

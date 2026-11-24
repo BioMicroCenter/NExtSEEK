@@ -16,6 +16,7 @@
       "companions": [{"glob": "preprocessing/*/*.recal.bam.bai"},
                      {"glob": "preprocessing/*/*.md.bam.bai"}],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "BAM",
         "Name": "@fastq_stem",
         "Scientist": "@nextseek_user",
@@ -33,6 +34,7 @@
       "primary_data": true,
       "include_provenance": true,
       "attributes": {
+        "Protocol": "@protocol_sop",
         "Scientist": "@nextseek_user",
         "Software": "GATK4 HaplotypeCaller",
         "FilterMethod": "GATK VariantFiltration hard filters; failing records are labelled in FILTER, not removed",
@@ -52,7 +54,7 @@
       "datatype": "string", "provenance": "seed"
     },
     "Genome": {
-      "from": "$params.genome", "target": "D.SEQ", "datatype": "string",
+      "from": "@genome_name", "target": "D.SEQ", "datatype": "string",
       "provenance": "seed"
     },
     "MappedPercent": {"from": "read_alignment_star-uniquely_mapped_percent", "target": "D.SEQ", "datatype": "number", "note": "STAR's section is named \"Read Alignment (STAR)\" in this pipeline", "provenance": "seed"},

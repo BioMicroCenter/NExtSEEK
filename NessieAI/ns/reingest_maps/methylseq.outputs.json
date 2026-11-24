@@ -27,6 +27,7 @@
                      {"glob": "*/deduplicated/*.markdup.sorted.bam.bai"},
                      {"glob": "*/alignments/*.sorted.bam.bai"}],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "BAM",
         "Name": "@fastq_stem",
         "Scientist": "@nextseek_user",
@@ -106,7 +107,7 @@
       "datatype": "string", "provenance": "seed"
     },
     "Genome": {
-      "from": "$params.genome", "target": "D.SEQ", "datatype": "string",
+      "from": "@genome_name", "target": "D.SEQ", "datatype": "string",
       "provenance": "seed"
     },
     "MappedPercent": {"from": "bismark-percent_aligned", "target": "D.SEQ", "datatype": "number",

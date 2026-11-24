@@ -358,6 +358,16 @@ class PipelineMap(BaseModel):
     # This map's own inventory patterns (listed by name and size, never copied).
     # The stager lists the shared core plus every map's list (spec §4.1).
     inventory_globs: list[str] = Field(default_factory=list)
+    #: Gene count matrices (genes by samples), best first. Copied whole under their own
+    #: caps (harvest.MAX_MATRIX_BYTES, MAX_MATRIX_TOTAL_BYTES), not the small-file ones,
+    #: and read for GenesDetected, GenesDetectedPercent and Top30CountPercent: harvest
+    #: summarises the first one present and keeps no per-gene value. A matrix may also
+    #: be inventoried, as a sample's primary file.
+    count_matrix_globs: list[str] = Field(default_factory=list)
+    #: Run parameters the generated SOP lists under "Run settings", in this order, each only
+    #: when the run set it (NessieAI/ns/reingest/protocol_sop.py). The settings that change
+    #: results; paths are left out (the SOP names reference files by file name).
+    protocol_params: list[str] = Field(default_factory=list)
     # Merged into every output rule's attributes before the rule's own; an
     # attribute the row's type lacks is dropped at map time (spec G-9).
     row_defaults: dict[str, str] = Field(default_factory=dict)
@@ -477,6 +487,8 @@ class PipelineMap(BaseModel):
                   for a, v in r.attributes.items() for option in ref_options(v)]
         values += [(f"provenance_attributes::{a}", v) for a, v in self.provenance_attributes.items()]
         values += [(f"row_defaults::{a}", v) for a, v in self.row_defaults.items()]
+        values += [(f"qc_attributes::{a}", key) for a, r in self.qc_attributes.items()
+                   for key in (r.from_key, *r.alternates)]
         bad = [f"{where} = {value!r}" for where, value in values
                if isinstance(value, str) and value.startswith("@") and value[1:] not in known]
         if bad:
@@ -660,6 +672,20 @@ def all_inventory_globs() -> tuple[str, ...]:
     for pipeline in available():
         try:
             for pattern in load(pipeline).inventory_globs:
+                seen.setdefault(pattern, None)
+        except Exception:
+            continue
+    return tuple(seen)
+
+
+def all_count_matrix_globs() -> tuple[str, ...]:
+    """Every committed map's ``count_matrix_globs``, deduplicated, stable order. The
+    union, for the same reason as ``all_harvest_globs``. A map that fails to load is
+    skipped."""
+    seen: dict[str, None] = {}
+    for pipeline in available():
+        try:
+            for pattern in load(pipeline).count_matrix_globs:
                 seen.setdefault(pattern, None)
         except Exception:
             continue

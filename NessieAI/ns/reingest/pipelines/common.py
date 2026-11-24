@@ -197,6 +197,41 @@ def _computed_genome_name(run_manifest, sample, context) -> str | None:
     return None
 
 
+_RELEASE = re.compile(r"v?(\d+\.\d+\.\d+)(?:-g[0-9a-f]{7,40})?")
+_AHEAD_OF_RELEASE = re.compile(r"v?\d+\.\d+\.\d+-\d+-g([0-9a-f]{7,40})")
+
+
+def _computed_pipeline_protocol(run_manifest, sample, context) -> str | None:
+    """The pipeline's own documentation for the release that ran, as the Protocol
+    of the A.ALN and A.GEX samples it made: "https://nf-co.re/rnaseq/3.22.2" for
+    nf-core/rnaseq "v3.22.2-g3816d48" (a release tag's own commit). A run some
+    commits past a release ("3.22.2-5-gabc1234") gets that commit's source tree on
+    GitHub instead, since no release page describes it. None for a pipeline outside
+    nf-core or a version that names neither (a "dev" build): a blank Protocol the
+    curator fills beats a page for a release that did not run."""
+    pipeline = run_manifest.pipeline
+    name = str(getattr(pipeline, "name", "") or "").strip()
+    version = str(getattr(pipeline, "version", "") or "").strip()
+    if not name.startswith("nf-core/") or not version:
+        return None
+    short = name[len("nf-core/"):]
+    release = _RELEASE.fullmatch(version)
+    if release:
+        return f"https://nf-co.re/{short}/{release.group(1)}"
+    ahead = _AHEAD_OF_RELEASE.fullmatch(version)
+    if ahead:
+        return f"https://github.com/{name}/tree/{ahead.group(1)}"
+    return None
+
+
+def _computed_protocol_sop(run_manifest, sample, context) -> str | None:
+    """The title of the SOP the build generated for this run
+    (``NessieAI/ns/reingest/protocol_sop.py``), which ``upload-reingest`` creates in SEEK
+    before the samples; graph sync then links each sample to it by title. None outside a
+    build (no ``protocol_sop_title`` in the context), leaving Protocol blank."""
+    return (context or {}).get("protocol_sop_title") or None
+
+
 def _computed_gtf_path(run_manifest, sample, context) -> str | None:
     """`params.gtf`, with the identifying leading path removed."""
     return _redact_reference_path((run_manifest.params or {}).get("gtf"))
@@ -266,6 +301,8 @@ COMPUTED = {
     "lab": _computed_lab,
     "genome_path": _computed_genome_path,
     "genome_name": _computed_genome_name,
+    "pipeline_protocol": _computed_pipeline_protocol,
+    "protocol_sop": _computed_protocol_sop,
     "gtf_path": _computed_gtf_path,
     "file_stem": _computed_file_stem,
 }

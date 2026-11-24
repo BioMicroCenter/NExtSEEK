@@ -45,6 +45,7 @@
                      {"glob": "02_alignment/*/target/dedup/*.target.dedup.sorted.bam.bai"},
                      {"glob": "02_alignment/*/target/markdup/*.target.markdup.sorted.bam.bai"}],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "BAM",
         "Name": "@row_name",
         "Scientist": "@nextseek_user",
@@ -62,6 +63,7 @@
       "cardinality": "per_sample",
       "primary_data": true,
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "bigWig",
         "Scientist": "@nextseek_user",
         "Assembly": "$params.genome",
@@ -78,6 +80,7 @@
       "optional": true,
       "skip_samples_without_file": true,
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "BED",
         "Scientist": "@nextseek_user",
         "Assembly": "$params.genome",
@@ -97,6 +100,7 @@
       "optional": true,
       "skip_samples_without_file": true,
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "narrowPeak",
         "Scientist": "@nextseek_user",
         "Assembly": "$params.genome",
@@ -116,6 +120,7 @@
       "optional": true,
       "skip_samples_without_file": true,
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "broadPeak",
         "Scientist": "@nextseek_user",
         "Assembly": "$params.genome",
@@ -138,6 +143,7 @@
       "controls_by_samplesheet": "control",
       "companions": [{"glob": "03_peak_calling/05_consensus_peaks/*.seacr.consensus.peak_counts.bed"}],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "BED",
         "Scientist": "@nextseek_user",
         "Assembly": "$params.genome",
@@ -158,6 +164,7 @@
       "controls_by_samplesheet": "control",
       "companions": [{"glob": "03_peak_calling/05_consensus_peaks/*.macs2.consensus.peak_counts.bed"}],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "BED",
         "Scientist": "@nextseek_user",
         "Assembly": "$params.genome",
@@ -182,6 +189,7 @@
       "controls_by_samplesheet": "control",
           "companions": [{"glob": "03_peak_calling/05_consensus_peaks/*.consensus.peak_counts.bed"}],
           "attributes": {
+            "Protocol": "@protocol_sop",
             "DataType": "BED",
             "Scientist": "@nextseek_user",
             "Assembly": "$params.genome",
@@ -199,7 +207,7 @@
       "datatype": "string", "provenance": "seed"
     },
     "Genome": {
-      "from": "$params.genome", "target": "D.SEQ", "datatype": "string",
+      "from": "@genome_name", "target": "D.SEQ", "datatype": "string",
       "provenance": "seed"
     },
     "MappedPercent": {

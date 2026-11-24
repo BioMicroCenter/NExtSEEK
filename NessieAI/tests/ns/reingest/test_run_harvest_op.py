@@ -91,7 +91,8 @@ def test_run_harvest_is_registered_and_takes_no_write_gate():
 def _run_stage_script_locally(run_dir: str, patterns, *, runs_root=None, max_file_bytes=None,
                                max_total_bytes=None, max_files=None, inventory_patterns=(),
                                max_inventory_files=None, max_checksum_file_bytes=None,
-                               max_checksum_total_bytes=None) -> bytes:
+                               max_checksum_total_bytes=None, matrix_patterns=(),
+                               max_matrix_bytes=None, max_matrix_total_bytes=None) -> bytes:
     """Stand-in for ssh_run_bytes: runs the exact remote script we ship
     (g._STAGE_SCRIPT) via a local subprocess against `run_dir`, exactly as it
     would run on the cluster host over SSH. Returns the tar bytes it writes
@@ -108,6 +109,9 @@ def _run_stage_script_locally(run_dir: str, patterns, *, runs_root=None, max_fil
     `_stage_run_dir` passes in production; a test overrides one to exercise
     the remote-side cap enforcement without needing a multi-MB fixture file.
 
+    ``matrix_patterns`` (the gene count matrices, copied under their own
+    caps) defaults to empty, like ``inventory_patterns``.
+
     ``inventory_patterns`` defaults to empty -- most tests here exercise
     only the staging half (``patterns``) and don't care about the inventory
     half at all; a test that does passes its own ``harvest.inventory_globs()``
@@ -121,7 +125,11 @@ def _run_stage_script_locally(run_dir: str, patterns, *, runs_root=None, max_fil
          str(max_inventory_files if max_inventory_files is not None else harvest.MAX_INVENTORY_FILES),
          str(max_checksum_file_bytes if max_checksum_file_bytes is not None else g._HARVEST_CHECKSUM_MAX_FILE_BYTES),
          str(max_checksum_total_bytes if max_checksum_total_bytes is not None else g._HARVEST_CHECKSUM_MAX_TOTAL_BYTES),
-         g._STAGE_REPORT_NAME, str(len(patterns)), *patterns, *inventory_patterns],
+         g._STAGE_REPORT_NAME,
+         str(max_matrix_bytes if max_matrix_bytes is not None else harvest.MAX_MATRIX_BYTES),
+         str(max_matrix_total_bytes if max_matrix_total_bytes is not None else harvest.MAX_MATRIX_TOTAL_BYTES),
+         str(len(patterns)), str(len(matrix_patterns)),
+         *patterns, *matrix_patterns, *inventory_patterns],
         capture_output=True, check=True)
     return proc.stdout
 

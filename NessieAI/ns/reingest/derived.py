@@ -10,7 +10,10 @@ the ratio for the same reason, rather than producing infinity or crashing.
 """
 from __future__ import annotations
 
+import heapq
 import re
+from dataclasses import dataclass
+from typing import Iterable
 
 DERIVED_METRICS: tuple[str, ...] = (
     # The four read-distribution percentages are produced by
@@ -79,8 +82,14 @@ PICARD_DEDUP_PLOT = "picard_dedup_plot"
 #: mrep rows are named after replicate groups (RunManifest.group_metrics).
 FRIP_NAMESPACES = ("frip", "mlib_frip", "mrep_frip")
 PEAK_COUNT_NAMESPACES = ("peak_count", "mlib_peak_count", "mrep_peak_count")
+#: The gene metrics come from the count matrix harvest summarises; it records that
+#: file as sources["metrics_gene_counts"], so the Provenance sheet names it.
+GENE_COUNTS_NAMESPACE = "gene_counts"
 MODULE_TABLE_INPUTS = {"duplication_pct": (PICARD_DUPLICATION_FRACTION.split("-", 1)[0], PICARD_DEDUP_PLOT),
-                       "frip_pct": FRIP_NAMESPACES, "peak_count": PEAK_COUNT_NAMESPACES}
+                       "frip_pct": FRIP_NAMESPACES, "peak_count": PEAK_COUNT_NAMESPACES,
+                       "genes_detected": (GENE_COUNTS_NAMESPACE,),
+                       "genes_detected_percent": (GENE_COUNTS_NAMESPACE,),
+                       "top30_count_percent": (GENE_COUNTS_NAMESPACE,)}
 
 _QUALIMAP_ALIGNED = "qualimap_rnaseq-reads_aligned"
 _QUALIMAP_REGIONS = (
@@ -343,14 +352,89 @@ def compute(
 
     if counts:
         values = sorted(v for v in counts.values() if v > 0)
-        detected = len(values)
-        out["genes_detected"] = float(detected)
-        if n_annotated_genes:
-            out["genes_detected_percent"] = round(detected / n_annotated_genes * 100, 4)
-        total_counts = sum(values)
-        if total_counts:
-            out["top30_count_percent"] = round(sum(values[-30:]) / total_counts * 100, 4)
+        out.update(gene_count_metrics(
+            GeneCountColumn(len(values), sum(values), sum(values[-30:])), n_annotated_genes))
 
+    return out
+
+
+TOP_GENES = 30
+#: Leading columns of an nf-core merged count matrix that name the gene, not a sample.
+_GENE_ID_COLUMNS = frozenset({"gene_id", "gene_name"})
+
+
+@dataclass(frozen=True)
+class GeneCountColumn:
+    """One sample's column of a gene count matrix, reduced to what the three gene
+    metrics need: how many genes have a count above zero, the sum of those counts,
+    and the sum of the TOP_GENES largest."""
+    detected: int
+    total: float
+    top: float
+
+
+@dataclass(frozen=True)
+class GeneCountSummary:
+    """A whole matrix, reduced: its gene (row) count and one column per sample."""
+    n_genes: int
+    samples: dict[str, GeneCountColumn]
+
+
+def summarize_count_matrix(lines: Iterable[str]) -> GeneCountSummary | None:
+    """Reduce a tab-separated genes-by-samples matrix (nf-core's
+    ``*.merged.gene_counts.tsv``: ``gene_id``, ``gene_name``, then one column per
+    sample) one line at a time, keeping no per-gene value, so a matrix of any width
+    costs one small heap per sample. Every data row is an annotated gene (Salmon and
+    RSEM write a row for each gene of the annotation, counted or not), so the row
+    count is the denominator of GenesDetectedPercent. None for a matrix with no
+    header or no sample column; an unparseable cell counts as zero."""
+    iterator = iter(lines)
+    header = next(iterator, "").rstrip("\r\n").split("\t")
+    first = 0
+    while first < len(header) and header[first].strip() in _GENE_ID_COLUMNS:
+        first += 1
+    names = [h.strip() for h in header[first:]]
+    if first == 0 or not names or not all(names):
+        return None
+    detected = [0] * len(names)
+    totals = [0.0] * len(names)
+    tops: list[list[float]] = [[] for _ in names]
+    n_genes = 0
+    for line in iterator:
+        cells = line.rstrip("\r\n").split("\t")
+        if len(cells) <= first:
+            continue
+        n_genes += 1
+        for i, cell in enumerate(cells[first:first + len(names)]):
+            try:
+                value = float(cell)
+            except ValueError:
+                continue
+            if not value > 0:
+                continue
+            detected[i] += 1
+            totals[i] += value
+            heap = tops[i]
+            if len(heap) < TOP_GENES:
+                heapq.heappush(heap, value)
+            elif value > heap[0]:
+                heapq.heapreplace(heap, value)
+    return GeneCountSummary(n_genes, {
+        name: GeneCountColumn(detected[i], totals[i], sum(tops[i]))
+        for i, name in enumerate(names)})
+
+
+def gene_count_metrics(column: GeneCountColumn | None,
+                       n_annotated_genes: int | None) -> dict[str, float]:
+    """genes_detected, genes_detected_percent and top30_count_percent from one
+    sample's reduced column; a sample with no column gets none of them."""
+    if column is None:
+        return {}
+    out = {"genes_detected": float(column.detected)}
+    if n_annotated_genes:
+        out["genes_detected_percent"] = round(column.detected / n_annotated_genes * 100, 4)
+    if column.total:
+        out["top30_count_percent"] = round(column.top / column.total * 100, 4)
     return out
 
 

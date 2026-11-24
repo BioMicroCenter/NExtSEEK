@@ -41,6 +41,7 @@
       "primary_data": true,
       "companions": [{"glob": "*/merged_library/*.mLb.clN.sorted.bam.bai"}],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "BAM",
         "Name": "@row_name",
         "Scientist": "@nextseek_user",
@@ -61,6 +62,7 @@
       "optional": true,
       "skip_samples_without_file": true,
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "narrowPeak",
         "Scientist": "@nextseek_user",
         "Assembly": "$params.genome",
@@ -80,6 +82,7 @@
       "optional": true,
       "skip_samples_without_file": true,
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "broadPeak",
         "Scientist": "@nextseek_user",
         "Assembly": "$params.genome",
@@ -96,6 +99,7 @@
       "cardinality": "per_sample",
       "primary_data": true,
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "bigWig",
         "Scientist": "@nextseek_user",
         "Assembly": "$params.genome",
@@ -114,6 +118,7 @@
       "parents_by_samplesheet": "antibody",
       "companions": [{"glob": "*/merged_library/macs3/narrow_peak/consensus/*/*.consensus_peaks.featureCounts.txt"}],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "BED",
         "Scientist": "@nextseek_user",
         "Assembly": "$params.genome",
@@ -132,6 +137,7 @@
       "parents_by_samplesheet": "antibody",
       "companions": [{"glob": "*/merged_library/macs3/broad_peak/consensus/*/*.consensus_peaks.featureCounts.txt"}],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "BED",
         "Scientist": "@nextseek_user",
         "Assembly": "$params.genome",
@@ -146,7 +152,7 @@
       "datatype": "string", "provenance": "seed"
     },
     "Genome": {
-      "from": "$params.genome", "target": "D.SEQ", "datatype": "string",
+      "from": "@genome_name", "target": "D.SEQ", "datatype": "string",
       "provenance": "seed"
     },
     "NSC": {

@@ -85,8 +85,15 @@ inventory_names = {p.rsplit("/", 1)[-1] for p in inventory}   # same rule as har
 staged = list(dict.fromkeys(consts["GENERIC_GLOBS"]
                             + [p for p in extra if p.rsplit("/", 1)[-1] not in inventory_names]))
 # MAX_FILE_BYTES = int(os.environ.get("NEXTSEEK_HARVEST_MAX_FILE_BYTES", 4_000_000)): take the default
-cap = re.search(r"^MAX_FILE_BYTES\s*=.*?,\s*([\d_]+)\s*\)\s*\)", (work / "harvest.py").read_text(), re.M)
-json.dump({"staged": staged, "inventory": inventory, "max_file_bytes": int(cap.group(1).replace("_", ""))},
+def default(name, fallback=0):
+    found = re.search(r"^%s\s*=.*?,\s*([\d_]+)\s*\)\s*\)" % name, (work / "harvest.py").read_text(), re.M)
+    return int(found.group(1).replace("_", "")) if found else fallback
+# Gene count matrices are copied whole under their own cap (older refs have none).
+matrix = [p for m in sorted((work / "maps").glob("*.json"))
+          for p in json.loads(m.read_text()).get("count_matrix_globs", [])]
+json.dump({"staged": staged, "inventory": inventory, "matrix": matrix,
+           "max_file_bytes": default("MAX_FILE_BYTES"),
+           "max_matrix_bytes": default("MAX_MATRIX_BYTES")},
           open(work / "patterns.json", "w"))
 PY
 
@@ -109,9 +116,12 @@ def match(patterns):
                     found[f.relative_to(root).as_posix()] = f.stat().st_size
     return found
 staged = match(spec["staged"])
-inventory = {k: v for k, v in match(spec["inventory"]).items() if k not in staged}
+matrices = {k: v for k, v in match(spec.get("matrix", [])).items() if k not in staged}
+inventory = {k: v for k, v in match(spec["inventory"]).items() if k not in staged and k not in matrices}
 for rel, size in sorted(staged.items()):
     print("STAGE\t%d\t%s" % (size, rel))
+for rel, size in sorted(matrices.items()):
+    print("MATRIX\t%d\t%s" % (size, rel))
 for rel, size in sorted(inventory.items()):
     print("NAME\t%d\t%s" % (size, rel))
 # Nextflow's verdict from the newest execution report: only the one sentence
@@ -143,7 +153,11 @@ fi
 max=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["max_file_bytes"])' "$work/patterns.json")
 awk -F'\t' -v max="$max" '$1=="STAGE" && $2<=max {print $3}' "$work/matches.tsv" > "$work/stage.txt"
 awk -F'\t' -v max="$max" '$1=="STAGE" && $2>max {print "   over the " max " B cap, skipped as the harvest would: " $3}' "$work/matches.tsv"
+mmax=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["max_matrix_bytes"])' "$work/patterns.json")
+awk -F'\t' -v max="$mmax" '$1=="MATRIX" && $2<=max {print $3}' "$work/matches.tsv" >> "$work/stage.txt"
+awk -F'\t' -v max="$mmax" '$1=="MATRIX" && $2>max {print "   over the " max " B matrix cap, skipped as the harvest would: " $3}' "$work/matches.tsv"
 awk -F'\t' '$1=="NAME" {print $3}' "$work/matches.tsv" > "$work/names.txt"
+awk -F'\t' -v max="$mmax" '$1=="MATRIX" && $2>max {print $3}' "$work/matches.tsv" >> "$work/names.txt"
 
 # 3. Copy the staged files; make empty stand-ins for the name-only ones.
 mkdir -p "$out"

@@ -122,6 +122,17 @@ fixture that holds a run's MultiQC data), all under `NessieAI/tests/ns/reingest/
 - `inventory_globs` — this map's own inventory patterns (see "Inventory" below).
   Each must start with `**/`; the stager lists the union of these across every map
   and `harvest.CORE_INVENTORY_GLOBS`.
+- `protocol_params` — run parameters the generated SOP lists under "Run settings", in
+  order, each only when the run set it (a boolean only when true). The settings that
+  change results; paths stay out.
+- `count_matrix_globs` — gene count matrices (genes by samples), best first. Copied
+  whole under their own caps (`harvest.MAX_MATRIX_BYTES` per file,
+  `MAX_MATRIX_TOTAL_BYTES` in all), not the small-file ones, by the Luria stager, the
+  bundle stager, `make_bundle.py` and `fetch_run.sh`. Harvest reduces the first one
+  present a line at a time (`derived.summarize_count_matrix`) into `genes_detected`,
+  `genes_detected_percent` and `top30_count_percent` per sample, keeping no per-gene
+  value; the row count is the denominator. rnaseq lists the aligner's
+  `*.merged.gene_counts.tsv` before the pseudo-aligner's.
 - `row_defaults` — attribute to value, merged into every output rule's attributes
   before the rule's own (the way to give every row a Scientist, Lab or
   SampleCreationDate). An attribute the row's type lacks is dropped, never sent.
@@ -171,7 +182,19 @@ A derived metric that reads general-stats columns declares them in
 `@`-prefixed values are named tokens computed in code, in
 `NessieAI/ns/reingest/pipelines/`: `common.py` for every pipeline, and one module
 per pipeline that needs its own (`differentialabundance.py`). A map may use the
-common tokens and its own pipeline's, and no other pipeline's.
+common tokens and its own pipeline's, and no other pipeline's. A `qc_attributes`
+rule's `from` or alternate may be a token too: every map's D.SEQ `Genome` reads
+`@genome_name` (`params.genome`, else the assembly in the FASTA's file name), so a
+run given `--fasta` and no `--genome` still says its assembly. Every output rule
+whose sample type has `Protocol` sets it to `@protocol_sop`: the title of the SOP the
+build generates for the run (`NessieAI/ns/reingest/protocol_sop.py`), such as
+`P.XYZ-250314-V1_nf-core-rnaseq-3.22.2.docx`, which `upload-reingest` creates in SEEK
+before the samples so graph sync links them to it by title. Its methods paragraph is the
+pipeline module's `protocol_paragraph` (`pipelines/rnaseq.py`) or a generic one, followed
+by the parameters the map lists in `protocol_params` (only those the run set) and every
+tool version; reference files appear by file name only. `@pipeline_protocol` (the nf-co.re
+page of the release) is cited inside it. Outside a build `Protocol` stays blank. A.MSEQ
+has no `Protocol`.
 
 A map's `from`/ref value can be wrong in a way no test catches: the contract
 test can confirm that a rule's *target* attribute exists on its sample type,

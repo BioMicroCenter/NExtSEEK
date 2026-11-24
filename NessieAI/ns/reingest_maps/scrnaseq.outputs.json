@@ -31,6 +31,7 @@
       "primary_data": true,
       "include_provenance": true,
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "H5AD"
       }
     }
@@ -46,7 +47,7 @@
       "datatype": "string", "provenance": "seed"
     },
     "Genome": {
-      "from": "$params.genome", "target": "D.SEQ", "datatype": "string",
+      "from": "@genome_name", "target": "D.SEQ", "datatype": "string",
       "provenance": "seed"
     },
     "EstimatedCells": {"from": "cell_ranger_count-count_estimated_cells", "target": "D.SEQ", "datatype": "number", "provenance": "seed"},

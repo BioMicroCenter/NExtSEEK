@@ -71,6 +71,7 @@
         {"glob": "*/alignments/*/*.redux.bam.bai"}
       ],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "BAM",
         "Name": "@row_name",
         "Scientist": "@nextseek_user",
@@ -93,6 +94,7 @@
         {"glob": "*/alignments/*/*.md.bam.bai"}
       ],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "BAM",
         "Name": "@row_name",
         "Scientist": "@nextseek_user",

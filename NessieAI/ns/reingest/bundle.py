@@ -3,8 +3,8 @@
 A bundle is one ``.tar.gz``: the run's small files, the input samplesheet, and
 ``nessie_files.tsv``, which lists the big files the bundle leaves out (``path<TAB>bytes``)
 and names where they live (``#origin<TAB><absolute path or URL>``). ``stage_bundle``
-writes the allowlisted members (``harvest.staged_globs()``) into a fresh folder under the
-stager's own caps, reads the newest execution report's verdict line without unpacking the
+writes the allowlisted members (``harvest.staged_globs()``, and the gene count matrices of
+``harvest.matrix_globs()`` under the matrix caps) into a fresh folder under the stager's own caps, reads the newest execution report's verdict line without unpacking the
 report, and returns the stager's ``(skipped, inventory)`` pair, so ``harvest_local`` reads a
 bundle exactly as it reads a staged Luria folder.
 
@@ -190,11 +190,12 @@ def stage_bundle(fileobj: BinaryIO, staged_dir: str) -> StagedBundle:
     prefix = _survey(fileobj)
     stage_patterns = harvest.staged_globs()
     inventory_patterns = harvest.inventory_globs()
+    matrix_patterns = harvest.matrix_globs()
     out = StagedBundle(origin="", sha256=sha256)
     listed: dict[str, int] = {}
     reports: dict[str, str | None] = {}
     listing = None
-    total = files = 0
+    total = files = matrix_total = 0
 
     for tar, member in _members(fileobj):
         rel = _clean(member.name)
@@ -219,9 +220,28 @@ def stage_bundle(fileobj: BinaryIO, staged_dir: str) -> StagedBundle:
             continue
         if _matches(rel, inventory_patterns):
             listed[rel] = member.size
+        size = member.size
+        if _matches(rel, matrix_patterns) and not _matches(rel, stage_patterns):
+            # A gene count matrix: written whole under the matrix caps (see
+            # harvest.MAX_MATRIX_BYTES), counted against MAX_FILES like the rest.
+            if size > harvest.MAX_MATRIX_BYTES:
+                out.skipped.append({"path": rel, "reason": f"exceeds max matrix bytes ({size} > {harvest.MAX_MATRIX_BYTES})"})
+                continue
+            if matrix_total + size > harvest.MAX_MATRIX_TOTAL_BYTES:
+                out.skipped.append({"path": rel, "reason": f"exceeds total matrix byte cap ({matrix_total} + {size} > {harvest.MAX_MATRIX_TOTAL_BYTES})"})
+                continue
+            if files >= harvest.MAX_FILES:
+                out.skipped.append({"path": rel, "reason": f"exceeds max file count ({harvest.MAX_FILES})"})
+                continue
+            dest = os.path.join(staged_dir, *rel.split("/"))
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with open(dest, "xb") as fh:
+                fh.write(_read(tar, member, size))
+            matrix_total += size
+            files += 1
+            continue
         if not _matches(rel, stage_patterns):
             continue
-        size = member.size
         if size > harvest.MAX_FILE_BYTES:
             out.skipped.append({"path": rel, "reason": f"exceeds max file bytes ({size} > {harvest.MAX_FILE_BYTES})"})
             continue

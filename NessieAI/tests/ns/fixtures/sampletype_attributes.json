@@ -10,7 +10,8 @@
       "A.HLA: the whole type added by hand on 2026-10-15, from the schema-mode proposal (schema/A.HLA.review.md), for the hlatyping map's OptiType output rule, ahead of its creation on prod. Regenerate from a database that has it to replace this note.",
       "A.ALN: MedianCoverage, Coverage10xPercent and Coverage30xPercent added by hand on 2026-10-23, for sarek's mosdepth coverage rule, ahead of their creation on dev and prod. Regenerate from a database that has them to replace this note.",
       "A.ATAC: the whole type added by hand on 2026-11-16, copied from the type on dev (SEEK sample type id 120), for the atacseq map's rules (ATAC-seq from every source is A.ATAC under the ATAC-Seq assay). Local and prod lack it, and context/sample_types.json does not list it yet. Regenerate from a database that has it to replace this note.",
-      "D.SEQ: QualimapAlignedReads, ExonicFraction, IntronicFraction, IntergenicFraction, RawSeqDuplicationPercent_R1/_R2, GCPercent_R1/_R2 and RawReads_R1/_R2; A.ALN: TotalReads, NumAligned, MappedPercent, STARMappedPercent, rRNAPercent, DuplicationPercent, DupRadarIntercept, 5_3UTR and TrimmedBasesPercent_R1/_R2; A.GEX: PseudoalignedPercent, SalmonLibraryType, StrandMappingBias and TrimmedBasesPercent_R1/_R2. Added by hand on 2026-11-20 for the rnaseq QC placement (#181), after their creation on a local stack and ahead of their creation on dev and prod through the attributes API. Regenerate from a database that has them to replace this note."
+      "D.SEQ: QualimapAlignedReads, ExonicFraction, IntronicFraction, IntergenicFraction, RawSeqDuplicationPercent_R1/_R2, GCPercent_R1/_R2 and RawReads_R1/_R2; A.ALN: TotalReads, NumAligned, MappedPercent, STARMappedPercent, rRNAPercent, DuplicationPercent, DupRadarIntercept, 5_3UTR and TrimmedBasesPercent_R1/_R2; A.GEX: PseudoalignedPercent, SalmonLibraryType, StrandMappingBias and TrimmedBasesPercent_R1/_R2. Added by hand on 2026-11-20 for the rnaseq QC placement (#181), after their creation on a local stack and ahead of their creation on dev and prod through the attributes API. Regenerate from a database that has them to replace this note.",
+      "A.ALN: 'Type' and A.GEX: 'MatrixDataType' removed by hand on 2026-11-24, after their deletion on a local stack through the attributes API (DataType carries both), ahead of their deletion on dev and prod. Regenerate from a database without them to replace this note."
     ],
     "note": "manage.py shell prints a banner line (e.g. \"N objects imported automatically\") before the JSON on some instances; strip everything before the first '{' when piping to a file. Contains only SampleType codes and attribute titles (schema field names) -- no user, project, or path data. Snapshots EVERY sample type known_sample_types() returns, not a hardcoded subset, so a future map targeting a sample type outside the original seven maps tasks 2/8 covered is still checked against something real.",
     "purpose": "Snapshot of every SampleType attribute known to the NExtSEEK sample-type catalog, for NessieAI/tests/ns/reingest/test_map_contract.py. CI has no populated database, so this fixture stands in for a live nextseek_api.services.reingest_lookups.attributes_for() lookup.",
@@ -123,7 +124,6 @@
       "TotalReads",
       "TrimmedBasesPercent_R1",
       "TrimmedBasesPercent_R2",
-      "Type",
       "UID",
       "rRNAPercent"
     ],
@@ -405,7 +405,6 @@
       "Link_QualityControl",
       "Link_ReferenceGenome",
       "Matrix",
-      "MatrixDataType",
       "Metadata",
       "MetadataDataType",
       "MethodSettings",

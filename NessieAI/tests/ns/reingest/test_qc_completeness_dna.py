@@ -72,7 +72,7 @@ def test_every_qc_rule_reads_something_the_run_has(pipeline):
         run, _ = _resolved(folder)
         for attribute, rule in maps.load(pipeline).qc_attributes.items():
             keys = [rule.from_key, *rule.alternates]
-            if all(k.startswith(("$params.", "$outputs.")) for k in keys):
+            if all(k.startswith(("$params.", "$outputs.", "@")) for k in keys):
                 continue
             found = [k for k in keys for s in run.samples
                      if (k[len("$derived."):] in s.derived if k.startswith("$derived.")

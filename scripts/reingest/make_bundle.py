@@ -46,6 +46,7 @@ def _walk(folder: Path):
 def build(folder: Path, origin: str, out: Path, *, samplesheet: Path | None = None,
           listing: Path | None = None) -> dict:
     stage, inventory = harvest.staged_globs(), harvest.inventory_globs()
+    matrices = harvest.matrix_globs()
     members: dict[str, Path] = {}
     listed: dict[str, int] = {}
     reports: list[str] = []
@@ -60,6 +61,8 @@ def build(folder: Path, origin: str, out: Path, *, samplesheet: Path | None = No
             listed[rel] = path.stat().st_size
         if _matches(rel, stage) and path.stat().st_size <= harvest.MAX_FILE_BYTES:
             members[rel] = path
+        elif _matches(rel, matrices) and 0 < path.stat().st_size <= harvest.MAX_MATRIX_BYTES:
+            members[rel] = path  # a gene count matrix, under its own cap
     for old in sorted(reports)[:-1]:
         members.pop(old)  # reingest reads the newest report only
     if samplesheet is not None:

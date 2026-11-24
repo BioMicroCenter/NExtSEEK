@@ -363,6 +363,7 @@ def _granular_chat_config(request, req) -> ChatConfig:
 # Content-type by file extension for report artifacts served from disk.
 _ARTIFACT_CONTENT_TYPES = {
     ".xlsx": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
     ".json": "application/json",
     ".tsv": "text/tab-separated-values",
     ".sdrf": "text/tab-separated-values",
@@ -1523,7 +1524,7 @@ class AssistantViewSet(viewsets.ViewSet):
             # when a job starts, so a member uploads only into their own projects.
             from nextseek_api.assistant import chat_turns
             from nextseek_api.batch_upload import views as batch_views
-            from nextseek_api.services import reingest_assays
+            from nextseek_api.services import reingest_assays, reingest_protocols
 
             def _upload_context():
                 return batch_views._resolve_user_context(request)
@@ -1539,7 +1540,9 @@ class AssistantViewSet(viewsets.ViewSet):
                 turn_delivered=lambda task_id: chat_turns.turn_delivered(request.user, task_id),
                 job_state=batch_views.job_outcome,
                 create_study_assay=lambda **kw: reingest_assays.create_study_assay(request, **kw),
-                register_parents=lambda pairs: reingest_assays.register_parents(request, pairs))
+                register_parents=lambda pairs: reingest_assays.register_parents(request, pairs),
+                create_protocol_sop=lambda **kw: reingest_protocols.create_protocol_sop(
+                    request, **kw))
         return None
 
     def _run_granular_op(self, request, op: str) -> Response:

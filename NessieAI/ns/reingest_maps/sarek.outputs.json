@@ -22,6 +22,7 @@
       "companions": [{"glob": "preprocessing/recalibrated/*/*.recal.cram.crai"},
                      {"glob": "preprocessing/markduplicates/*/*.md.cram.crai"}],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "CRAM",
         "Name": "@fastq_stem",
         "Scientist": "@nextseek_user",
@@ -50,6 +51,7 @@
                      {"glob": "variant_calling/haplotypecaller/*/*.haplotypecaller.g.vcf.gz"},
                      {"glob": "variant_calling/haplotypecaller/*/*.haplotypecaller.g.vcf.gz.tbi"}],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "Scientist": "@nextseek_user",
         "Software": "GATK4 HaplotypeCaller",
         "FilterMethod": "On the filtered VCF: GATK CNNScoreVariants scores each call, then FilterVariantTranches filters on those scores with SNP and INDEL sensitivity tranches (sarek output docs). On the unfiltered haplotypecaller.vcf.gz, used only when that filtering did not run: none"
@@ -69,6 +71,7 @@
                      {"glob": "variant_calling/deepvariant/*/*.deepvariant.g.vcf.gz"},
                      {"glob": "variant_calling/deepvariant/*/*.deepvariant.g.vcf.gz.tbi"}],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "Scientist": "@nextseek_user",
         "Software": "DeepVariant",
         "FilterMethod": "None named in the sarek output docs: DeepVariant's VCF as the caller wrote it"
@@ -88,6 +91,7 @@
       "companions": [{"glob": "variant_calling/freebayes/*/*.freebayes.filtered.vcf.gz.tbi"},
                      {"glob": "variant_calling/freebayes/*/*.freebayes.vcf.gz.tbi"}],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "Scientist": "@nextseek_user",
         "Software": "FreeBayes",
         "FilterMethod": "On the filtered VCF: a filter the sarek output docs do not describe (they list only the unfiltered VCF). On the unfiltered freebayes.vcf.gz, used only when no filtered VCF exists: none"
@@ -107,6 +111,7 @@
                      {"glob": "variant_calling/strelka/*/*.strelka.genome.vcf.gz"},
                      {"glob": "variant_calling/strelka/*/*.strelka.genome.vcf.gz.tbi"}],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "Scientist": "@nextseek_user",
         "Software": "Strelka2 (germline)",
         "FilterMethod": "None named in the sarek output docs: all potential variant loci, including non-variant loci with a non-trivial level of variant evidence"
@@ -124,6 +129,7 @@
       "include_provenance": true,
       "companions": [{"glob": "variant_calling/manta/*/*.manta.diploid_sv.vcf.gz.tbi"}],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "Scientist": "@nextseek_user",
         "Software": "Manta (germline structural variants)",
         "FilterMethod": "None named in the sarek output docs: SVs and indels scored and genotyped under a diploid model for the sample"
@@ -142,7 +148,7 @@
       "datatype": "string", "provenance": "seed"
     },
     "Genome": {
-      "from": "$params.genome", "target": "D.SEQ", "datatype": "string",
+      "from": "@genome_name", "target": "D.SEQ", "datatype": "string",
       "provenance": "seed"
     },
     "MappedPercent": {"from": "samtools_flagstat_stats-reads_mapped_percent", "target": "D.SEQ", "datatype": "number",

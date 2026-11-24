@@ -23,6 +23,7 @@
       "optional": true,
       "companions": [{"glob": "optitype/*/*_coverage_plot.pdf"}],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "Software": "OptiType",
         "Pipeline": "$pipeline.name",
         "PipelineVersion": "$pipeline.version",
@@ -44,7 +45,7 @@
       "datatype": "string", "provenance": "seed"
     },
     "Genome": {
-      "from": "$params.genome", "target": "D.SEQ", "datatype": "string",
+      "from": "@genome_name", "target": "D.SEQ", "datatype": "string",
       "provenance": "seed"
     },
     "GCPercent": {"from": "fastqc-percent_gc", "target": "D.SEQ", "datatype": "number", "alternates": ["fastqc-percent_gc@R1"], "note": "FastQC on the raw reads; single-end runs write it on the sample row, paired-end on <sample>_1 (@R1)", "provenance": "seed"},

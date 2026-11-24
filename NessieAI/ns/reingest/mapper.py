@@ -253,7 +253,7 @@ def apply(run_manifest: manifest.RunManifest, pipeline_map: maps.PipelineMap,
                 # break reingest's invariant that it never invents a sample
                 # attribute.
                 for attribute, rule in pipeline_map.qc_attributes.items():
-                    found = _lookup(rule, run_manifest, sample)
+                    found = _lookup(rule, run_manifest, sample, context)
                     if found is None:
                         continue
                     if rule.target != parent_type:
@@ -269,7 +269,7 @@ def apply(run_manifest: manifest.RunManifest, pipeline_map: maps.PipelineMap,
                 for attribute, rule in approved_rules.items():
                     if attribute in row.attributes:
                         continue
-                    found = _lookup(rule, run_manifest, sample)
+                    found = _lookup(rule, run_manifest, sample, context)
                     if found is None:
                         continue
                     if rule.target != parent_type:
@@ -1281,6 +1281,8 @@ def _metric_source(run_manifest: manifest.RunManifest, raw_key: str) -> str:
     for its `<namespace>-<column>` keys and the derived values computed from it, else
     the general-stats table."""
     sources = run_manifest.sources
+    if raw_key.startswith("@"):
+        return sources.get("params", "")
     namespaces: tuple[str, ...] = ()
     if raw_key.startswith("$derived."):
         namespaces = derived.MODULE_TABLE_INPUTS.get(raw_key[len("$derived."):], ())
@@ -1293,10 +1295,15 @@ def _metric_source(run_manifest: manifest.RunManifest, raw_key: str) -> str:
 
 
 def _lookup(rule: maps.AttributeRule, run_manifest: manifest.RunManifest,
-            sample: manifest.SampleRecord) -> tuple[object, str] | None:
-    """(value, raw_key) from the rule's primary key, then each alternate."""
+            sample: manifest.SampleRecord, context=None) -> tuple[object, str] | None:
+    """(value, raw_key) from the rule's primary key, then each alternate. A key is a
+    ``$`` ref, an ``@`` token read from the run (D.SEQ ``Genome`` takes
+    ``@genome_name``, so a run given ``--fasta`` and no ``--genome`` still says its
+    assembly), or a raw general-stats key."""
     for key in [rule.from_key, *rule.alternates]:
-        if key.startswith("$"):
+        if key.startswith("@"):
+            value = _resolve_value(key, run_manifest, sample, context)
+        elif key.startswith("$"):
             value = maps.resolve_ref(key, run_manifest, sample)
         else:
             value = sample.metrics.get(key)

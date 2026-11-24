@@ -47,6 +47,7 @@
       "companions": [{"glob": "*/merged_replicate/*.mRp.clN.sorted.bam.bai"},
                      {"glob": "*/merged_library/*.mLb.clN.sorted.bam.bai"}],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "BAM",
         "Name": "@row_name",
         "Scientist": "@nextseek_user",
@@ -67,6 +68,7 @@
       "primary_data": true,
       "optional": true,
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "narrowPeak",
         "Scientist": "@nextseek_user",
         "SampleCreationDate": "@run_date",
@@ -88,6 +90,7 @@
       "primary_data": true,
       "optional": true,
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "broadPeak",
         "Scientist": "@nextseek_user",
         "SampleCreationDate": "@run_date",
@@ -107,6 +110,7 @@
       "cardinality": "per_sample",
       "primary_data": true,
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "bigWig",
         "Scientist": "@nextseek_user",
         "SampleCreationDate": "@run_date",
@@ -125,6 +129,7 @@
       "optional": true,
       "companions": [{"glob": "*/merged_library/macs2/{narrow_peak,broad_peak}/consensus/consensus_peaks.mLb.clN.featureCounts.txt"}],
       "attributes": {
+        "Protocol": "@protocol_sop",
         "DataType": "BED",
         "Scientist": "@nextseek_user",
         "SampleCreationDate": "@run_date",
@@ -141,7 +146,7 @@
       "datatype": "string", "provenance": "seed"
     },
     "Genome": {
-      "from": "$params.genome", "target": "D.SEQ", "datatype": "string",
+      "from": "@genome_name", "target": "D.SEQ", "datatype": "string",
       "provenance": "seed"
     },
     "MappedPercent": {

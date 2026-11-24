@@ -12,7 +12,7 @@ from typing import Callable
 
 COMMON_TOKENS: tuple[str, ...] = (
     "fastq_stem", "run_date", "gex_name", "row_name", "nextseek_user", "lab",
-    "genome_path", "genome_name", "gtf_path", "file_stem")
+    "genome_path", "genome_name", "gtf_path", "file_stem", "pipeline_protocol", "protocol_sop")
 
 #: Tokens whose value the run itself supplies (read from its params), so a chat
 #: answer may not fill them (`answers.run_sourced_attributes`), like a `$` ref.
@@ -43,3 +43,19 @@ def tokens_for(pipeline: str) -> dict[str, Callable]:
         module = importlib.import_module(f"NessieAI.ns.reingest.pipelines.{slug}")
         resolvers.update(module.COMPUTED)
     return resolvers
+
+
+def module_for(pipeline: str):
+    """The pipeline's own module here (``rnaseq.py``), or None. A module may define
+    ``COMPUTED`` tokens (listed in PIPELINE_TOKENS) and ``protocol_paragraph(run_manifest)``,
+    the methods prose of the SOP a build writes (``NessieAI/ns/reingest/protocol_sop.py``)."""
+    slug = _slug(pipeline)
+    if not slug.isidentifier():
+        return None
+    name = f"NessieAI.ns.reingest.pipelines.{slug}"
+    try:
+        return importlib.import_module(name)
+    except ModuleNotFoundError as exc:
+        if exc.name == name:
+            return None
+        raise

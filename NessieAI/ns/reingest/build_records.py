@@ -52,7 +52,7 @@ def write(*, path, artifact_key, sample_type, mode, manifest_id, disposition,
           open_warnings, row_count, project_id, project_note, answers_digest,
           user_id, test_only, chat_turn=None, answers=None, assays_to_create=(),
           parent_assays=(), rebuilt_from=None, notes_uids=(), run_failed_processes=0,
-          origin=None) -> dict:
+          origin=None, protocol_sop=None) -> dict:
     record = {
         "build_id": sha256_of(path), "artifact_key": artifact_key,
         "sample_type": sample_type, "mode": mode, "manifest_id": manifest_id,
@@ -78,6 +78,10 @@ def write(*, path, artifact_key, sample_type, mode, manifest_id, disposition,
         "notes_uids": sorted(set(notes_uids)),
         # Failed processes of a run taken with --allow-failed-run; 0 for a clean run.
         "run_failed_processes": int(run_failed_processes or 0),
+        # The generated SOP this workbook's Protocol cells name ({title, path, sha256,
+        # sha1, reuse_id}), which the upload creates in SEEK (or reuses) before any job;
+        # None when no row names one (NessieAI/ns/reingest/protocol_sop.py).
+        "protocol_sop": dict(protocol_sop) if protocol_sop else None,
     }
     owner = _owner_dir(user_id)
     os.makedirs(owner, exist_ok=True)

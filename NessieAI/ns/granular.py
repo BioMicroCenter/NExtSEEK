@@ -1125,11 +1125,16 @@ max_inventory_files = int(sys.argv[6])
 max_checksum_file_bytes = int(sys.argv[7])
 max_checksum_total_bytes = int(sys.argv[8])
 report_name = sys.argv[9]
-n_patterns = int(sys.argv[10])
-patterns = sys.argv[11:11 + n_patterns]
-inventory_patterns = sys.argv[11 + n_patterns:]
+max_matrix_file_bytes = int(sys.argv[10])
+max_matrix_total_bytes = int(sys.argv[11])
+n_patterns = int(sys.argv[12])
+n_matrix_patterns = int(sys.argv[13])
+patterns = sys.argv[14:14 + n_patterns]
+matrix_patterns = sys.argv[14 + n_patterns:14 + n_patterns + n_matrix_patterns]
+inventory_patterns = sys.argv[14 + n_patterns + n_matrix_patterns:]
 skipped = []
 total_bytes = 0
+matrix_bytes = 0
 files_added = 0
 tar = tarfile.open(fileobj=sys.stdout.buffer, mode="w|")
 run_dir_escapes_runs_root = False
@@ -1200,6 +1205,32 @@ if not run_dir_escapes_runs_root:
             # those two behaviours reopens this window -- keep them paired.
             tar.add(str(path), arcname=rel)
             total_bytes += size
+            files_added += 1
+
+    # Gene count matrices: copied whole under their own caps (a genes-by-samples
+    # matrix outgrows the small-file ones), behind the same containment guard.
+    # The same TOCTOU note as above applies to this tar.add().
+    for pattern in matrix_patterns:
+        for path in sorted(run_dir.glob(pattern)):
+            rel = str(path.relative_to(run_dir))
+            if rel in seen:
+                continue
+            seen.add(rel)
+            st = confined_stat(path, rel)
+            if st is None:
+                continue
+            size = st.st_size
+            if size > max_matrix_file_bytes:
+                skipped.append({"path": rel, "reason": "exceeds max matrix bytes (%d > %d)" % (size, max_matrix_file_bytes)})
+                continue
+            if matrix_bytes + size > max_matrix_total_bytes:
+                skipped.append({"path": rel, "reason": "exceeds total matrix byte cap (%d + %d > %d)" % (matrix_bytes, size, max_matrix_total_bytes)})
+                continue
+            if files_added >= max_files:
+                skipped.append({"path": rel, "reason": "exceeds max file count (%d)" % max_files})
+                continue
+            tar.add(str(path), arcname=rel)
+            matrix_bytes += size
             files_added += 1
 
     seen_inventory = set()
@@ -1311,8 +1342,8 @@ def _stage_run_dir(luria_env: dict, run_dir: str, runs_root: str, staged_dir: st
 
     from chat_nextseek.luria.ssh import ssh_run_bytes
     from NessieAI.ns.reingest.harvest import (
-        MAX_FILE_BYTES, MAX_FILES, MAX_INVENTORY_FILES, MAX_TOTAL_BYTES, inventory_globs,
-        staged_globs,
+        MAX_FILE_BYTES, MAX_FILES, MAX_INVENTORY_FILES, MAX_MATRIX_BYTES,
+        MAX_MATRIX_TOTAL_BYTES, MAX_TOTAL_BYTES, inventory_globs, matrix_globs, staged_globs,
     )
 
     # GENERIC_GLOBS plus every map's own harvest_globs -- the maps' per-pipeline
@@ -1320,6 +1351,7 @@ def _stage_run_dir(luria_env: dict, run_dir: str, runs_root: str, staged_dir: st
     # fetched. `len()` below tells the remote script where the stage patterns
     # end and the inventory patterns begin, so it must be this list's length.
     stage_patterns = staged_globs()
+    matrix_patterns = matrix_globs()
     inventory_patterns = inventory_globs()
 
     remote_cmd = " ".join([
@@ -1327,8 +1359,11 @@ def _stage_run_dir(luria_env: dict, run_dir: str, runs_root: str, staged_dir: st
         shlex.quote(str(MAX_FILE_BYTES)), shlex.quote(str(MAX_TOTAL_BYTES)), shlex.quote(str(MAX_FILES)),
         shlex.quote(str(MAX_INVENTORY_FILES)),
         shlex.quote(str(_HARVEST_CHECKSUM_MAX_FILE_BYTES)), shlex.quote(str(_HARVEST_CHECKSUM_MAX_TOTAL_BYTES)),
-        shlex.quote(_STAGE_REPORT_NAME), shlex.quote(str(len(stage_patterns))),
+        shlex.quote(_STAGE_REPORT_NAME),
+        shlex.quote(str(MAX_MATRIX_BYTES)), shlex.quote(str(MAX_MATRIX_TOTAL_BYTES)),
+        shlex.quote(str(len(stage_patterns))), shlex.quote(str(len(matrix_patterns))),
         *(shlex.quote(pattern) for pattern in stage_patterns),
+        *(shlex.quote(pattern) for pattern in matrix_patterns),
         *(shlex.quote(pattern) for pattern in inventory_patterns),
     ])
     # Bounded, not indefinite: see _HARVEST_SSH_TIMEOUT_S below for why this
@@ -2114,7 +2149,8 @@ def _existing_notes(rows) -> dict[str, str]:
     return notes_for_uids([u for u in uids if u])
 
 
-def _build_upload_xlsx_from_manifest(args, outputs_dir, session=None, rebuilt_from=None):
+def _build_upload_xlsx_from_manifest(args, outputs_dir, session=None, rebuilt_from=None,
+                                     confirmed_sops=None):
     """Manifest-driven path: render workbooks from a harvested manifest.
 
     Takes a manifest_id, not values: CC sends a mode and the server fills every
@@ -2154,7 +2190,8 @@ def _build_upload_xlsx_from_manifest(args, outputs_dir, session=None, rebuilt_fr
     from nextseek_api.services.reingest_lookups import (
         attributes_for, caller_project_scope, existing_uids_for_primary_files_strict,
         known_sample_types, lab_code_from_uid, lab_for_code_strict, next_name_ordinal_strict,
-        project_ids_for_uids_strict)
+        project_ids_for_uids_strict, sops_by_titles_strict)
+    from NessieAI.ns.reingest import protocol_sop
 
     def _slug(name: str) -> str:
         # Artifact keys are word characters only; the download route accepts
@@ -2236,13 +2273,26 @@ def _build_upload_xlsx_from_manifest(args, outputs_dir, session=None, rebuilt_fr
             exists_cache[key] = proposals.attribute_exists(sample_type, attribute)
         return exists_cache[key]
 
+    # The SOP this run's samples name as their Protocol (protocol_sop.py): generated from
+    # the manifest, titled from the manifest and SEEK's SOP table only, so the upload's
+    # rebuild picks the same title. Created in SEEK by upload-reingest, never here.
+    try:
+        generated_sop = protocol_sop.build(run_manifest, effective_map, code_of=lab_code_from_uid,
+                                           existing=sops_by_titles_strict,
+                                           confirmed=confirmed_sops)
+    except protocol_sop.SopTitlesExhausted as exc:
+        raise OpValidationError(str(exc), field="manifest_id",
+                                error_type="sop_titles_exhausted") from exc
+
     result = mapper.apply(run_manifest, pipeline_map,
                           approved_rules=approved,
                           context={"user_full_name": full_name,
                                    "next_name_ordinal": next_name_ordinal_strict,
                                    "lab_code_from_uid": lab_code_from_uid,
                                    "lab_for_code": lab_for_code_strict,
-                                   "has_attribute": _attribute_exists})
+                                   "has_attribute": _attribute_exists,
+                                   "protocol_sop_title": (generated_sop.title
+                                                          if generated_sop else None)})
 
     # An entirely empty catalog is an outage signal (proposals.attribute_exists'
     # own contract, right above), never an answer -- so this must raise here
@@ -2630,6 +2680,23 @@ def _build_upload_xlsx_from_manifest(args, outputs_dir, session=None, rebuilt_fr
 
     saved_files, qa = {}, {}
     reports_by_type = final.reports_by_type
+
+    def _names_sop(sample_type: str) -> bool:
+        return generated_sop is not None and any(
+            (row.get("json_metadata") or {}).get("Protocol") == generated_sop.title
+            for row in final.rows_by_type.get(sample_type, []))
+
+    sop_record = None
+    if any(_names_sop(st) for st, built in reports_by_type.items()
+           if built.disposition != HARD_REJECT):
+        sop_path = os.path.join(out_root, "reingest_protocol_sop.docx")
+        with open(sop_path, "wb") as handle:
+            handle.write(generated_sop.docx)
+        saved_files["reingest_protocol_sop"] = sop_path
+        sop_record = {"title": generated_sop.title, "path": os.path.abspath(sop_path),
+                      "sha256": generated_sop.sha256, "sha1": generated_sop.sha1,
+                      "reuse_id": generated_sop.reuse_id}
+
     for sample_type, built in reports_by_type.items():
         qa[sample_type] = {"disposition": built.disposition, "hard": built.hard,
                            "soft": built.soft}
@@ -2660,6 +2727,7 @@ def _build_upload_xlsx_from_manifest(args, outputs_dir, session=None, rebuilt_fr
                 [e for p in final.assay_plans_by_type.get(sample_type, [])
                  for e in p.parent_assays]),
             rebuilt_from=rebuilt_from,
+            protocol_sop=sop_record if _names_sop(sample_type) else None,
             # Notes on an update row replace the sample's whole Notes (PR 135 SF-8).
             notes_uids=[str(row["json_metadata"].get("UID"))
                         for row in type_rows
@@ -2713,6 +2781,12 @@ def _build_upload_xlsx_from_manifest(args, outputs_dir, session=None, rebuilt_fr
         _map_notes_log.warning("reingest map note: %s (pipeline %s %s, run %s, manifest %s)",
                                note, pipeline, run_manifest.pipeline.version, run_name,
                                manifest_id)
+    if sop_record:
+        reply += (f"\n\nProtocol: every new sample names the SOP {sop_record['title']} "
+                  "(reingest_protocol_sop), written from this run's settings and tool versions. "
+                  + ("SEEK already holds this exact document, so the upload reuses it."
+                     if sop_record["reuse_id"] else
+                     "The upload creates it in SEEK, in this project, before any sample."))
     if failed_run_warning:
         reply = f"FAILED RUN: {failed_run_warning}.\n\n" + reply
     if test_only:
@@ -2780,21 +2854,24 @@ def _upload_reingest(args, config, session, write_gate, neo4j_exec, outputs_dir,
                             job_state=getattr(session, "job_state", None),
                             create_study_assay=getattr(session, "create_study_assay", None),
                             register_parents=getattr(session, "register_parents", None),
+                            create_protocol_sop=getattr(session, "create_protocol_sop", None),
                             limit_s=limit_s, started_at=started_at,
                             edited_after=uids_updated_after_strict,
-                            rebuild=lambda record: _rebuild_record(
-                                record, getattr(session, "user", None), outputs_dir))
+                            rebuild=lambda record, confirmed_sops=None: _rebuild_record(
+                                record, getattr(session, "user", None), outputs_dir,
+                                confirmed_sops=confirmed_sops))
     except upload.UploadRefused as exc:
         raise OpValidationError(str(exc), field="build_ids", error_type="upload_refused") from exc
     _mark_runs_reingested(result.get("jobs") or [], config)
     return result
 
 
-def _rebuild_record(record: dict, user, outputs_dir) -> list[dict]:
+def _rebuild_record(record: dict, user, outputs_dir, confirmed_sops=None) -> list[dict]:
     """Build a reviewed record's run again, after the upload created its study
     assays. Same manifest, mode and answers, as the same user, stamped as shown
     where the reviewed one was, into its own folder so the reviewed workbook
-    stays on disk for the comparison."""
+    stays on disk for the comparison. ``confirmed_sops`` ({title: SOP id}) are the
+    protocol SOPs this upload created or reused: their titles stay this run's."""
     from types import SimpleNamespace as _NS
 
     from NessieAI.ns.artifacts import default_outputs_dir
@@ -2808,7 +2885,7 @@ def _rebuild_record(record: dict, user, outputs_dir) -> list[dict]:
         {"manifest_id": record["manifest_id"], "mode": record["mode"],
          "answers": record.get("answers")},
         folder, session=_NS(user=user, chat_turn=lambda: shown),
-        rebuilt_from=record["build_id"])
+        rebuilt_from=record["build_id"], confirmed_sops=confirmed_sops)
     return list(result.get("builds") or [])
 
 

@@ -18,6 +18,7 @@
       "primary_data": true,
       "include_provenance": true,
       "attributes": {
+        "Protocol": "@protocol_sop",
         "Matrix": "normalised_counts",
         "Name": "@gex_name",
         "Scientist": "@nextseek_user",
@@ -39,6 +40,7 @@
       "optional": true,
       "include_provenance": true,
       "attributes": {
+        "Protocol": "@protocol_sop",
         "Matrix": "deseq2_results",
         "Contrast": "@contrast",
         "Name": "@gex_name",
@@ -66,6 +68,7 @@
       "optional": true,
       "include_provenance": true,
       "attributes": {
+        "Protocol": "@protocol_sop",
         "Matrix": "limma_results",
         "Contrast": "@contrast",
         "Name": "@gex_name",
@@ -93,6 +96,7 @@
       "optional": true,
       "include_provenance": true,
       "attributes": {
+        "Protocol": "@protocol_sop",
         "Matrix": "dream_results",
         "Contrast": "@contrast",
         "Name": "@gex_name",
@@ -122,7 +126,7 @@
       "provenance": "seed"
     },
     "Genome": {
-      "from": "$params.genome",
+      "from": "@genome_name",
       "target": "D.SEQ",
       "datatype": "string",
       "provenance": "seed"

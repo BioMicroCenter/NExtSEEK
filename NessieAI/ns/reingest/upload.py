@@ -41,6 +41,44 @@ class AssayCreateRefused(Exception):
     """A host seam could not create a study assay; the message is user-facing."""
 
 
+class SopCreateRefused(Exception):
+    """A host seam could not create or reuse the protocol SOP; the message is user-facing."""
+
+
+def _create_protocol_sops(records: list[dict], create_protocol_sop) -> dict[str, int]:
+    """Create, or reuse, the SOP the builds name as their Protocol, once per title, before
+    any assay, staging or job: graph sync links each sample to it by title, so it must
+    exist when the samples do. Any failure refuses the call with nothing else started. A
+    SOP already made stays, and the next try reuses it (the seam finds the same bytes)."""
+    wanted: dict[str, tuple[dict, object]] = {}
+    for record in records:
+        sop = record.get("protocol_sop")
+        if sop:
+            wanted.setdefault(sop["title"], (sop, record.get("project_id")))
+    if not wanted:
+        return {}
+    if not callable(create_protocol_sop):
+        raise UploadRefused([f"this server cannot create the protocol SOP {title}; upload "
+                             "reingest_protocol_sop.docx to SEEK under that title, then build again"
+                             for title in wanted])
+    made: dict[str, int] = {}
+    for title, (sop, project_id) in wanted.items():
+        try:
+            made[title] = int(create_protocol_sop(title=title, path=sop["path"], sha1=sop["sha1"],
+                                                  project_id=project_id))
+        except Exception as exc:  # noqa: BLE001 -- one reason, never raw text
+            logger.exception("upload-reingest: could not create the protocol SOP %s", title)
+            why = str(exc) if isinstance(exc, SopCreateRefused) else type(exc).__name__
+            raise UploadRefused([f"could not create the protocol SOP {title}: {why}. "
+                                 "Nothing was uploaded"]) from exc
+    return made
+
+
+def _sop_lines(sops: dict[str, int]) -> list[str]:
+    return [f"The new samples name the protocol SOP {title} (SOP {sop_id})."
+            for title, sop_id in sops.items()]
+
+
 def _manual_fix(entry: dict) -> str:
     return (f"create '{entry['assay_title']}' in study {entry['study_id']} "
             f"({entry.get('study_title') or 'untitled'}) in SEEK, tag it with the house assay "
@@ -158,6 +196,9 @@ def _rebuild_after_create(records: list[dict], created: dict[tuple, int], rebuil
             raise refuse(f"{key}: the rebuild after creating its assay did not pass QA")
         if stored.get("assays_to_create"):
             raise refuse(f"{key}: its study assay still cannot be found after creating it")
+        before, after = record.get("protocol_sop") or {}, stored.get("protocol_sop") or {}
+        if (before.get("title"), before.get("sha256")) != (after.get("title"), after.get("sha256")):
+            raise refuse(f"{key}: the rebuilt workbook names a different protocol SOP")
         planned = {assay_plan.planned_assay_label(e["study_id"], e["assay_title"]):
                    created[(e["study_id"], e["internal_assay_title"])]
                    for e in record["assays_to_create"]}
@@ -282,6 +323,18 @@ def verify(build_ids: list[str], *, user_id, chat_turn=None,
         if build_records.sha256_of(str(safe)) != build_id:
             reasons.append(f"{key}: the workbook changed after it was reviewed")
             continue
+        sop = record.get("protocol_sop")
+        if sop:
+            sop_safe = _safe_artifact_path(sop.get("path"))
+            if sop_safe is None or not sop_safe.is_file():
+                reasons.append(f"{key}: its protocol SOP document is missing or outside the "
+                               "artifact root; build it again")
+                continue
+            if build_records.sha256_of(str(sop_safe)) != sop.get("sha256"):
+                reasons.append(f"{key}: its protocol SOP document changed after it was "
+                               "reviewed; build it again")
+                continue
+            record["protocol_sop"] = dict(sop, path=str(sop_safe))
         if record.get("disposition") not in _PASSING:
             reasons.append(f"{key}: QA did not pass this workbook ({record.get('disposition')})")
             continue
@@ -308,6 +361,9 @@ def verify(build_ids: list[str], *, user_id, chat_turn=None,
                 for st, mode in duplicated]
     if len({r.get("manifest_id") for r in records}) > 1:
         reasons.append("these builds come from different runs; upload one run at a time")
+    if len({(r["protocol_sop"]["title"], r["protocol_sop"]["sha256"])
+            for r in records if r.get("protocol_sop")}) > 1:
+        reasons.append("these workbooks name different protocol SOPs; build them again together")
     if reasons:
         raise UploadRefused(reasons)
     return sorted(records, key=lambda r: r["mode"] != "new")
@@ -465,7 +521,8 @@ def _parents_registered(parents: dict | None) -> bool:
     return not parents or (parents["status"] == "registered" and not parents.get("unresolved"))
 
 
-def _reply(jobs: list[dict], created_assays: list[dict] | None = None) -> str:
+def _reply(jobs: list[dict], created_assays: list[dict] | None = None,
+           sops: dict[str, int] | None = None) -> str:
     lines = []
     for job in jobs:
         lines.append(_outcome_line(job))
@@ -473,6 +530,7 @@ def _reply(jobs: list[dict], created_assays: list[dict] | None = None) -> str:
             lines.append(extra)
     # Every reply names the study assays the call made or found, whatever the jobs did.
     lines += _assay_lines(created_assays or [])
+    lines += _sop_lines(sops or {})
     outcomes = [job.get("outcome") for job in jobs]
     if any(o is None for o in outcomes):
         return "Upload jobs:\n" + "\n".join(lines)
@@ -712,7 +770,8 @@ def pending_uploads(user_id, job_state=None) -> list[dict]:
 
 def run(*, build_ids_raw, user, upload_context, dispatch, stage, chat_turn,
         turn_delivered, job_state=None, create_study_assay=None, rebuild=None,
-        register_parents=None, limit_s=None, started_at=None, edited_after=None) -> dict:
+        register_parents=None, limit_s=None, started_at=None, edited_after=None,
+        create_protocol_sop=None) -> dict:
     """``dispatch`` and ``stage`` are the host's batch-upload seams
     (``dispatch_batch_job`` and ``stage_workbook_copy``), and ``chat_turn`` and
     ``turn_delivered`` its chat-turn lookups, all handed in by the REST layer so
@@ -724,7 +783,10 @@ def run(*, build_ids_raw, user, upload_context, dispatch, stage, chat_turn,
     with the manual fix. ``limit_s`` is the op's limit and ``started_at`` when the
     op began (``_clock`` seconds); the job wait ends ANSWER_MARGIN_S before it.
     ``edited_after`` (UIDs, an ISO time -> the UIDs changed after it) checks the
-    samples whose whole Notes a build replaces (``_refuse_later_edits``)."""
+    samples whose whole Notes a build replaces (``_refuse_later_edits``).
+    ``create_protocol_sop`` (title, path, sha1, project_id -> SOP id) creates or reuses the
+    SOP the builds name as their Protocol, before the assays (``_create_protocol_sops``);
+    the rebuild after the assays is told those SOPs are this call's, so it keeps their titles."""
     if started_at is None:
         started_at = _clock()
     if not all(callable(seam) for seam in (dispatch, stage, chat_turn, turn_delivered)):
@@ -753,11 +815,24 @@ def run(*, build_ids_raw, user, upload_context, dispatch, stage, chat_turn,
     try:
         if _out_of_time(limit_s, started_at):
             raise UploadRefused([_OUT_OF_TIME])
-        created = _create_assays(records, create_study_assay, rebuild)
-        records = _rebuild_after_create(records, created, rebuild, user_id)
+        sops = _create_protocol_sops(records, create_protocol_sop)
+        sop_note = ([f"the protocol SOP {', '.join(sops)} is in SEEK and is reused next time"]
+                    if sops else [])
+        if sops and callable(rebuild):
+            # SEEK may not have hashed the new SOP's file yet, so the rebuild is told
+            # these titles are this call's own rather than reading them as taken.
+            base_rebuild = rebuild
+
+            def rebuild(record, _sops=dict(sops)):
+                return base_rebuild(record, confirmed_sops=_sops)
+        try:
+            created = _create_assays(records, create_study_assay, rebuild)
+            records = _rebuild_after_create(records, created, rebuild, user_id)
+        except UploadRefused as exc:
+            raise UploadRefused(exc.reasons + sop_note) from exc
         created_assays = _created_assays(verified, created)
-        # What a refusal from here on says about the assays already made.
-        already = [_created_line(created)] if created else []
+        # What a refusal from here on says about the assays and SOP already made.
+        already = ([_created_line(created)] if created else []) + sop_note
 
         # Phase A: stage every copy and prove it is the reviewed file, before any job starts.
         staged_paths: list[tuple[dict, str]] = []
@@ -819,8 +894,8 @@ def run(*, build_ids_raw, user, upload_context, dispatch, stage, chat_turn,
             if "job_id" in entry and (parents := _register_parents(
                     entry, by_build[entry["build_id"]], register_parents)):
                 entry["parents"] = parents
-        return {"jobs": jobs, "reply": _reply(jobs, created_assays),
-                "created_assays": created_assays}
+        return {"jobs": jobs, "reply": _reply(jobs, created_assays, sops),
+                "created_assays": created_assays, "protocol_sops": sops}
     finally:
         if not kept:
             for build_id in claimed:

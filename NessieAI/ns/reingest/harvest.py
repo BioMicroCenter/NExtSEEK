@@ -209,6 +209,44 @@ CORE_INVENTORY_GLOBS: tuple[str, ...] = (
 )
 
 
+def matrix_globs() -> tuple[str, ...]:
+    """What the stager copies whole under the matrix caps: every map's
+    ``count_matrix_globs``, brace-expanded, best first within each map."""
+    return tuple(dict.fromkeys(
+        p for braced in maps.all_count_matrix_globs() for p in maps.expand_braces(braced)))
+
+
+def _gene_count_summary(base: Path, pipeline_map, caps, sources: dict[str, str],
+                        warnings: list[str]):
+    """The first of the map's count matrices present in the staged copy, reduced
+    (``derived.summarize_count_matrix``), or None. Over MAX_MATRIX_BYTES it is
+    recorded in ``caps.truncated`` and left unread; an empty file (a placeholder
+    from fetch_run.sh) is skipped for the next candidate."""
+    if pipeline_map is None:
+        return None
+    for braced in pipeline_map.count_matrix_globs:
+        for pattern in maps.expand_braces(braced):
+            for path in sorted(base.glob(pattern)):
+                if not path.is_file() or path.is_symlink():
+                    continue
+                rel = str(path.relative_to(base))
+                size = path.stat().st_size
+                if size == 0:
+                    continue
+                if size > MAX_MATRIX_BYTES:
+                    caps.truncated.append(rel)
+                    continue
+                with open(path, encoding="utf-8", errors="replace") as handle:
+                    summary = derived.summarize_count_matrix(handle)
+                if summary is None:
+                    warnings.append(f"{rel}: not a genes-by-samples count matrix; "
+                                    "GenesDetected and Top30CountPercent left blank")
+                    continue
+                sources[f"metrics_{derived.GENE_COUNTS_NAMESPACE}"] = rel
+                return summary
+    return None
+
+
 def inventory_globs() -> tuple[str, ...]:
     """What the stager lists (names and sizes, never copies): the shared core
     plus every map's own ``inventory_globs``, brace-expanded because the stage
@@ -220,6 +258,11 @@ def inventory_globs() -> tuple[str, ...]:
 MAX_FILE_BYTES = int(os.environ.get("NEXTSEEK_HARVEST_MAX_FILE_BYTES", 4_000_000))
 MAX_TOTAL_BYTES = int(os.environ.get("NEXTSEEK_HARVEST_MAX_TOTAL_BYTES", 32_000_000))
 MAX_FILES = int(os.environ.get("NEXTSEEK_HARVEST_MAX_FILES", 500))
+# Gene count matrices (maps' count_matrix_globs) are copied whole under caps of
+# their own: a mouse genes-by-12-samples matrix is ~7 MB, past MAX_FILE_BYTES, and
+# grows with the sample count. Read a line at a time, never held in memory.
+MAX_MATRIX_BYTES = int(os.environ.get("NEXTSEEK_HARVEST_MAX_MATRIX_BYTES", 128_000_000))
+MAX_MATRIX_TOTAL_BYTES = int(os.environ.get("NEXTSEEK_HARVEST_MAX_MATRIX_TOTAL_BYTES", 256_000_000))
 # The inventory lists names and sizes for every match; nothing is
 # transferred, but a match cheap enough to fit under granular.py's own
 # `_HARVEST_CHECKSUM_MAX_FILE_BYTES`/`_HARVEST_CHECKSUM_MAX_TOTAL_BYTES`
@@ -601,6 +644,7 @@ def harvest_local(root: str, *, inventory=None, lookup_by_fastq=None,
     # sample, which by construction (uid_resolve's own Counter check) never
     # has a second row to skip.
     seen_samples: set[str] = set()
+    gene_counts = _gene_count_summary(base, pipeline_map, caps, sources, warnings)
     row_counts = Counter(str(row.get("sample") or "") for row in rows)
     sheet_columns = pipeline_map.samplesheet_columns() if pipeline_map is not None else set()
 
@@ -658,7 +702,10 @@ def harvest_local(root: str, *, inventory=None, lookup_by_fastq=None,
             metrics=metrics,
             # A per-sample tool file (RSeQC, the STAR log) wins over a value
             # derived from a general-stats column (Salmon's library type).
-            derived={**derived.from_metrics(metrics), **_derived_for(base, name, read)},
+            derived={**derived.from_metrics(metrics), **_derived_for(base, name, read),
+                     **derived.gene_count_metrics(
+                         gene_counts.samples.get(name) if gene_counts else None,
+                         gene_counts.n_genes if gene_counts else None)},
             samplesheet=_samplesheet_cells(row, sheet_columns),
         ))
 
@@ -1246,9 +1293,9 @@ def _rseqc_glob_for_sample(pattern: str, sample: str) -> str:
 def _derived_for(base: Path, sample: str, read) -> dict[str, float]:
     """Per-sample derived metrics from whichever per-sample QC files exist.
 
-    `counts` stays None: the per-gene matrix is deliberately inventoried and
-    never staged, so genes_detected* and top30_count_percent remain omitted --
-    designed behaviour, not a gap to fill here. `star` IS now read, from the
+    `counts` stays None here: the gene metrics (genes_detected*,
+    top30_count_percent) come from the run's count matrix, summarised once per
+    run by `_gene_count_summary`, not per sample. `star` IS read, from the
     per-sample STAR log, which is what lets unaligned_reads be produced at all.
     """
     dist = None

@@ -667,6 +667,61 @@ def project_ids_for_uids_strict(uids: list[str]) -> list[int]:
             f"project catalog unreachable for {len(clean)} UID(s): {exc}") from exc
 
 
+def sops_by_titles_strict(titles: list[str]) -> dict[str, list[tuple[int, str | None]]]:
+    """For each of ``titles`` that SEEK's SOP table holds, its ``[(sop_id, sha1)]``.
+
+    Matched stripped and case-blind, as graph sync matches a sample's Protocol to a SOP
+    (``graph_sync/labels.py``), and keyed by the title as asked. ``sha1`` is the SHA-1 of
+    the SOP's one file at its current version, None when it has no file or several. The
+    reingest build names its generated SOP from this (``NessieAI/ns/reingest/protocol_sop.py``):
+    a version SEEK lacks is free, one held by a SOP with the same bytes is reused.
+
+    The whole table, not the caller's projects: graph sync resolves a title instance-wide,
+    so a title another project holds is taken. RAISES on an unreachable catalog, since
+    "could not read" must never come back as "free".
+    """
+    wanted: dict[str, str] = {}
+    for title in titles:
+        key = str(title or "").strip().casefold()
+        if key:
+            wanted.setdefault(key, str(title))
+    if not wanted:
+        return {}
+    from django.conf import settings
+    from django.db import connections
+
+    placeholders = ", ".join(["%s"] * len(wanted))
+    sql = f"""
+        SELECT s.id, s.title, cb.sha1sum
+          FROM sops AS s
+          LEFT JOIN content_blobs AS cb
+            ON cb.asset_type = 'Sop' AND cb.asset_id = s.id AND cb.asset_version = s.version
+         WHERE LOWER(TRIM(s.title)) IN ({placeholders})
+         ORDER BY s.id
+    """
+    try:
+        with connections[settings.SEEK_DATABASE].cursor() as cur:
+            cur.execute(sql, list(wanted))
+            rows = cur.fetchall()
+    except Exception as exc:
+        raise RuntimeError(f"SOP catalog unreachable for {len(wanted)} title(s): {exc}") from exc
+    blobs: dict[int, list] = {}
+    titles_of: dict[int, str] = {}
+    for sop_id, title, sha1 in rows:
+        key = str(title or "").strip().casefold()
+        if key not in wanted:
+            continue
+        titles_of[int(sop_id)] = wanted[key]
+        blobs.setdefault(int(sop_id), [])
+        if sha1:
+            blobs[int(sop_id)].append(str(sha1).lower())
+    out: dict[str, list[tuple[int, str | None]]] = {}
+    for sop_id, title in titles_of.items():
+        shas = blobs[sop_id]
+        out.setdefault(title, []).append((sop_id, shas[0] if len(shas) == 1 else None))
+    return out
+
+
 def next_name_ordinal_strict(sample_type: str, prefix: str) -> int:
     """1 + the highest N among existing ``<prefix>_<N>`` Names on ``sample_type``.
 

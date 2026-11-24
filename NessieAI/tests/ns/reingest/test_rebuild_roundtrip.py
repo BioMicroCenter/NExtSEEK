@@ -81,7 +81,7 @@ def test_the_real_rebuild_differs_only_by_the_new_assay(rows, tmp_path, monkeypa
 def _rebuild_folder(monkeypatch, outputs_dir=None):
     seen = {}
 
-    def build(args, folder, session=None, rebuilt_from=None):
+    def build(args, folder, session=None, rebuilt_from=None, confirmed_sops=None):
         seen["folder"] = folder
         return {"builds": []}
     monkeypatch.setattr(g, "_build_upload_xlsx_from_manifest", build)
