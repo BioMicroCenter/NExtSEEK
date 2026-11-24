@@ -228,7 +228,7 @@ def test_a_multirun_sample_with_one_parent_takes_the_qc_backfill():
     # Every row of the sample resolved to the same D.SEQ (harvest.py promotes
     # it): its merged QC belongs to that one record, so the D.SEQ backfill
     # row is written, and the children name it as their single Parent.
-    run = _run(metrics={"star-uniquely_mapped_percent": 91.4})
+    run = _run(derived={"cds_pct": 72.9})
     run.samples[0].uid_resolution = manifest.RESOLUTION_MULTIRUN_ONE_PARENT
     run.samples[0].d_seq_uid = "D.SEQ-ONE"
     run.samples[0].d_seq_uid_multirun = []
@@ -236,7 +236,7 @@ def test_a_multirun_sample_with_one_parent_takes_the_qc_backfill():
     result = mapper.apply(run, maps.load("rnaseq"))
     dseq = [r for r in result.rows if r.sample_type == "D.SEQ"]
     assert len(dseq) == 1
-    assert dseq[0].attributes["MappedPercent"].value in (91.4, "91.4")
+    assert dseq[0].attributes["CDSPercent"].value == 72.9
     aln = next(r for r in result.rows if r.sample_type == "A.ALN")
     assert aln.attributes["Parent"].value == "D.SEQ-ONE"
     gex = next(r for r in result.rows if r.sample_type == "A.GEX")
