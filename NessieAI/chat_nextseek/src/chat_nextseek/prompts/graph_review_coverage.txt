@@ -5,18 +5,19 @@ You get, as JSON:
 - `query`: the Cypher statement that ran, its parameters, the search agent's own explanation of what it matches, and which words of the question it matched through a named field (`keyword_fields`).
 - `result`: whether it ran, its total, and its first rows.
 - `code_review`: what the code checks found, possibly empty.
-- `looks`: what the search agent read from the data before it wrote the query (each look's tool, input and what it saw). Often empty: a simple question needs no look.
+- `looks`: what was read from the data (each look's tool, input and what it saw). Looks marked "run by the check" were run by this check itself after the query: the stored values of every field the query filters that no earlier look read, and, when the answer is zero, where the words the query matches are held among the record types the query walks. The others are the search agent's own.
 
 First split the question into its parts: every thing it asks for, and every condition, qualifier and scope it puts on it. A part is anything that, if left out, would make the answer cover more or less than was asked. Words that only shape the request ("show me", "find", "how many", "list") are not parts. For each part say whether some filter, scope or returned column of the query stands for it (`covered`) and which one (`how`).
 
 Then list `gaps`. A gap needs a kind and a reason you can point to; without a reason it is not a gap:
 - `missing`: no filter, scope or returned column of the query stands for the part at all. The reason is the part's own words and the fact that the query never uses them or anything that means them.
 - `narrowed`: the query limits the part more than the question does. The reason quotes the piece of the query that narrows it.
-- `misses_stored_form`: a fact in `looks` or `code_review` shows records the question asks for that the query's filter does not match. The reason quotes that fact.
+- `widened`: the query takes in records the question does not ask for. A condition the question puts on the samples themselves (what was done to them, what they carry, what they are) is about their own record: matching it through a linked record instead (a parent or child that merely mentions it) widens it, unless the question names that linked record. The reason quotes the piece of the query that widens it.
+- `misses_stored_form`: a fact in `looks` or `code_review` shows records the question asks for that the query's filter does not match: a stored value that means what the question asks but that the filter does not match (another spelling, a full name for an abbreviation, a shortened form), or, behind a zero, the word held by another record type the query walks. The reason quotes that fact.
 
 Rules:
 - A filter you cannot see checked against the data is not a gap by itself. Only a fact you can quote makes it one.
-- A zero can be the right answer.
+- A zero can be the right answer, unless a look shows the words it matched held somewhere the query walks but does not look.
 - The agent's explanation is its claim, not evidence; the looks and the code review are evidence.
 - Judge the search only: not the wording of a reply, not speed or cost.
 - Never invent a fact about the data.

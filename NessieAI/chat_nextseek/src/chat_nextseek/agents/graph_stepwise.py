@@ -65,6 +65,18 @@ SOFT_BUDGET_S = 35
 HARD_BUDGET_S = 75
 #: A gap goes back to the agent only with this many model turns still left (one to look, one to finish).
 REVIEW_TURNS_LEFT = 2
+#: What the check reads itself before it judges an answer (looks "run by the check"): the stored values of up to
+#: AUTO_FIELDS_MAX fields the final query filters that no look read, and, behind a zero, up to AUTO_WORDS_MAX of the
+#: words it matches, on every type it walks; all inside AUTO_BUDGET_S of Neo4j time.
+AUTO_FIELDS_MAX = 4
+AUTO_WORDS_MAX = 3
+AUTO_BUDGET_S = 8.0
+_SYSTEM_PROPERTIES = frozenset().union(*(getattr(schema, n, frozenset()) for n in (
+    "SAMPLE_SYSTEM_PROPERTIES_V11", "SAMPLE_SYSTEM_PROPERTIES_V12"))) | {"id", "uuid", "type", "title", "search_text"}
+_VAR_LABELS = re.compile(r"\(\s*(\w+)\s*((?::\s*\w+)+)")
+_ANY_LABEL = re.compile(r":\s*(T_[A-Za-z0-9_]+)")
+_PROP = re.compile(r"\b([A-Za-z_]\w*)\.([A-Za-z_]\w*)\b")
+_LITERAL = re.compile(r"'((?:[^'\\]|\\.){3,60})'")
 #: Candidates find_project lists when no title is the name itself.
 PROJECT_CANDIDATES = 8
 
@@ -507,6 +519,64 @@ def _finish(config, ctx: _Ctx, inp: dict, step: dict) -> tuple[StepwiseOutcome |
     return outcome, ""
 
 
+def _is_zero(result: dict) -> bool:
+    rows = list(result.get("data") or [])
+    if result.get("total") == 0 or not rows:
+        return True
+    return len(rows) == 1 and all(isinstance(v, int) and not isinstance(v, bool) and v == 0 for v in rows[0].values())
+
+
+def _auto_looks(config, ctx: _Ctx, outcome: StepwiseOutcome) -> list[dict]:
+    """What the check reads itself before it judges the answer, through the agent's own look tools (so the same
+    guards, scope and caps): the stored values of the fields the final query filters that no look has read, so a
+    stored form the filter misses can show; and, when the answer is zero, where the words the query matches are held
+    among the types it walks, so a word recorded on another record of the lineage can show. Reads no question words
+    and knows no case: only the query's own fields, literals and labels."""
+    cypher = outcome.plan.cypher or ""
+    head = re.split(r"(?i)\bRETURN\b", cypher)
+    where = " RETURN ".join(head[:-1]) if len(head) > 1 else cypher
+    code_of = {getattr(r, "label", None): getattr(r, "title", None) for r in getattr(ctx.snapshot, "index", ())}
+    var_label: dict[str, str] = {}
+    for var, labels in _VAR_LABELS.findall(where):
+        for label in re.findall(r"T_[A-Za-z0-9_]+", labels):
+            var_label.setdefault(var, label)
+    read = {(str((s.get("input") or {}).get("sample_type")), str((s.get("input") or {}).get("field")))
+            for s in ctx.steps if str(s.get("tool", "")).startswith("field_values")}
+    out: list[dict] = []
+    t0 = time.perf_counter()
+    fields = []
+    for var, prop in _PROP.findall(where):
+        code = code_of.get(var_label.get(var))
+        if code and prop not in _SYSTEM_PROPERTIES and (code, prop) not in read and (code, prop) not in fields:
+            fields.append((code, prop))
+    for code, prop in fields[:AUTO_FIELDS_MAX]:
+        if time.perf_counter() - t0 > AUTO_BUDGET_S:
+            break
+        seen = json.loads(_field_values(config, ctx, {"sample_type": code, "field": prop}, {}))
+        if seen.get("ok"):
+            out.append({"tool": "field_values (run by the check)", "input": {"sample_type": code, "field": prop},
+                        "saw": {"values": seen.get("values"), "complete": seen.get("complete")}})
+    if _is_zero(outcome.result or {}):
+        types = list(dict.fromkeys(c for c in (code_of.get(l) for l in _ANY_LABEL.findall(cypher)) if c))
+        terms = [t for t in dict.fromkeys(m.lower() for m in _LITERAL.findall(where)) if not t.isdigit()]
+        terms += [str(v).lower() for v in (outcome.parameters or {}).values()
+                  if isinstance(v, str) and 3 <= len(v) <= 60 and str(v).lower() not in terms]
+        done = {((s.get("input") or {}).get("word"), tuple((s.get("input") or {}).get("sample_types") or ()))
+                for s in ctx.steps if s.get("tool") == "find_word (run by the check)"}
+        for term in terms[:AUTO_WORDS_MAX]:
+            if not types or time.perf_counter() - t0 > AUTO_BUDGET_S:
+                break
+            if (term, tuple(types[:WORD_TYPES_MAX])) in done:
+                continue
+            seen = json.loads(_find_word(config, ctx, {"word": term, "sample_types": types[:WORD_TYPES_MAX]}, {}))
+            if seen.get("ok"):
+                out.append({"tool": "find_word (run by the check)",
+                            "input": {"word": term, "sample_types": types[:WORD_TYPES_MAX]},
+                            "saw": {"by_type": seen.get("by_type")}})
+    ctx.steps.extend({**look, "ok": True} for look in out)
+    return out
+
+
 def _review_before_final(config, ctx: _Ctx, outcome: StepwiseOutcome, step: dict) -> str | None:
     """The graph reviewer's Tier 3, with what the looks saw, over the answer before it goes out. The first time it
     finds parts of the question not answered as asked, and the loop has a turn to look and a turn to finish left
@@ -523,7 +593,11 @@ def _review_before_final(config, ctx: _Ctx, outcome: StepwiseOutcome, step: dict
                       count=result.get("count"), total=result.get("total"), ok=True, error=None,
                       elapsed_ms=outcome.elapsed_ms)
     looks = [{"tool": s.get("tool"), "input": s.get("input"), "saw": s.get("saw")}
-             for s in ctx.steps if s.get("tool") in _LOOKS]
+             for s in ctx.steps if s.get("tool") in _LOOKS or str(s.get("tool", "")).endswith("(run by the check)")]
+    try:
+        looks += _auto_looks(config, ctx, outcome)
+    except Exception as exc:  # noqa: BLE001 (the check reads what it can; it never costs the answer)
+        print(f"[GRAPH][STEPWISE] the check's own looks skipped: {type(exc).__name__}: {exc}")
     _, coverage = graph_review_model.review_tier3(config, inp, GraphReview("ok", [], None, None), looks=looks,
                                                   explanation=outcome.plan.explanation or "")
     outcome.coverage = coverage

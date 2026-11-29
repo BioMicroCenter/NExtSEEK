@@ -29,9 +29,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from typing import Literal
-
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 from .graph_review import DISCLOSURE_MAX, Check, GraphReview, ReviewInput, _clip
 
@@ -52,26 +50,63 @@ CHIP_LABEL = "Search again, covering what was left out"
 FACT_MIN = 90
 
 PROMPT_FILE = Path(__file__).resolve().parent / "prompts" / "graph_review_coverage.txt"
-GAP_KINDS = ("missing", "narrowed", "misses_stored_form")
+GAP_KINDS = ("missing", "narrowed", "widened", "misses_stored_form")
 
 
 class CoveragePart(BaseModel):
     part: str = Field(..., description="One part of the question: a thing asked for, or a condition, qualifier or scope.")
-    covered: bool = Field(..., description="A filter, scope or returned column of the query stands for this part.")
+    covered: bool = Field(True, description="A filter, scope or returned column of the query stands for this part.")
     how: str = Field("", description="Which one, in a few words.")
+
+    @field_validator("how", mode="before")
+    @classmethod
+    def _text(cls, v):
+        return "" if v is None else str(v)
 
 
 class Gap(BaseModel):
     part: str = Field(..., description="The part of the question, in a few words.")
-    kind: Literal["missing", "narrowed", "misses_stored_form"]
-    evidence: str = Field(..., description="Why: the query text that narrows it, or the fact from the looks or the "
-                                           "code review that shows records the query misses. Empty means no gap.")
+    kind: str = Field("other", description="One of: " + ", ".join(GAP_KINDS) + ".")
+    evidence: str = Field("", description="Why: the query text that narrows or widens it, or the fact from the looks or "
+                                          "the code review that shows records the query misses. Empty means no gap.")
+
+    @field_validator("kind", mode="before")
+    @classmethod
+    def _kind(cls, v):
+        """A kind the schema does not list is read as ``other``, never a parse failure (dev 29 Nov: 6 turns lost)."""
+        v = str(v or "").strip().lower().replace(" ", "_")
+        return v if v in GAP_KINDS else "other"
+
+    @field_validator("part", "evidence", mode="before")
+    @classmethod
+    def _str(cls, v):
+        return "" if v is None else str(v)
 
 
 class Coverage(BaseModel):
     parts: list[CoveragePart] = Field(default_factory=list)
     gaps: list[Gap] = Field(default_factory=list)
     next_question: str = Field("", description="A self-contained question that would cover the gaps, or empty.")
+
+    @field_validator("gaps", mode="before")
+    @classmethod
+    def _gaps(cls, v):
+        """A gap written as a plain sentence is a gap whose part and reason are that sentence."""
+        if not isinstance(v, list):
+            return []
+        return [{"part": g, "kind": "other", "evidence": g} if isinstance(g, str) else g for g in v]
+
+    @field_validator("parts", mode="before")
+    @classmethod
+    def _parts(cls, v):
+        if not isinstance(v, list):
+            return []
+        return [{"part": p} if isinstance(p, str) else p for p in v]
+
+    @field_validator("next_question", mode="before")
+    @classmethod
+    def _nq(cls, v):
+        return "" if v is None else str(v)
 
     def found(self) -> list[Gap]:
         """The gaps that name a part and give a reason; a gap with no reason is not one."""

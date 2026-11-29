@@ -660,3 +660,93 @@ def test_a_gap_found_past_the_soft_budget_is_not_sent_back(wired, monkeypatch):
     client = _Client([_finish("MATCH (s:T_ZZZ) RETURN count(*) AS n")])
     out = _run(client)
     assert out.plan is not None and len(client.sent) == 1
+
+
+# --- r4 (29 Nov): the check reads the data itself before it judges -------------------------------------------
+
+
+def test_the_check_reads_the_stored_values_of_every_field_the_final_query_filters(wired):
+    """A field the final query filters on, whose values no look read, is read by the check itself, so the check can
+    see a stored spelling the filter misses."""
+    def answer(cypher, params):
+        if "StatusFoo IS NOT NULL" in cypher:
+            return {"ok": True, "data": [{"v": "Long form of quux", "n": 392}, {"v": "quux x", "n": 26}], "count": 2}
+        return {"ok": True, "data": [{"n": 26}], "count": 1}
+
+    wired["answer"] = answer
+    final = "MATCH (s:T_ZZZ) WHERE toLower(toString(s.StatusFoo)) CONTAINS 'quux' RETURN count(*) AS n"
+    gs.stepwise_graph_agent(_Cfg(_Client([_finish(final)])), "how many ZZZ have quux", EntityAgentOutput(), {})
+    looks = wired["tier3_payloads"][0]["looks"]
+    auto = [l for l in looks if l["tool"] == "field_values (run by the check)"]
+    assert auto and auto[0]["input"] == {"sample_type": "ZZZ", "field": "StatusFoo"}
+    assert {"value": "Long form of quux", "samples": 392} in auto[0]["saw"]["values"]
+
+
+def test_a_field_a_look_already_read_is_not_read_again(wired):
+    def answer(cypher, params):
+        return ({"ok": True, "data": [{"v": "1", "n": 3}], "count": 1} if "IS NOT NULL" in cypher
+                else {"ok": True, "data": [{"n": 3}], "count": 1})
+
+    wired["answer"] = answer
+    final = "MATCH (s:T_ZZZ) WHERE s.StatusFoo = '1' RETURN count(*) AS n"
+    client = _Client([_use("field_values", {"sample_type": "ZZZ", "field": "StatusFoo"}), _finish(final)])
+    gs.stepwise_graph_agent(_Cfg(client), "q", EntityAgentOutput(), {})
+    assert sum("IS NOT NULL" in c for c, _, _ in wired["ran"]) == 1
+
+
+def test_a_zero_answer_is_checked_for_its_words_on_every_type_the_query_walks(wired, monkeypatch):
+    """A zero from a word placed on one record type: the check looks for the word on the other types the query
+    walks, so a word held one level up shows."""
+    from types import MappingProxyType
+
+    from chat_nextseek import graph_catalog as gcat
+
+    def row(t):
+        return gcat.TypeIndexRow(title=t, label=f"T_{t}", name=None, clade=None, sample_count=10, deprecated=False,
+                                 attributes_with_values=1)
+
+    snap = gcat.CatalogSnapshot(catalog_hash="h", synced_at=None, has_usage=False, index=(row("ZZZ"), row("YYY")),
+                                guard=MappingProxyType({"T_ZZZ": frozenset({"StatusFoo"}), "T_YYY": frozenset()}))
+    monkeypatch.setattr(gs, "_context", lambda config, q, e, p, refine=None: gs._Ctx(
+        system="SYS", opening="Q", snapshot=snap, scoped=False, procedures=frozenset(), project_titles={},
+        fields_named={}))
+
+    def answer(cypher, params):
+        if "UNWIND" in cypher and "T_YYY" in cypher:
+            return {"ok": True, "data": [{"v": "Quuxed", "n": 9}], "count": 1}
+        if "UNWIND" in cypher:
+            return {"ok": True, "data": [], "count": 0}
+        return {"ok": True, "data": [{"n": 0}], "count": 1}
+
+    wired["answer"] = answer
+    final = ("MATCH (z:T_ZZZ) WHERE toLower(z.search_text) CONTAINS 'quux' "
+             "AND EXISTS { (z)-[:DERIVED_FROM*1..12]->(:T_YYY) } RETURN count(*) AS n")
+    gs.stepwise_graph_agent(_Cfg(_Client([_finish(final)])), "q", EntityAgentOutput(), {})
+    looks = wired["tier3_payloads"][0]["looks"]
+    zero = [l for l in looks if l["tool"] == "find_word (run by the check)"]
+    assert zero and zero[0]["input"] == {"word": "quux", "sample_types": ["ZZZ", "YYY"]}
+    assert any(t.get("values") for t in zero[0]["saw"]["by_type"] if t["sample_type"] == "YYY")
+
+
+def test_a_non_zero_answer_runs_no_word_check(wired):
+    wired["answer"] = lambda cypher, params: {"ok": True, "data": [{"n": 5}], "count": 1}
+    final = "MATCH (z:T_ZZZ) WHERE toLower(z.search_text) CONTAINS 'quux' RETURN count(*) AS n"
+    gs.stepwise_graph_agent(_Cfg(_Client([_finish(final)])), "q", EntityAgentOutput(), {})
+    assert not any("UNWIND" in c for c, _, _ in wired["ran"])
+
+
+def test_on_a_retry_the_checks_earlier_reads_still_count_and_are_not_run_again(wired):
+    from chat_nextseek import graph_review_model as t3
+
+    def answer(cypher, params):
+        if "IS NOT NULL" in cypher:
+            return {"ok": True, "data": [{"v": "Long form of quux", "n": 392}], "count": 1}
+        return {"ok": True, "data": [{"n": 26}], "count": 1}
+
+    wired["answer"] = answer
+    wired["coverage"] = [_gap("the qualifier"), t3.Coverage(parts=[t3.CoveragePart(part="x", covered=True)])]
+    final = "MATCH (s:T_ZZZ) WHERE toLower(toString(s.StatusFoo)) CONTAINS 'quux' RETURN count(*) AS n"
+    gs.stepwise_graph_agent(_Cfg(_Client([_finish(final), _finish(final, i="t2")])), "q", EntityAgentOutput(), {})
+    assert sum("IS NOT NULL" in c for c, _, _ in wired["ran"]) == 1
+    second = wired["tier3_payloads"][1]["looks"]
+    assert any(l["tool"] == "field_values (run by the check)" for l in second)

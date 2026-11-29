@@ -158,3 +158,23 @@ def test_the_next_question_passes_the_chip_rules_like_any_reviewer_suggestion(mo
     monkeypatch.setattr(t3, "_call", lambda config, payload: _coverage([QUUX], next_question=nq))
     review, _ = t3.review_tier3(object(), _inp(), _ok_review())
     assert [c["query"] for c in suggestions_from_review(as_debug(review), bundle_id=7)] == [nq]
+
+
+# --- r4 (29 Nov): a lenient reader, and the "widened" kind ----------------------------------------------------
+
+
+def test_the_reader_takes_plain_string_gaps_and_unknown_kinds_instead_of_failing():
+    """Dev 29 Nov: 6 turns lost their check to a parse failure. A gap written as a plain sentence, or with a kind the
+    schema does not list, is still read."""
+    c = t3.Coverage.model_validate({"parts": [{"part": "a qualifier"}], "gaps": [
+        "the qualifier has no filter", {"part": "the scope", "kind": "too wide", "evidence": "OR EXISTS {...}"}],
+        "next_question": None})
+    assert [g.part for g in c.found()] == ["the qualifier has no filter", "the scope"]
+    assert c.found()[1].kind == "other"
+    assert c.parts[0].covered is True and c.next_question == ""
+
+
+def test_widened_is_a_gap_kind():
+    assert "widened" in t3.GAP_KINDS
+    g = t3.Gap(part="the condition", kind="widened", evidence="OR EXISTS { (s)-[:DERIVED_FROM]->(p) ... }")
+    assert t3.Coverage(gaps=[g]).gap_lines() == ["the condition (widened): OR EXISTS { (s)-[:DERIVED_FROM]->(p) ... }"]
