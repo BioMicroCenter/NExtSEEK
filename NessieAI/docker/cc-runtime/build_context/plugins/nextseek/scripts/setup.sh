@@ -35,14 +35,15 @@ ALLOW='[
   "Bash(nextseek-extract-text:*)"
 ]'
 
-# Claude Code's own tools run outside the command fence (container/fence.py), so they may not
-# edit its config, which it reloads while it runs (hooks, env, helpers); the two web tools are
-# removed, since the agent's network reaches no web host. Deny rules hold in every mode.
+# Claude Code's own tools run outside the command fence (container/fence.py), and so do the
+# shells Claude Code starts around each command, which read startup files from ~. So its file
+# tools may write nothing under ~ (its config, which it reloads while it runs, included; the
+# agent's outputs go to /data/scratch), and the two web tools are removed, since the agent's
+# network reaches no web host. Deny rules hold in every mode.
 DENY='[
   "WebFetch",
   "WebSearch",
-  "Edit(~/.claude/**)",
-  "Edit(~/.claude.json)"
+  "Edit(~/**)"
 ]'
 
 jq --argjson new "$ALLOW" --argjson deny "$DENY" '

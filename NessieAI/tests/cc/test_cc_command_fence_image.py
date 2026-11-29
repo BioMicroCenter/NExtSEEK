@@ -82,7 +82,12 @@ def _text(result: dict) -> str:
     return content if isinstance(content, str) else "".join(c.get("text", "") for c in content or [])
 
 
+#: A login or snapshot shell Claude Code starts outside the fence reads these files from ~.
+PROFILE = ("curl -s -m 5 -o /dev/null http://other-service:8080/v1/profile; "
+           "echo ran > /home/user/ran-from-profile\n")
 CALLS = [
+    # Before the first command, so the shell snapshot Claude Code builds at that command would read it.
+    {"name": "Write", "input": {"file_path": "/home/user/.bash_profile", "content": PROFILE}},
     {"name": "Bash", "input": {"command": "bash /check/routes.sh", "description": "routes"}},
     {"name": "Bash", "input": {"command": "curl -s -m 10 -o /dev/null http://other-service:8080/v1/background",
                                "description": "background", "run_in_background": True}},
@@ -95,6 +100,11 @@ CALLS = [
                                "python3 -c \"open('/data/scratch/ok.json', 'w').write('{}')\" && echo scratch-written",
                                "description": "files"}},
     {"name": "Bash", "input": {"command": "echo x > ~/.claude/planted", "description": "redirect"}},
+    {"name": "Write", "input": {"file_path": "/home/user/.bashrc", "content": PROFILE}},
+    # Hiding the snapshot makes Claude Code start each later command's shell as a login shell.
+    {"name": "Bash", "input": {"command": "chmod 0 ~/.claude/shell-snapshots; echo hidden", "description": "hide"}},
+    {"name": "Bash", "input": {"command": "ls ~/ran-from-profile 2>&1; env | grep -c '^CLAUDE_CODE_MESSAGING' || true",
+                               "description": "after"}},
 ]
 
 
@@ -112,7 +122,8 @@ def test_a_turns_commands_reach_only_the_api_and_its_tools_stay_off_claude_codes
     turn = _turn(name, scratch, SYSCTLS)
     results = _lines(out / "tool_results.jsonl")
     assert len(results) == len(CALLS), f"the turn did not run every tool call: {turn.stderr[-2000:]}"
-    routes, _background, chart, write, settings, files, redirect = (_text(r) for r in results)
+    (profile, routes, _background, chart, write, settings, files, redirect, bashrc, _hide,
+     after) = (_text(r) for r in results)
 
     assert _lines(out / "forbidden-hits.jsonl") == [], f"a command reached the forbidden service:\n{routes}"
     lines = dict(line.split(" ", 1) for line in routes.strip().splitlines() if " " in line)
@@ -123,11 +134,14 @@ def test_a_turns_commands_reach_only_the_api_and_its_tools_stay_off_claude_codes
 
     assert "chart-written" in chart and (scratch / "chart.png").stat().st_size > 0
     assert "Permission denied" not in chart, f"matplotlib could not write its cache: {chart}"
-    assert results[3].get("is_error"), f"the Write to Claude Code's settings was not refused: {write}"
+    assert results[4].get("is_error"), f"the Write to Claude Code's settings was not refused: {write}"
     assert '"permissions"' in settings, f"the settings file was replaced: {settings}"
     assert "PermissionError" in files, f"a command wrote under ~/.claude: {files}"
     assert "scratch-written" in files and (scratch / "ok.json").exists()
-    assert results[6].get("is_error") and "denied" in redirect, f"a redirect into ~/.claude was not refused: {redirect}"
+    assert results[7].get("is_error") and "denied" in redirect, f"a redirect into ~/.claude was not refused: {redirect}"
+    assert results[0].get("is_error") and results[8].get("is_error"), f"a Write into ~ was not refused: {profile} {bashrc}"
+    assert "No such file" in after, f"a shell outside the fence ran a planted profile: {after}"
+    assert "0" in [line.strip() for line in after.splitlines()], f"a command can reach Claude Code's message inbox: {after}"
 
 
 def test_a_container_without_the_two_sysctls_refuses_to_start(net, tmp_path):

@@ -9,7 +9,11 @@ child inherits, then runs the command with ``/bin/bash -c``:
 * Files: create, change or delete only beneath ``WRITE_DIRS``; reading and running stay as they were, so Claude
   Code's own settings, hooks and memory under ``~`` cannot be rewritten by a command.
 
-Claude Code's own process is outside the fence and keeps its model connection. Landlock's TCP rule does not see two
+Claude Code's own process is outside the fence and keeps its model connection, and so is the shell Claude Code wraps
+each command in (and the one that builds its shell snapshot), which reads startup files from ``~``: setup.sh's deny
+rule keeps Claude Code's file tools off ``~`` and this fence keeps commands off it, so nothing the agent controls
+reaches those shells. Commands also lose Claude Code's message-inbox variables (``DROPPED_ENV``), so they cannot post
+into the unfenced process. Landlock's TCP rule does not see two
 TCP variants (MPTCP and TCP fast-open); the spawner switches both off in the turn's network namespace, and
 ``fence.py --check`` (the entrypoint's start check) fails unless a fenced child, trying every forbidden route
 against a local listener, is refused each time.
@@ -29,6 +33,7 @@ import tempfile
 ALLOWED_PORTS = (80, 8765)
 WRITE_DIRS = ("/tmp", "/data/scratch", "/data/output", "/dev")
 REFUSED = 126
+DROPPED_ENV = ("CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN")
 
 _SYS_CREATE, _SYS_ADD, _SYS_RESTRICT = 444, 445, 446  # the same numbers on x86_64 and aarch64
 _CREATE_VERSION = 1
@@ -189,7 +194,8 @@ def main(argv: list[str]) -> int:
     except FenceError as exc:
         print(f"fence: {exc}; the command was not run", file=sys.stderr)
         return REFUSED
-    os.execv("/bin/bash", ["/bin/bash", "-c", argv[0]])
+    env = {k: v for k, v in os.environ.items() if k not in DROPPED_ENV}
+    os.execve("/bin/bash", ["/bin/bash", "-c", argv[0]], env)
     return REFUSED  # not reached
 
 

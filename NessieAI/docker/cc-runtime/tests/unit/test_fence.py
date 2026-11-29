@@ -123,6 +123,14 @@ def test_a_fenced_command_cannot_rewrite_the_agents_settings(outside_dir):
     assert settings.read_text() == "{}"
 
 
+def test_a_fenced_command_does_not_get_claude_codes_message_inbox():
+    env = {**os.environ, "CLAUDE_CODE_MESSAGING_SOCKET": "/tmp/x.sock", "CLAUDE_CODE_MESSAGING_TOKEN": "t"}
+    result = subprocess.run([sys.executable, "-I", str(FENCE), "env"], capture_output=True, text=True, timeout=60,
+                            env=env)
+    assert result.returncode == 0 and "PATH=" in result.stdout
+    assert "CLAUDE_CODE_MESSAGING" not in result.stdout
+
+
 def test_the_command_does_not_run_when_the_kernel_cannot_fence_it():
     code = ("import sys; sys.path.insert(0, %r); import fence; fence.landlock_abi = lambda: 3; "
             "sys.exit(fence.main(['echo the-command-ran']))" % str(FENCE.parent))

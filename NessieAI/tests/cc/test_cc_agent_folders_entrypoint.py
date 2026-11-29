@@ -335,9 +335,9 @@ def test_setup_overwrites_the_allow_list(tmp_path):
     assert json.loads(settings.read_text())["permissions"]["allow"] == _setup_allow_list()
 
 
-#: Claude Code's own tools run outside the command fence, so they may not edit its config (hooks, env and helpers it
-#: reloads while running), and the two web tools are removed (the agent's network reaches no web host).
-DENY = ["WebFetch", "WebSearch", "Edit(~/.claude/**)", "Edit(~/.claude.json)"]
+#: Claude Code's own tools run outside the command fence, and so do the shells it starts around each command, which
+#: read startup files from ~: its file tools may write nothing under ~, and the two web tools are removed.
+DENY = ["WebFetch", "WebSearch", "Edit(~/**)"]
 
 
 def test_setup_installs_the_deny_list_and_replaces_one_a_turn_wrote(tmp_path):
