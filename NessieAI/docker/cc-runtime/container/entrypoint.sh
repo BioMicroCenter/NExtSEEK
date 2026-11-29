@@ -162,23 +162,23 @@ if command -v jq >/dev/null 2>&1 && [ -x "$NS_HOOK" ]; then
   fi
 fi
 
-# Start check: the allow list and hooks now installed must equal the image's baked copy
+# Start check: the allow list, deny list and hooks now installed must equal the image's baked copy
 # (expected-settings.json, built at image build from the same baked settings.json,
 # setup.sh and entity-hook.jq). The two steps above are fail-open, so without this a
-# container could start with no allow list or no entity hook. This is a correctness
-# check, not a security boundary: a missing allow list means more permission prompts,
-# not fewer, so it closes no hole; it stops a misconfigured start with a clear message
-# instead of a turn that fails at its first command.
+# container could start with no allow list, deny list or entity hook. For the allow list
+# it is a correctness check (a missing one means more permission prompts, not fewer); for
+# the deny list it is a guard, since those rules keep Claude Code's own tools, which run
+# outside the command fence, off its config.
 EXPECTED_SETTINGS="${ENTRYPOINT_EXPECTED_SETTINGS:-$BAKED_HOME/expected-settings.json}"
 _settings_match() {
   command -v jq >/dev/null 2>&1 || return 1
-  _want="$(jq -cS '{allow: .permissions.allow, hooks: .hooks}' "$EXPECTED_SETTINGS" 2>/dev/null)" || return 1
+  _want="$(jq -cS '{allow: .permissions.allow, deny: .permissions.deny, hooks: .hooks}' "$EXPECTED_SETTINGS" 2>/dev/null)" || return 1
   _have="$(jq -cS -n --slurpfile a "$CLAUDE_HOME/settings.json" --slurpfile h "$NS_SETTINGS" \
-             '{allow: $a[0].permissions.allow, hooks: $h[0].hooks}' 2>/dev/null)" || return 1
+             '{allow: $a[0].permissions.allow, deny: $a[0].permissions.deny, hooks: $h[0].hooks}' 2>/dev/null)" || return 1
   [ -n "$_want" ] && [ "$_want" = "$_have" ]
 }
 if ! _settings_match; then
-  printf '%s\n' "entrypoint: the allow list or hooks in $CLAUDE_HOME/settings.json differ from the image's baked copy ($EXPECTED_SETTINGS); refusing to start" >&2
+  printf '%s\n' "entrypoint: the allow list, deny list or hooks in $CLAUDE_HOME/settings.json differ from the image's baked copy ($EXPECTED_SETTINGS); refusing to start" >&2
   exit 1
 fi
 

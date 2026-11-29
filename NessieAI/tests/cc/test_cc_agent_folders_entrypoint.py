@@ -335,6 +335,31 @@ def test_setup_overwrites_the_allow_list(tmp_path):
     assert json.loads(settings.read_text())["permissions"]["allow"] == _setup_allow_list()
 
 
+#: Claude Code's own tools run outside the command fence, so they may not edit its config (hooks, env and helpers it
+#: reloads while running), and the two web tools are removed (the agent's network reaches no web host).
+DENY = ["WebFetch", "WebSearch", "Edit(~/.claude/**)", "Edit(~/.claude.json)"]
+
+
+def test_setup_installs_the_deny_list_and_replaces_one_a_turn_wrote(tmp_path):
+    settings = tmp_path / "settings.json"
+    settings.write_text(json.dumps({"permissions": {"deny": []}}))
+    subprocess.run(["sh", str(SETUP)], env={"PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+                                            "HOME": str(tmp_path), "SETTINGS_FILE": str(settings)},
+                   check=True, capture_output=True, timeout=60)
+    assert json.loads(settings.read_text())["permissions"]["deny"] == DENY
+
+
+def test_a_start_whose_deny_list_differs_from_the_images_refuses(tmp_path):
+    expected = _bake(tmp_path) / "expected-settings.json"
+    baked = json.loads(expected.read_text())
+    baked["permissions"]["deny"] = ["WebSearch"]
+    expected.write_text(json.dumps(baked))
+    res = _start(tmp_path, "must-not-exist")
+    assert res.returncode != 0
+    assert "refusing to start" in res.stderr
+    assert not (tmp_path / "must-not-exist").exists()
+
+
 def test_the_entrypoint_drops_a_password_a_host_still_sends(tmp_path):
     """The container holds no password (spec piece 1): a host that still sends one loses it at start; the turn
     pass and API_USER reach the agent."""
