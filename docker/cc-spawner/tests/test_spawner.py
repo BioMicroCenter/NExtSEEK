@@ -197,6 +197,9 @@ def test_run_kwargs_are_pinned_and_hardened(svc, client, cfg):
     assert kw["pids_limit"] == cfg.pids_limit
     assert [(u.name, u.soft, u.hard) for u in kw["ulimits"]] == [("fsize", cfg.fsize_bytes, cfg.fsize_bytes)]
     assert kw["working_dir"] == "/home/user"
+    # Two TCP variants the agent image's command fence does not cover are switched off in the turn's own network
+    # namespace (cc-runtime/container/fence.py checks them at every start).
+    assert kw["sysctls"] == {"net.mptcp.enabled": "0", "net.ipv4.tcp_fastopen": "0"}
     for forbidden in ("volumes", "privileged", "cap_add", "devices", "pid_mode", "network_mode", "binds"):
         assert forbidden not in kw
 

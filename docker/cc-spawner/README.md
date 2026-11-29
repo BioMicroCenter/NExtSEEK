@@ -2,7 +2,7 @@
 
 The one service that mounts the Docker socket. The app asks it, over HTTP on the internal `dmac-spawner-net`
 network, to run a Container-CC turn, stop one, or run one of three fixed SEEK admin scripts. It builds the container
-(image, network, mounts, limits, `cap_drop ALL`, `no-new-privileges`, `auto_remove`, labels, command) from fields it
+(image, network, mounts, limits, `cap_drop ALL`, `no-new-privileges`, two TCP sysctls, `auto_remove`, labels, command) from fields it
 validates itself, so the app cannot choose any of those.
 
 | File | What it is |

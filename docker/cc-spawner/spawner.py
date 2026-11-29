@@ -327,6 +327,9 @@ class Spawner:
             "pids_limit": c.pids_limit,
             "ulimits": [docker.types.Ulimit(name="fsize", soft=c.fsize_bytes, hard=c.fsize_bytes)],
             "auto_remove": True, "cap_drop": ["ALL"], "security_opt": ["no-new-privileges=true"],
+            # The image's command fence (NessieAI/docker/cc-runtime/container/fence.py) limits TCP connects, and its rule
+            # does not cover these two TCP variants, so they are off in the turn's own network namespace.
+            "sysctls": {"net.mptcp.enabled": "0", "net.ipv4.tcp_fastopen": "0"},
         }
 
     def _run_with_stale_name_retry(self, kwargs: dict) -> Any:
