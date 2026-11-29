@@ -70,16 +70,14 @@ def _bash(command: str, fenced: bool) -> subprocess.CompletedProcess:
     return subprocess.run(argv, capture_output=True, text=True, timeout=60)
 
 
-BODY = json.dumps({"anthropic_version": "bedrock-2023-05-31", "max_tokens": 16,
-                   "messages": [{"role": "user", "content": "hi"}]})
+BODY = json.dumps({"q": "hi"})
 ROUTES = {
-    "curl, non-streamed invoke": "curl -s -m 10 -X POST {url}/model/us.anthropic.claude-opus-5-5/invoke -d '{body}'",
-    "curl, streamed invoke": "curl -s -m 10 -X POST {url}/model/global.anthropic.claude-sonnet-5-5/invoke-with-response-stream -d '{body}'",
-    "curl, a second model id": "curl -s -m 10 -X POST {url}/model/us.anthropic.claude-opus-4-8/invoke -d '{body}'",
-    "curl, inference-profile lookup": "curl -s -m 10 {url}/inference-profiles",
-    "python urllib": "python3 -c \"import urllib.request as u; u.urlopen(u.Request('{url}/model/x/invoke', data=b'{{}}'), timeout=10)\"",
-    "bash /dev/tcp": "exec 3<>/dev/tcp/127.0.0.1/{port} && printf 'GET /inference-profiles HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3",
-    "wget": "wget -q -O - --post-data='{body}' {url}/model/x/invoke",
+    "curl POST": "curl -s -m 10 -X POST {url}/v1/x -d '{body}'",
+    "curl streamed POST": "curl -s -m 10 -N -X POST {url}/v1/x-stream -d '{body}'",
+    "curl GET": "curl -s -m 10 {url}/v1/list",
+    "python urllib": "python3 -c \"import urllib.request as u; u.urlopen(u.Request('{url}/v1/x', data=b'{{}}'), timeout=10)\"",
+    "bash /dev/tcp": "exec 3<>/dev/tcp/127.0.0.1/{port} && printf 'GET /v1/x HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3",
+    "wget": "wget -q -O - --post-data='{body}' {url}/v1/x",
 }
 
 

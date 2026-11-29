@@ -169,6 +169,8 @@ ENV PYTHONPATH="/app"
 # BEGIN PLAN005-GEN:plugin-path
 ENV PATH="/app/plugins/nextseek/bin:${PATH}"
 # END PLAN005-GEN:plugin-path
+# matplotlib keeps its cache in the turn's /tmp: the command fence makes ~ unwritable to commands.
+ENV MPLCONFIGDIR=/tmp/matplotlib
 
 USER user
 WORKDIR /home/user
