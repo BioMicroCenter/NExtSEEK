@@ -63,6 +63,11 @@ class CoveragePart(BaseModel):
     def _text(cls, v):
         return "" if v is None else str(v)
 
+    @field_validator("covered", mode="before")
+    @classmethod
+    def _covered(cls, v):
+        return True if v is None else v
+
 
 class Gap(BaseModel):
     part: str = Field(..., description="The part of the question, in a few words.")
@@ -91,17 +96,23 @@ class Coverage(BaseModel):
     @field_validator("gaps", mode="before")
     @classmethod
     def _gaps(cls, v):
-        """A gap written as a plain sentence is a gap whose part and reason are that sentence."""
+        """A gap written as a plain sentence carries no reason: it is kept (the debug panel shows it) but is not a gap,
+        so "none" or "N/A" never sends an answer back. A single gap object is read as a list; nulls are dropped."""
+        if isinstance(v, dict):
+            v = [v]
         if not isinstance(v, list):
             return []
-        return [{"part": g, "kind": "other", "evidence": g} if isinstance(g, str) else g for g in v]
+        return [{"part": g, "kind": "other", "evidence": ""} if isinstance(g, str) else g
+                for g in v if isinstance(g, (str, dict, BaseModel))]
 
     @field_validator("parts", mode="before")
     @classmethod
     def _parts(cls, v):
+        if isinstance(v, dict):
+            v = [v]
         if not isinstance(v, list):
             return []
-        return [{"part": p} if isinstance(p, str) else p for p in v]
+        return [{"part": p} if isinstance(p, str) else p for p in v if isinstance(p, (str, dict, BaseModel))]
 
     @field_validator("next_question", mode="before")
     @classmethod

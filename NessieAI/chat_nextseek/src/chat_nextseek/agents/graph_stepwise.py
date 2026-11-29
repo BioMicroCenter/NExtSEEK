@@ -69,14 +69,16 @@ REVIEW_TURNS_LEFT = 2
 #: AUTO_FIELDS_MAX fields the final query filters that no look read, and, behind a zero, up to AUTO_WORDS_MAX of the
 #: words it matches, on every type it walks; all inside AUTO_BUDGET_S of Neo4j time.
 AUTO_FIELDS_MAX = 4
-AUTO_WORDS_MAX = 3
+AUTO_WORDS_MAX = 2
 AUTO_BUDGET_S = 8.0
 _SYSTEM_PROPERTIES = frozenset().union(*(getattr(schema, n, frozenset()) for n in (
     "SAMPLE_SYSTEM_PROPERTIES_V11", "SAMPLE_SYSTEM_PROPERTIES_V12"))) | {"id", "uuid", "type", "title", "search_text"}
 _VAR_LABELS = re.compile(r"\(\s*(\w+)\s*((?::\s*\w+)+)")
 _ANY_LABEL = re.compile(r":\s*(T_[A-Za-z0-9_]+)")
 _PROP = re.compile(r"\b([A-Za-z_]\w*)\.([A-Za-z_]\w*)\b")
-_LITERAL = re.compile(r"'((?:[^'\\]|\\.){3,60})'")
+_QUOTED = re.compile(r"'((?:[^'\\]|\\.)*)'|\"((?:[^\"\\]|\\.)*)\"")
+#: Literals that are a pattern or a sample identifier, never a word to look for.
+_NOT_A_WORD = re.compile(r"\(\?|\.\*|\\|^\^|\$$|^[A-Za-z][A-Za-z.]*-\d")
 #: Candidates find_project lists when no title is the name itself.
 PROJECT_CANDIDATES = 8
 
@@ -513,6 +515,11 @@ def _finish(config, ctx: _Ctx, inp: dict, step: dict) -> tuple[StepwiseOutcome |
         return None, json.dumps({"ok": False, "refused": repair})
     if not result.get("ok"):
         return None, json.dumps({"ok": False, "final_query_failed": _shown(result)}, default=str)
+    if ctx.kept is not None and _is_zero(result) and not _is_zero(ctx.kept.result or {}):
+        # A retry that finds nothing where the reviewed answer found rows: the gap that sent it back may have been
+        # wrong, and a zero would replace a right answer. The first answer stands, its gaps still noted for the reply.
+        step.update(kept_first_answer=True, retry_was_zero=True)
+        return ctx.kept, ""
     gaps = _review_before_final(config, ctx, outcome, step)
     if gaps:
         return None, gaps
@@ -523,7 +530,18 @@ def _is_zero(result: dict) -> bool:
     rows = list(result.get("data") or [])
     if result.get("total") == 0 or not rows:
         return True
-    return len(rows) == 1 and all(isinstance(v, int) and not isinstance(v, bool) and v == 0 for v in rows[0].values())
+    nums = [v for v in rows[0].values() if isinstance(v, (int, float)) and not isinstance(v, bool)]
+    return len(rows) == 1 and bool(nums) and all(v == 0 for v in nums)
+
+
+def _words(where: str, parameters: dict) -> list[str]:
+    """The query's own words: every quoted literal (either quote, any length, read as a whole) and every string
+    parameter or string in a list parameter, kept when 3 to 60 characters and not a pattern or an identifier."""
+    found = [a if a else b for a, b in _QUOTED.findall(where)]
+    for v in (parameters or {}).values():
+        found += [x for x in (v if isinstance(v, list) else [v]) if isinstance(x, str)]
+    return [w for w in dict.fromkeys(str(x).strip().lower() for x in found)
+            if 3 <= len(w) <= 60 and not w.isdigit() and not _NOT_A_WORD.search(w)]
 
 
 def _auto_looks(config, ctx: _Ctx, outcome: StepwiseOutcome) -> list[dict]:
@@ -544,6 +562,8 @@ def _auto_looks(config, ctx: _Ctx, outcome: StepwiseOutcome) -> list[dict]:
             for s in ctx.steps if str(s.get("tool", "")).startswith("field_values")}
     out: list[dict] = []
     t0 = time.perf_counter()
+    if t0 - ctx.started > SOFT_BUDGET_S:
+        return out  # no time left in the loop: the check judges on what was already read
     fields = []
     for var, prop in _PROP.findall(where):
         code = code_of.get(var_label.get(var))
@@ -558,9 +578,7 @@ def _auto_looks(config, ctx: _Ctx, outcome: StepwiseOutcome) -> list[dict]:
                         "saw": {"values": seen.get("values"), "complete": seen.get("complete")}})
     if _is_zero(outcome.result or {}):
         types = list(dict.fromkeys(c for c in (code_of.get(l) for l in _ANY_LABEL.findall(cypher)) if c))
-        terms = [t for t in dict.fromkeys(m.lower() for m in _LITERAL.findall(where)) if not t.isdigit()]
-        terms += [str(v).lower() for v in (outcome.parameters or {}).values()
-                  if isinstance(v, str) and 3 <= len(v) <= 60 and str(v).lower() not in terms]
+        terms = _words(where, outcome.parameters or {})
         done = {((s.get("input") or {}).get("word"), tuple((s.get("input") or {}).get("sample_types") or ()))
                 for s in ctx.steps if s.get("tool") == "find_word (run by the check)"}
         for term in terms[:AUTO_WORDS_MAX]:
@@ -568,11 +586,15 @@ def _auto_looks(config, ctx: _Ctx, outcome: StepwiseOutcome) -> list[dict]:
                 break
             if (term, tuple(types[:WORD_TYPES_MAX])) in done:
                 continue
-            seen = json.loads(_find_word(config, ctx, {"word": term, "sample_types": types[:WORD_TYPES_MAX]}, {}))
-            if seen.get("ok"):
-                out.append({"tool": "find_word (run by the check)",
-                            "input": {"word": term, "sample_types": types[:WORD_TYPES_MAX]},
-                            "saw": {"by_type": seen.get("by_type")}})
+            by_type = []
+            for code in types[:WORD_TYPES_MAX]:  # one type a statement, so the budget is checked between statements
+                if time.perf_counter() - t0 > AUTO_BUDGET_S:
+                    by_type.append({"sample_type": code, "not_checked": "the check ran out of time"})
+                    continue
+                seen = json.loads(_find_word(config, ctx, {"word": term, "sample_types": [code]}, {}))
+                by_type += list(seen.get("by_type") or []) if seen.get("ok") else []
+            out.append({"tool": "find_word (run by the check)",
+                        "input": {"word": term, "sample_types": types[:WORD_TYPES_MAX]}, "saw": {"by_type": by_type}})
     ctx.steps.extend({**look, "ok": True} for look in out)
     return out
 

@@ -750,3 +750,52 @@ def test_on_a_retry_the_checks_earlier_reads_still_count_and_are_not_run_again(w
     assert sum("IS NOT NULL" in c for c, _, _ in wired["ran"]) == 1
     second = wired["tier3_payloads"][1]["looks"]
     assert any(l["tool"] == "field_values (run by the check)" for l in second)
+
+
+def test_the_zero_check_reads_every_quoted_word_whatever_its_length_or_quotes(wired):
+    """A one-letter literal before the word, a double-quoted literal and an apostrophe must not pair the wrong quotes."""
+    wired["answer"] = lambda cypher, params: ({"ok": True, "data": [], "count": 0} if "UNWIND" in cypher
+                                              else {"ok": True, "data": [{"n": 0}], "count": 1})
+    final = ("MATCH (s:T_ZZZ) WHERE s.StatusFoo = 'F' AND toLower(s.search_text) CONTAINS 'quux' "
+             "AND toLower(s.search_text) CONTAINS \"baz's\" RETURN count(*) AS n")
+    gs.stepwise_graph_agent(_Cfg(_Client([_finish(final)])), "q", EntityAgentOutput(), {})
+    words = [l["input"]["word"] for l in wired["tier3_payloads"][0]["looks"] if l["tool"] == "find_word (run by the check)"]
+    assert words == ["quux", "baz's"]
+
+
+def test_the_zero_check_skips_patterns_and_identifiers(wired):
+    wired["answer"] = lambda cypher, params: ({"ok": True, "data": [], "count": 0} if "UNWIND" in cypher
+                                              else {"ok": True, "data": [{"n": 0}], "count": 1})
+    final = ("MATCH (s:T_ZZZ) WHERE s.uuid = 'ZZZ-240101ABC-1' AND s.title =~ '(?i).*foo.*' "
+             "AND toLower(s.search_text) CONTAINS $w RETURN count(*) AS n")
+    gs.stepwise_graph_agent(_Cfg(_Client([_finish(final, {"w": "quux", "ids": ["ZZZ-1"]})])), "q", EntityAgentOutput(), {})
+    words = [l["input"]["word"] for l in wired["tier3_payloads"][0]["looks"] if l["tool"] == "find_word (run by the check)"]
+    assert words == ["quux"]
+
+
+def test_a_retry_that_turns_an_answer_into_zero_keeps_the_first_answer(wired):
+    """A gap that was wrong must not cost a right answer: a retry that finds nothing where the first found rows keeps
+    the first, its gaps still noted for the reply."""
+    wired["coverage"] = [_gap("the qualifier")]
+    first = "MATCH (s:T_ZZZ) RETURN s.id AS id"
+    wired["answer"] = lambda cypher, params: ({"ok": True, "data": [], "count": 0} if "StatusFoo = 'x'" in cypher
+                                              else {"ok": True, "data": [{"id": 1}, {"id": 2}], "count": 2})
+    out = _run(_Client([_finish(first), _finish("MATCH (s:T_ZZZ) WHERE s.StatusFoo = 'x' RETURN s.id AS id", i="t2")]))
+    assert out.plan.cypher == first and out.result["data"] == [{"id": 1}, {"id": 2}]
+    assert out.coverage.part_names() == ["the qualifier"]
+
+
+def test_the_checks_own_reads_stop_past_the_soft_budget(wired, monkeypatch):
+    def answer(cypher, params):
+        return ({"ok": True, "data": [{"v": "1", "n": 3}], "count": 1} if "IS NOT NULL" in cypher
+                else {"ok": True, "data": [{"n": 3}], "count": 1})
+
+    wired["answer"] = answer
+    monkeypatch.setattr(gs, "SOFT_BUDGET_S", -1)
+    final = "MATCH (s:T_ZZZ) WHERE toLower(toString(s.StatusFoo)) CONTAINS 'quux' RETURN count(*) AS n"
+    gs.stepwise_graph_agent(_Cfg(_Client([_finish(final)])), "q", EntityAgentOutput(), {})
+    assert not any("IS NOT NULL" in c for c, _, _ in wired["ran"])
+
+
+def test_a_float_zero_is_a_zero():
+    assert gs._is_zero({"ok": True, "data": [{"n": 0.0}]}) and not gs._is_zero({"ok": True, "data": [{"n": 2}]})

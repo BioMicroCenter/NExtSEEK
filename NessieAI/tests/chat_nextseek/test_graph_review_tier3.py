@@ -169,8 +169,9 @@ def test_the_reader_takes_plain_string_gaps_and_unknown_kinds_instead_of_failing
     c = t3.Coverage.model_validate({"parts": [{"part": "a qualifier"}], "gaps": [
         "the qualifier has no filter", {"part": "the scope", "kind": "too wide", "evidence": "OR EXISTS {...}"}],
         "next_question": None})
-    assert [g.part for g in c.found()] == ["the qualifier has no filter", "the scope"]
-    assert c.found()[1].kind == "other"
+    # A plain string carries no reason, so it is kept for the debug panel but is not a gap ("none", "N/A").
+    assert [g.part for g in c.found()] == ["the scope"]
+    assert c.found()[0].kind == "other" and len(c.gaps) == 2
     assert c.parts[0].covered is True and c.next_question == ""
 
 
@@ -178,3 +179,16 @@ def test_widened_is_a_gap_kind():
     assert "widened" in t3.GAP_KINDS
     g = t3.Gap(part="the condition", kind="widened", evidence="OR EXISTS { (s)-[:DERIVED_FROM]->(p) ... }")
     assert t3.Coverage(gaps=[g]).gap_lines() == ["the condition (widened): OR EXISTS { (s)-[:DERIVED_FROM]->(p) ... }"]
+
+
+def test_a_plain_none_is_never_a_gap():
+    for text in ("none", "No gaps found.", "N/A"):
+        assert t3.Coverage.model_validate({"parts": [{"part": "x"}], "gaps": [text]}).found() == []
+
+
+def test_nulls_and_a_single_gap_object_are_read():
+    c = t3.Coverage.model_validate({"parts": [None, {"part": "x", "covered": None}],
+                                    "gaps": {"part": "the scope", "kind": "narrowed", "evidence": "LIMIT 5"}})
+    assert [p.part for p in c.parts] == ["x"] and c.parts[0].covered is True
+    assert [g.part for g in c.found()] == ["the scope"]
+    assert t3.Coverage.model_validate({"parts": [{"part": "x"}], "gaps": [None]}).gaps == []
