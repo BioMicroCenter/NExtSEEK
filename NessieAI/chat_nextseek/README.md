@@ -53,7 +53,9 @@ ledger entry per tool call; the nf-core builder at
 agent at `NessieAI/chat_nextseek/src/chat_nextseek/agents/followup.py` and the stepwise graph
 agent at `NessieAI/chat_nextseek/src/chat_nextseek/agents/graph_stepwise.py` are its callers;
 the stepwise graph agent answers the graph step only when `NESSIE_GRAPH_AGENT_MODE` is
-`stepwise`, and hands back to the one-shot graph agent when it cannot finish),
+`stepwise`, and hands back to the one-shot graph agent when it cannot finish; before its answer is final
+it runs the graph reviewer, Tier 1's code checks and Tier 3's model check of the question part by part
+(`NessieAI/chat_nextseek/src/chat_nextseek/graph_review_model.py`), and sends what is not covered back to the agent once),
 the Luria launch backend, whose cluster host is hardcoded and whose three
 required environment variables are checked together
 (`NessieAI/chat_nextseek/src/chat_nextseek/config.py:46-59`), the prompt files in

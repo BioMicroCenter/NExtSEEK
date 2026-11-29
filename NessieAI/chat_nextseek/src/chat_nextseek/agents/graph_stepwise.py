@@ -30,7 +30,9 @@ from typing import Any
 
 from .. import cypher_text, graph_catalog, graph_context
 from ..graph_contract import schema
+from .. import graph_review_model
 from ..graph_retry import normalized_cypher, scope_repair_context, timed_out
+from ..graph_review import GraphReview, ReviewInput
 from ..graph_review import VALUES_CAP
 from ..helpers.tools.neo4j import is_scope_refusal, tool_neo4j_query
 from ..schemas.graph import GraphAgentPlan
@@ -61,6 +63,9 @@ LOOK_ROWS_READ = ROWS_SHOWN + 1
 #: back to the one-shot agent (whose own retries then start).
 SOFT_BUDGET_S = 35
 HARD_BUDGET_S = 75
+#: Tier 1's time for uncached catalog reads when the reviewer runs before the final answer (the turn's own reviewer
+#: gets the same, ``orchestrator.REVIEW_TIER1_BUDGET_S``).
+TIER1_BUDGET_S = 2.0
 #: Candidates find_project lists when no title is the name itself.
 PROJECT_CANDIDATES = 8
 
@@ -123,6 +128,8 @@ class StepwiseOutcome:
     parameters: dict = field(default_factory=dict)
     steps: list = field(default_factory=list)   # every tool call: tool, input, what came back, ms
     fallback: str | None = None
+    #: The graph reviewer's Tier 3 over the final answer (graph_review_model.Coverage), None when it did not run.
+    coverage: Any = None
 
 
 @dataclass
@@ -139,6 +146,11 @@ class _Ctx:
     #: Loop state: statements Neo4j stopped for time (never sent again), and whether the one scope rewrite was used.
     timed_out: set = field(default_factory=set)
     scope_repaired: bool = False
+    #: The question, every tool call so far (the reviewer reads what the looks saw), and whether the reviewer has sent
+    #: its gaps back once.
+    question: str = ""
+    steps: list = field(default_factory=list)
+    reviewed: bool = False
 
 
 # --- context and guards ------------------------------------------------------------------------------------------
@@ -169,7 +181,7 @@ def _context(config, user_query: str, entity_dict: dict, plan_dict: dict, refine
              "QUESTION:\n" + user_query]
     return _Ctx(system=system, opening="\n\n".join(p for p in parts if p), snapshot=ctx.snapshot, scoped=scoped,
                 procedures=cypher_text.variant_procedures(config), project_titles=dict(ctx.project_titles),
-                fields_named=dict(ctx.fields_named))
+                fields_named=dict(ctx.fields_named), question=user_query)
 
 
 def _guard(ctx: _Ctx, cypher: str, parameters: dict) -> tuple[str, str | None]:
@@ -323,7 +335,7 @@ def _run_query(config, ctx: _Ctx, inp: dict, step: dict) -> str:
     result = _run(config, ctx, cypher, parameters, timeout_s=LOOK_TIMEOUT_S)
     shown = _shown(result)
     step.update(cypher=cypher, ms=int((time.perf_counter() - t0) * 1000), ok=bool(result.get("ok")),
-                total=shown.get("total"))
+                total=shown.get("total"), saw=_cut({**shown, "rows": shown.get("rows", [])[:5]}))
     return json.dumps(shown, default=str)
 
 
@@ -346,6 +358,7 @@ def _field_values(config, ctx: _Ctx, inp: dict, step: dict) -> str:
         return json.dumps(_shown(result), default=str)
     values = [{"value": _cut(r.get("v")), "samples": r.get("n")} for r in result.get("data") or []]
     complete = len(values) < VALUES_CAP
+    step["saw"] = {"field": attribute, "values": values[:20], "complete": complete}
     return json.dumps({"ok": True, "sample_type": found[0][0], "field": attribute, "values": values,
                        "complete": complete,
                        **({} if complete else {"note": f"Only the {VALUES_CAP} most frequent values are listed; a "
@@ -391,7 +404,7 @@ def _find_word(config, ctx: _Ctx, inp: dict, step: dict) -> str:
         out.append({"sample_type": code, "error": "not a type code in the type index"})
         all_ok = False
     step.update(ms=int((time.perf_counter() - t0) * 1000), ok=all_ok,
-                statements=[word_statement(label) for _, label in found])
+                statements=[word_statement(label) for _, label in found], saw=_cut({"word": word, "by_type": out}))
     return json.dumps({"ok": True, "word": word, "by_type": out,
                        "note": "Record counts are per value; a record holding two matching values counts in both."},
                       default=str)
@@ -427,7 +440,7 @@ def _find_project(config, inp: dict, step: dict | None = None) -> str:
             if key and folded and (key in folded or folded in key):
                 candidates.append({"level": level, "title": title})
     if step is not None:
-        step.update(ok=True, resolved=resolved)
+        step.update(ok=True, resolved=resolved, saw={"resolved": resolved, "candidates": candidates[:PROJECT_CANDIDATES]})
     return json.dumps({"ok": True, "name": name, "resolved": resolved,
                        "candidates": candidates[:PROJECT_CANDIDATES]})
 
@@ -480,7 +493,47 @@ def _finish(config, ctx: _Ctx, inp: dict, step: dict) -> tuple[StepwiseOutcome |
         return None, json.dumps({"ok": False, "refused": repair})
     if not result.get("ok"):
         return None, json.dumps({"ok": False, "final_query_failed": _shown(result)}, default=str)
+    gaps = _review_before_final(config, ctx, outcome, step)
+    if gaps:
+        return None, gaps
     return outcome, ""
+
+
+def _tier1(config, inp: ReviewInput) -> GraphReview:
+    """The graph reviewer's code checks over the answer, as the turn runs them; an empty review when they fail."""
+    try:
+        from ..graph_review import review_tier1
+        from ..graph_review_counts import live_values
+        return review_tier1(inp, live_values(config, budget_s=TIER1_BUDGET_S))
+    except Exception as exc:  # noqa: BLE001 (the reviewer must never cost the answer)
+        print(f"[GRAPH][STEPWISE] tier 1 before the final answer skipped: {type(exc).__name__}: {exc}")
+        return GraphReview("ok", [], None, None)
+
+
+def _review_before_final(config, ctx: _Ctx, outcome: StepwiseOutcome, step: dict) -> str | None:
+    """The graph reviewer (Tier 1, then Tier 3 with what the looks saw) over the answer before it goes out. The first
+    time it finds parts of the question not answered as asked, they go back to the agent as the finish's result (the
+    message returned); after that the answer is final and what is still uncovered rides on ``outcome.coverage`` to
+    the turn's own review and the reply."""
+    result = outcome.result or {}
+    inp = ReviewInput(question=ctx.question, cypher=outcome.plan.cypher, parameters=dict(outcome.parameters or {}),
+                      keyword_fields=dict(outcome.plan.keyword_fields or {}), rows=list(result.get("data") or []),
+                      count=result.get("count"), total=result.get("total"), ok=True, error=None,
+                      elapsed_ms=outcome.elapsed_ms)
+    looks = [{"tool": s.get("tool"), "input": s.get("input"), "saw": s.get("saw")}
+             for s in ctx.steps if s.get("tool") in _LOOKS]
+    _, coverage = graph_review_model.review_tier3(config, inp, _tier1(config, inp), looks=looks)
+    outcome.coverage = coverage
+    lines = coverage.gap_lines() if coverage is not None else []
+    step["coverage_gaps"] = lines
+    if not lines or ctx.reviewed:
+        ctx.reviewed = True
+        return None
+    ctx.reviewed = True
+    return json.dumps({"ok": False, "not_final_yet": (
+        "Before this answer goes out, a check of the question against your query found parts not answered as asked. "
+        "Look again for each, then call finish. If a part cannot be answered from the graph, finish anyway and say "
+        "why in the explanation."), "gaps": lines, "result_total": _shown(result).get("total")}, default=str)
 
 
 _LAST_STEP = ("This is your last step: call finish now, with your best query, or with an empty cypher and the reason "
@@ -509,6 +562,8 @@ def stepwise_graph_agent(config, user_query: str, entity_result, parser_plan, re
         ctx = _context(config, user_query, entity_dict, plan_dict, refine_context)
         if ctx is None:
             return back("the live catalog is unavailable")
+        ctx.steps = steps
+        ctx.question = ctx.question or user_query
         return _loop(config, ctx, client, model_name, thinking, steps, started, back)
     except _HandBack as hb:
         return back(str(hb))

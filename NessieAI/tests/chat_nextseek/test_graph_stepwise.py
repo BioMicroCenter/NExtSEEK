@@ -87,6 +87,19 @@ def wired(monkeypatch):
         return state["answer"](cypher, parameters)
 
     monkeypatch.setattr(gs, "tool_neo4j_query", neo)
+    # The reviewer before the final answer: Tier 1 finds nothing, Tier 3 answers from state["coverage"].
+    from chat_nextseek import graph_review_model as t3
+    from chat_nextseek.graph_review import GraphReview
+    state["coverage"] = []
+    state["tier3_payloads"] = []
+
+    def tier3_call(config, payload):
+        state["tier3_payloads"].append(payload)
+        nxt = state["coverage"].pop(0) if state["coverage"] else t3.Coverage()
+        return nxt
+
+    monkeypatch.setattr(t3, "_call", tier3_call)
+    monkeypatch.setattr(gs, "_tier1", lambda config, inp: GraphReview("ok", [], None, None))
     return state
 
 
@@ -496,3 +509,103 @@ def test_the_packaged_catalog_names_a_tool_model_for_the_agent():
     rows = gs._packaged_rows()
     assert rows and rows[0] == ("anth", "global.anthropic.claude-sonnet-5-5")
     assert rows[-1] == ("anth", "us.anthropic.claude-opus-5-5")
+
+
+# --- the graph reviewer before the final answer (Tier 1 + Tier 3) ------------------------------------------------
+
+
+def _gap(line):
+    from chat_nextseek import graph_review_model as t3
+    return t3.Coverage(parts=[t3.CoveragePart(part="qualifier", covered=False, how="", checked=False)], gaps=[line])
+
+
+def test_a_gap_the_review_finds_goes_back_to_the_agent_once(wired):
+    from chat_nextseek import graph_review_model as t3
+    wired["coverage"] = [_gap("the qualifier in the question has no filter"), t3.Coverage()]
+    client = _Client([_finish("MATCH (s:T_ZZZ) RETURN count(*) AS n"),
+                      _finish("MATCH (s:T_ZZZ) WHERE s.StatusFoo = '1' RETURN count(*) AS n", i="t2")])
+    out = _run(client)
+    back = _last_tool_result(client, 1)
+    assert "not_final_yet" in back and "the qualifier in the question has no filter" in back
+    assert out.plan.cypher == "MATCH (s:T_ZZZ) WHERE s.StatusFoo = '1' RETURN count(*) AS n"
+    assert out.coverage is not None and out.coverage.gap_lines() == []  # the final answer's own review
+    assert len(wired["tier3_payloads"]) == 2
+
+
+def test_a_gap_still_there_after_the_one_retry_is_kept_for_the_reply_not_sent_back_again(wired):
+    wired["coverage"] = [_gap("the qualifier has no filter"), _gap("the qualifier has no filter")]
+    client = _Client([_finish("MATCH (s:T_ZZZ) RETURN count(*) AS n"),
+                      _finish("MATCH (s:T_ZZZ) RETURN count(*) AS n", i="t2")])
+    out = _run(client)
+    assert len(client.sent) == 2  # accepted on the second finish
+    assert out.coverage.gap_lines() == ["the qualifier has no filter"]
+
+
+def test_a_covered_answer_is_final_on_the_first_finish(wired):
+    client = _Client([_finish("MATCH (s:T_ZZZ) RETURN count(*) AS n")])
+    out = _run(client)
+    assert out.plan is not None and len(client.sent) == 1 and len(wired["tier3_payloads"]) == 1
+
+
+def test_the_review_reads_the_question_the_final_result_and_what_the_looks_saw(wired):
+    wired["answer"] = lambda cypher, params: (
+        {"ok": True, "data": [{"v": "1", "n": 107}, {"v": "0", "n": 300}], "count": 2}
+        if "StatusFoo IS NOT NULL" in cypher else {"ok": True, "data": [{"n": 107}], "count": 1})
+    client = _Client([_use("field_values", {"sample_type": "ZZZ", "field": "StatusFoo"}),
+                      _finish("MATCH (s:T_ZZZ) WHERE s.StatusFoo = '1' RETURN count(*) AS n")])
+    gs.stepwise_graph_agent(_Cfg(client), "how many ZZZ have status foo", EntityAgentOutput(), {"mode": "graph_query"})
+    payload = wired["tier3_payloads"][0]
+    assert payload["question"] == "how many ZZZ have status foo"
+    assert payload["result"]["first_rows"] == [{"n": 107}]
+    assert payload["looks"][0]["tool"] == "field_values"
+    assert {"value": "1", "samples": 107} in payload["looks"][0]["saw"]["values"]
+
+
+def test_a_failed_review_never_blocks_the_answer(wired, monkeypatch):
+    from chat_nextseek import graph_review_model as t3
+
+    def boom(config, payload):
+        raise RuntimeError("provider down")
+
+    monkeypatch.setattr(t3, "_call", boom)
+    out = _run(_Client([_finish("MATCH (s:T_ZZZ) RETURN count(*) AS n")]))
+    assert out.plan is not None and out.coverage is None
+
+
+def test_a_remaining_gap_reaches_the_reply_and_the_review(monkeypatch, tmp_path):
+    from chat_nextseek import graph_review_model as t3
+    plan = GraphAgentPlan(cypher="MATCH (s:T_ZZZ) RETURN count(*) AS n", context_mode="catalog")
+    outcome = gs.StepwiseOutcome(plan=plan, result={"ok": True, "count": 1, "data": [{"n": 9}]}, elapsed_ms=3,
+                                 parameters={}, steps=[],
+                                 coverage=t3.Coverage(gaps=["the qualifier in the question has no filter"]))
+    notes = {}
+    monkeypatch.setattr(orch, "chatter_agent_answer", lambda *a, **k: notes.update(k) or "reply")
+    debug, _ = _turn_keep_chatter(monkeypatch, tmp_path, outcome)
+    fired = [c["name"] for c in debug["graph_review"]["checks"] if c.get("fired")]
+    assert t3.COVERAGE_CHECK in fired
+    assert any("the qualifier in the question has no filter" in n for n in notes.get("query_notes") or [])
+    assert debug["graph_coverage"]["gaps"] == ["the qualifier in the question has no filter"]
+
+
+def _turn_keep_chatter(monkeypatch, tmp_path, outcome):
+    """_turn with the chatter stub left as the test set it."""
+    calls = {"stepwise": 0}
+
+    def stepwise(config, user_text, entity_result, plan, refine_context=None):
+        calls["stepwise"] += 1
+        return outcome
+
+    monkeypatch.setattr(gs, "stepwise_graph_agent", stepwise)
+    monkeypatch.setattr(orch, "graph_agent", lambda *a, **k: (_ for _ in ()).throw(AssertionError("one-shot ran")))
+    monkeypatch.setattr(orch, "tool_neo4j_query", lambda *a, **k: {"ok": True, "count": 1, "data": [{"n": 5}]})
+    monkeypatch.setattr(orch, "append_turn", lambda *a, **k: None)
+    config = MagicMock()
+    config.MODEL_MODE = "test"
+    config.GRAPH_AGENT_MODE = "stepwise"
+    debug: dict = {}
+    orch._execute_graph_turn(
+        config=config, session={}, user_text="how many", entity_result=EntityAgentOutput(),
+        plan=ParserPlan(mode="graph_query", intent_summary="count"), log_dir=str(tmp_path),
+        artifact_store=MagicMock(register_path=MagicMock(return_value=None)),
+        send_event=lambda *a, **k: None, debug_payload=debug, t_total_start=time.perf_counter())
+    return debug, calls

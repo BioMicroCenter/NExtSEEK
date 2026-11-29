@@ -47,6 +47,7 @@ from .agents.followup import (
 from .agents.followup_compute import compute_over_rows
 from .agents.graph import refusal_reply
 from .agents import graph_stepwise
+from . import graph_review_model
 from .agents import (
     chatter_agent_answer,
     chatter_agent_plan,
@@ -2047,6 +2048,11 @@ def _execute_graph_turn(
     # note or suggest to the chatter as one note.
     review = _review_graph_turn(config, user_text, graph_plan, graph_result, elapsed_ms=elapsed_ms,
                                 t_turn_start=t_total_start)
+    if stepwise is not None and stepwise.coverage is not None:
+        # The stepwise agent ran the reviewer's Tier 3 before its answer was final (graph_review_model): what it
+        # still found uncovered joins this review, so the reply says it and a next question can be a chip.
+        review = graph_review_model.merge(review, stepwise.coverage)
+        debug_payload["graph_coverage"] = graph_review_model.as_debug(stepwise.coverage)
     debug_payload["graph_review"] = as_debug(review)
     session["_graph_review"] = debug_payload["graph_review"]
     if graph_result.get("ok") and graph_result.get("truncated"):
