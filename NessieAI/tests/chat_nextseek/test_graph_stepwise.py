@@ -99,7 +99,6 @@ def wired(monkeypatch):
         return nxt
 
     monkeypatch.setattr(t3, "_call", tier3_call)
-    monkeypatch.setattr(gs, "_tier1", lambda config, inp: GraphReview("ok", [], None, None))
     return state
 
 
@@ -514,37 +513,39 @@ def test_the_packaged_catalog_names_a_tool_model_for_the_agent():
 # --- the graph reviewer before the final answer (Tier 1 + Tier 3) ------------------------------------------------
 
 
-def _gap(line):
+def _gap(part):
     from chat_nextseek import graph_review_model as t3
-    return t3.Coverage(parts=[t3.CoveragePart(part="qualifier", covered=False, how="", checked=False)], gaps=[line])
+    return t3.Coverage(parts=[t3.CoveragePart(part=part, covered=False)],
+                       gaps=[t3.Gap(part=part, kind="missing", evidence="the query never uses it")])
 
 
 def test_a_gap_the_review_finds_goes_back_to_the_agent_once(wired):
     from chat_nextseek import graph_review_model as t3
-    wired["coverage"] = [_gap("the qualifier in the question has no filter"), t3.Coverage()]
+    wired["coverage"] = [_gap("the qualifier in the question"), t3.Coverage(parts=[t3.CoveragePart(part="x", covered=True)])]
     client = _Client([_finish("MATCH (s:T_ZZZ) RETURN count(*) AS n"),
                       _finish("MATCH (s:T_ZZZ) WHERE s.StatusFoo = '1' RETURN count(*) AS n", i="t2")])
     out = _run(client)
     back = _last_tool_result(client, 1)
-    assert "not_final_yet" in back and "the qualifier in the question has no filter" in back
+    assert "not_final_yet" in back and "the qualifier in the question (missing)" in back
     assert out.plan.cypher == "MATCH (s:T_ZZZ) WHERE s.StatusFoo = '1' RETURN count(*) AS n"
     assert out.coverage is not None and out.coverage.gap_lines() == []  # the final answer's own review
     assert len(wired["tier3_payloads"]) == 2
 
 
 def test_a_gap_still_there_after_the_one_retry_is_kept_for_the_reply_not_sent_back_again(wired):
-    wired["coverage"] = [_gap("the qualifier has no filter"), _gap("the qualifier has no filter")]
+    wired["coverage"] = [_gap("the qualifier"), _gap("the qualifier")]
     client = _Client([_finish("MATCH (s:T_ZZZ) RETURN count(*) AS n"),
                       _finish("MATCH (s:T_ZZZ) RETURN count(*) AS n", i="t2")])
     out = _run(client)
     assert len(client.sent) == 2  # accepted on the second finish
-    assert out.coverage.gap_lines() == ["the qualifier has no filter"]
+    assert out.coverage.part_names() == ["the qualifier"]
 
 
 def test_a_covered_answer_is_final_on_the_first_finish(wired):
     client = _Client([_finish("MATCH (s:T_ZZZ) RETURN count(*) AS n")])
     out = _run(client)
     assert out.plan is not None and len(client.sent) == 1 and len(wired["tier3_payloads"]) == 1
+    assert out.coverage is None  # the stub said nothing: no verdict, no claim
 
 
 def test_the_review_reads_the_question_the_final_result_and_what_the_looks_saw(wired):
@@ -559,6 +560,7 @@ def test_the_review_reads_the_question_the_final_result_and_what_the_looks_saw(w
     assert payload["result"]["first_rows"] == [{"n": 107}]
     assert payload["looks"][0]["tool"] == "field_values"
     assert {"value": "1", "samples": 107} in payload["looks"][0]["saw"]["values"]
+    assert payload["query"]["explanation"] == "what it matches"
 
 
 def test_a_failed_review_never_blocks_the_answer(wired, monkeypatch):
@@ -577,14 +579,14 @@ def test_a_remaining_gap_reaches_the_reply_and_the_review(monkeypatch, tmp_path)
     plan = GraphAgentPlan(cypher="MATCH (s:T_ZZZ) RETURN count(*) AS n", context_mode="catalog")
     outcome = gs.StepwiseOutcome(plan=plan, result={"ok": True, "count": 1, "data": [{"n": 9}]}, elapsed_ms=3,
                                  parameters={}, steps=[],
-                                 coverage=t3.Coverage(gaps=["the qualifier in the question has no filter"]))
+                                 coverage=_gap("the qualifier in the question"))
     notes = {}
     monkeypatch.setattr(orch, "chatter_agent_answer", lambda *a, **k: notes.update(k) or "reply")
     debug, _ = _turn_keep_chatter(monkeypatch, tmp_path, outcome)
     fired = [c["name"] for c in debug["graph_review"]["checks"] if c.get("fired")]
     assert t3.COVERAGE_CHECK in fired
-    assert any("the qualifier in the question has no filter" in n for n in notes.get("query_notes") or [])
-    assert debug["graph_coverage"]["gaps"] == ["the qualifier in the question has no filter"]
+    assert any("Not covered by this search: the qualifier in the question." in n for n in notes.get("query_notes") or [])
+    assert debug["graph_coverage"]["gaps"][0]["part"] == "the qualifier in the question"
 
 
 def _turn_keep_chatter(monkeypatch, tmp_path, outcome):
@@ -609,3 +611,52 @@ def _turn_keep_chatter(monkeypatch, tmp_path, outcome):
         artifact_store=MagicMock(register_path=MagicMock(return_value=None)),
         send_event=lambda *a, **k: None, debug_payload=debug, t_total_start=time.perf_counter())
     return debug, calls
+
+
+# --- the retry never costs the answer that already ran --------------------------------------------------------
+
+
+def test_a_retry_that_gives_up_keeps_the_first_answer(wired):
+    wired["coverage"] = [_gap("the qualifier")]
+    first = "MATCH (s:T_ZZZ) RETURN count(*) AS n"
+    client = _Client([_finish(first), _finish("", explanation="cannot cover the qualifier", i="t2")])
+    out = _run(client)
+    assert out.plan.cypher == first and out.result is not None
+    assert out.coverage.part_names() == ["the qualifier"]  # still noted for the reply
+
+
+def test_a_retry_that_runs_out_of_steps_keeps_the_first_answer(wired):
+    wired["coverage"] = [_gap("the qualifier")]
+    first = "MATCH (s:T_ZZZ) RETURN count(*) AS n"
+    looks = [_use("run_query", {"cypher": f"MATCH (s:T_ZZZ) RETURN {i} AS k"}, i=f"r{i}") for i in range(gs.MAX_STEPS)]
+    out = _run(_Client([_finish(first)] + looks))
+    assert out.plan.cypher == first and out.fallback is None
+    assert out.steps[-1]["tool"] == "_kept"
+
+
+def test_a_retry_refused_for_scope_keeps_the_first_answer(wired, monkeypatch):
+    wired["coverage"] = [_gap("the qualifier")]
+    first = "MATCH (s:T_ZZZ) RETURN count(*) AS n"
+    refused = {"ok": False, "error": "refused", "data": [], "scope": {"decision": "refused", "codes": ["x"]}}
+    wired["answer"] = lambda cypher, params: refused if "Study" in cypher else {"ok": True, "data": [{"n": 1}], "count": 1}
+    monkeypatch.setattr(gs, "scope_repair_context", lambda result: None)
+    out = _run(_Client([_finish(first), _finish("MATCH (st:Study) RETURN count(*) AS n", i="t2")]))
+    assert out.plan.cypher == first and out.result["ok"]
+
+
+def test_a_gap_found_with_no_turns_left_is_not_sent_back(wired):
+    wired["coverage"] = [_gap("the qualifier")]
+    looks = [_use("run_query", {"cypher": f"MATCH (s:T_ZZZ) RETURN {i} AS k"}, i=f"r{i}")
+             for i in range(gs.MAX_STEPS - gs.REVIEW_TURNS_LEFT)]
+    client = _Client(looks + [_finish("MATCH (s:T_ZZZ) RETURN count(*) AS n")])
+    out = _run(client)
+    assert out.plan is not None and len(client.sent) == gs.MAX_STEPS - gs.REVIEW_TURNS_LEFT + 1
+    assert out.coverage.part_names() == ["the qualifier"]
+
+
+def test_a_gap_found_past_the_soft_budget_is_not_sent_back(wired, monkeypatch):
+    wired["coverage"] = [_gap("the qualifier")]
+    monkeypatch.setattr(gs, "SOFT_BUDGET_S", -1)
+    client = _Client([_finish("MATCH (s:T_ZZZ) RETURN count(*) AS n")])
+    out = _run(client)
+    assert out.plan is not None and len(client.sent) == 1

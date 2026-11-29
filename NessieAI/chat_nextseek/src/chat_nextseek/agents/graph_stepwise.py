@@ -63,9 +63,8 @@ LOOK_ROWS_READ = ROWS_SHOWN + 1
 #: back to the one-shot agent (whose own retries then start).
 SOFT_BUDGET_S = 35
 HARD_BUDGET_S = 75
-#: Tier 1's time for uncached catalog reads when the reviewer runs before the final answer (the turn's own reviewer
-#: gets the same, ``orchestrator.REVIEW_TIER1_BUDGET_S``).
-TIER1_BUDGET_S = 2.0
+#: A gap goes back to the agent only with this many model turns still left (one to look, one to finish).
+REVIEW_TURNS_LEFT = 2
 #: Candidates find_project lists when no title is the name itself.
 PROJECT_CANDIDATES = 8
 
@@ -151,6 +150,11 @@ class _Ctx:
     question: str = ""
     steps: list = field(default_factory=list)
     reviewed: bool = False
+    #: The loop's clock and turn, so the reviewer sends a gap back only when there is room to act on it; and the
+    #: answer it reviewed first, which the turn keeps whenever the retry does not end in a query that ran.
+    started: float = 0.0
+    turn: int = 0
+    kept: Any = None
 
 
 # --- context and guards ------------------------------------------------------------------------------------------
@@ -335,7 +339,7 @@ def _run_query(config, ctx: _Ctx, inp: dict, step: dict) -> str:
     result = _run(config, ctx, cypher, parameters, timeout_s=LOOK_TIMEOUT_S)
     shown = _shown(result)
     step.update(cypher=cypher, ms=int((time.perf_counter() - t0) * 1000), ok=bool(result.get("ok")),
-                total=shown.get("total"), saw=_cut({**shown, "rows": shown.get("rows", [])[:5]}))
+                total=shown.get("total"), saw=_cut({**shown, "rows": shown.get("rows", [])[:10]}))
     return json.dumps(shown, default=str)
 
 
@@ -358,7 +362,7 @@ def _field_values(config, ctx: _Ctx, inp: dict, step: dict) -> str:
         return json.dumps(_shown(result), default=str)
     values = [{"value": _cut(r.get("v")), "samples": r.get("n")} for r in result.get("data") or []]
     complete = len(values) < VALUES_CAP
-    step["saw"] = {"field": attribute, "values": values[:20], "complete": complete}
+    step["saw"] = {"field": attribute, "values": values, "complete": complete}
     return json.dumps({"ok": True, "sample_type": found[0][0], "field": attribute, "values": values,
                        "complete": complete,
                        **({} if complete else {"note": f"Only the {VALUES_CAP} most frequent values are listed; a "
@@ -467,6 +471,10 @@ def _finish(config, ctx: _Ctx, inp: dict, step: dict) -> tuple[StepwiseOutcome |
                 context_mode=one_shot.CONTEXT_CATALOG, project_titles=ctx.project_titles,
                 fields_named=ctx.fields_named)
     if not cypher:
+        if ctx.kept is not None:
+            # The retry gave up: the answer it was asked to improve stands, its gaps still noted for the reply.
+            step.update(ok=True, kept_first_answer=True)
+            return ctx.kept, ""
         if not explanation.strip():
             raise _HandBack("finish carried no query and no reason")
         step.update(ok=True, refusal=True)
@@ -488,7 +496,7 @@ def _finish(config, ctx: _Ctx, inp: dict, step: dict) -> tuple[StepwiseOutcome |
         repair = None if ctx.scope_repaired else scope_repair_context(result)
         if repair is None:
             step["refused"] = True
-            return outcome, ""
+            return (ctx.kept if ctx.kept is not None else outcome), ""
         ctx.scope_repaired = True
         return None, json.dumps({"ok": False, "refused": repair})
     if not result.get("ok"):
@@ -499,22 +507,16 @@ def _finish(config, ctx: _Ctx, inp: dict, step: dict) -> tuple[StepwiseOutcome |
     return outcome, ""
 
 
-def _tier1(config, inp: ReviewInput) -> GraphReview:
-    """The graph reviewer's code checks over the answer, as the turn runs them; an empty review when they fail."""
-    try:
-        from ..graph_review import review_tier1
-        from ..graph_review_counts import live_values
-        return review_tier1(inp, live_values(config, budget_s=TIER1_BUDGET_S))
-    except Exception as exc:  # noqa: BLE001 (the reviewer must never cost the answer)
-        print(f"[GRAPH][STEPWISE] tier 1 before the final answer skipped: {type(exc).__name__}: {exc}")
-        return GraphReview("ok", [], None, None)
-
-
 def _review_before_final(config, ctx: _Ctx, outcome: StepwiseOutcome, step: dict) -> str | None:
-    """The graph reviewer (Tier 1, then Tier 3 with what the looks saw) over the answer before it goes out. The first
-    time it finds parts of the question not answered as asked, they go back to the agent as the finish's result (the
-    message returned); after that the answer is final and what is still uncovered rides on ``outcome.coverage`` to
-    the turn's own review and the reply."""
+    """The graph reviewer's Tier 3, with what the looks saw, over the answer before it goes out. The first time it
+    finds parts of the question not answered as asked, and the loop has a turn to look and a turn to finish left
+    inside its soft budget, they go back to the agent (the message returned) and this answer is kept: the turn returns
+    it whenever the retry does not end in a query that ran. Otherwise the answer is final, and what is still uncovered
+    rides on ``outcome.coverage`` to the turn's own review and the reply. Tier 1 and Tier 2 run once, after, in the
+    turn's own review."""
+    if ctx.reviewed and time.perf_counter() - ctx.started > SOFT_BUDGET_S:
+        outcome.coverage = None  # no time to re-check the retry: the reply claims nothing about it
+        return None
     result = outcome.result or {}
     inp = ReviewInput(question=ctx.question, cypher=outcome.plan.cypher, parameters=dict(outcome.parameters or {}),
                       keyword_fields=dict(outcome.plan.keyword_fields or {}), rows=list(result.get("data") or []),
@@ -522,18 +524,23 @@ def _review_before_final(config, ctx: _Ctx, outcome: StepwiseOutcome, step: dict
                       elapsed_ms=outcome.elapsed_ms)
     looks = [{"tool": s.get("tool"), "input": s.get("input"), "saw": s.get("saw")}
              for s in ctx.steps if s.get("tool") in _LOOKS]
-    _, coverage = graph_review_model.review_tier3(config, inp, _tier1(config, inp), looks=looks)
+    _, coverage = graph_review_model.review_tier3(config, inp, GraphReview("ok", [], None, None), looks=looks,
+                                                  explanation=outcome.plan.explanation or "")
     outcome.coverage = coverage
     lines = coverage.gap_lines() if coverage is not None else []
     step["coverage_gaps"] = lines
-    if not lines or ctx.reviewed:
+    room = (MAX_STEPS - 1 - ctx.turn >= REVIEW_TURNS_LEFT
+            and time.perf_counter() - ctx.started < SOFT_BUDGET_S)
+    if not lines or ctx.reviewed or not room:
         ctx.reviewed = True
         return None
     ctx.reviewed = True
+    ctx.kept = outcome
     return json.dumps({"ok": False, "not_final_yet": (
         "Before this answer goes out, a check of the question against your query found parts not answered as asked. "
-        "Look again for each, then call finish. If a part cannot be answered from the graph, finish anyway and say "
-        "why in the explanation."), "gaps": lines, "result_total": _shown(result).get("total")}, default=str)
+        "Look again for each, then call finish with a query that covers them. If a part cannot be covered from the "
+        "graph, call finish with your best query and name that part in the explanation."),
+        "gaps": lines, "result_total": _shown(result).get("total")}, default=str)
 
 
 _LAST_STEP = ("This is your last step: call finish now, with your best query, or with an empty cypher and the reason "
@@ -546,8 +553,16 @@ def stepwise_graph_agent(config, user_query: str, entity_result, parser_plan, re
     Never raises: anything unexpected hands the turn back."""
     steps: list[dict] = []
     started = time.perf_counter()
+    held: dict[str, _Ctx] = {}
 
     def back(reason: str) -> StepwiseOutcome:
+        kept = getattr(held.get("ctx"), "kept", None)
+        if kept is not None:
+            # An answer already ran and was reviewed: the retry's failure does not cost the user that answer.
+            print(f"[GRAPH][STEPWISE] keeping the first reviewed answer: {reason}")
+            kept.steps = steps
+            steps.append({"tool": "_kept", "note": reason})
+            return kept
         print(f"[GRAPH][STEPWISE] handing back to the one-shot agent: {reason}")
         return StepwiseOutcome(plan=None, steps=steps, fallback=reason)
 
@@ -564,6 +579,8 @@ def stepwise_graph_agent(config, user_query: str, entity_result, parser_plan, re
             return back("the live catalog is unavailable")
         ctx.steps = steps
         ctx.question = ctx.question or user_query
+        ctx.started = started
+        held["ctx"] = ctx
         return _loop(config, ctx, client, model_name, thinking, steps, started, back)
     except _HandBack as hb:
         return back(str(hb))
@@ -574,6 +591,7 @@ def stepwise_graph_agent(config, user_query: str, entity_result, parser_plan, re
 def _loop(config, ctx: _Ctx, client, model_name, thinking, steps: list, started: float, back) -> StepwiseOutcome:
     messages: list[dict] = [{"role": "user", "content": ctx.opening}]
     for turn in range(MAX_STEPS):
+        ctx.turn = turn
         elapsed = time.perf_counter() - started
         if elapsed > HARD_BUDGET_S:
             return back(f"over the {HARD_BUDGET_S} s budget after {turn} steps")

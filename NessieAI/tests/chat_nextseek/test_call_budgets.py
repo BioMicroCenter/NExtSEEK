@@ -53,6 +53,8 @@ RULED = {
     "pipeline_agent": (120, 120),
     # The stepwise graph agent (2026-11-23), per step: sized like the one-shot graph agent.
     "graph_stepwise": (60, 90),
+    # The graph reviewer's Tier 3 before a stepwise answer is final (2026-11-29): short.
+    "graph_review_tier3": (20, 20),
 }
 
 
@@ -62,7 +64,10 @@ def test_the_table_holds_the_ruled_values():
 
 def test_only_the_parsers_keep_a_timeout_from_marking_the_model():
     """D3: the parser's first try is a speed preference, not a stall test, at 35 s or 50 s."""
-    assert {agent for agent, b in CALL_BUDGETS.items() if not b.timeout_marks_model} == {"parser", "multi_parser"}
+    # And the graph reviewer's Tier 3 (2026-11-29): a short check whose model is often the reply writer's, so its
+    # timeout must not send the reply writer to its fallback.
+    assert ({agent for agent, b in CALL_BUDGETS.items() if not b.timeout_marks_model}
+            == {"parser", "multi_parser", "graph_review_tier3"})
 
 
 def test_only_the_report_writer_skips_the_op_reserve():

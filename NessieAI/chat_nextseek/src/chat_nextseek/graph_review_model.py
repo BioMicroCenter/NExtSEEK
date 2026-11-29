@@ -14,8 +14,13 @@ question becomes the review's suggestion (a chip, checked by ``helpers.suggestio
 when the review has none. The stepwise graph agent runs it before its answer is final and sends a gap back to the
 agent once (``agents/graph_stepwise.py``); what is still uncovered after that reaches the reply.
 
-It runs on the ``evaluator`` agent's model (the plan evaluator's, registered in every catalog profile), and it never
-raises: a failed call leaves the review as it was.
+It runs on the ``evaluator`` agent's model (the plan evaluator's, registered in every catalog profile), under its
+own short time budget (``call_budgets`` row ``graph_review_tier3``, whose timeout marks no model failed for the rest of
+the turn), and it never raises: a failed or empty call leaves the review as it was.
+
+A gap must say what kind it is and why (``Gap``): no part of the query stands for that part of the question, the
+query narrows it more than the question does, or a fact in what was read from the data shows records the question
+asks for that the query misses. A filter that was simply not checked is not a gap: that would flag right answers.
 """
 from __future__ import annotations
 
@@ -24,63 +29,90 @@ import json
 from pathlib import Path
 from typing import Any
 
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from .graph_review import DISCLOSURE_MAX, Check, GraphReview, ReviewInput, _clip
 
 COVERAGE_CHECK = "question_coverage"
+#: The model the call runs on (the plan evaluator's), and the key of its time budget.
 AGENT_LABEL = "evaluator"
-#: Rows of the result the model sees.
+BUDGET_LABEL = "graph_review_tier3"
+#: Rows of the result the model sees, and the characters of any value in them.
 ROWS_SHOWN = 10
-#: Characters of one gap kept in the check's detail.
+VALUE_CHARS = 160
+#: Characters of one part's name in the reply's fact and in the check's detail.
+PART_MAX = 80
 DETAIL_MAX = 300
-#: Chip limits (``helpers.suggestions``).
-LABEL_MAX = 60
+#: Chip limits (``helpers.suggestions``); the label is code-written, never the model's text.
 QUERY_MAX = 300
+CHIP_LABEL = "Search again, covering what was left out"
+#: The shortest room the reply's fact keeps when earlier facts fill the disclosure.
+FACT_MIN = 90
 
 PROMPT_FILE = Path(__file__).resolve().parent / "prompts" / "graph_review_coverage.txt"
+GAP_KINDS = ("missing", "narrowed", "misses_stored_form")
 
 
 class CoveragePart(BaseModel):
     part: str = Field(..., description="One part of the question: a thing asked for, or a condition, qualifier or scope.")
     covered: bool = Field(..., description="A filter, scope or returned column of the query stands for this part.")
     how: str = Field("", description="Which one, in a few words.")
-    checked: bool = Field(True, description="The looks show the filter matches how the data stores it, or the part "
-                                            "needs no check.")
+
+
+class Gap(BaseModel):
+    part: str = Field(..., description="The part of the question, in a few words.")
+    kind: Literal["missing", "narrowed", "misses_stored_form"]
+    evidence: str = Field(..., description="Why: the query text that narrows it, or the fact from the looks or the "
+                                           "code review that shows records the query misses. Empty means no gap.")
 
 
 class Coverage(BaseModel):
     parts: list[CoveragePart] = Field(default_factory=list)
-    gaps: list[str] = Field(default_factory=list, description="One plain sentence per part that is not answered as "
-                                                              "asked.")
+    gaps: list[Gap] = Field(default_factory=list)
     next_question: str = Field("", description="A self-contained question that would cover the gaps, or empty.")
 
+    def found(self) -> list[Gap]:
+        """The gaps that name a part and give a reason; a gap with no reason is not one."""
+        return [g for g in self.gaps if g.part.strip() and g.evidence.strip()]
+
     def gap_lines(self) -> list[str]:
-        """The gaps the model listed, plus any part it marked not covered or not checked without listing it."""
-        lines = [g.strip() for g in self.gaps if isinstance(g, str) and g.strip()]
-        for p in self.parts:
-            if not p.covered:
-                line = f"{p.part}: no filter in the query stands for it"
-            elif not p.checked:
-                line = f"{p.part}: covered by a filter never checked against stored values"
-            else:
-                continue
-            if not any(p.part.strip().lower() in existing.lower() for existing in lines):
-                lines.append(line)
-        return lines
+        """One line per gap, for the agent: the part, its kind and the reason."""
+        return [f"{_one_line(g.part, PART_MAX)} ({g.kind.replace('_', ' ')}): {_one_line(g.evidence, 240)}"
+                for g in self.found()]
+
+    def part_names(self) -> list[str]:
+        return [_one_line(g.part, PART_MAX) for g in self.found()]
+
+
+def _one_line(text: str, n: int) -> str:
+    return _clip(" ".join(str(text or "").split()).rstrip(" .;"), n)
 
 
 def prompt_text() -> str:
     return PROMPT_FILE.read_text(encoding="utf-8")
 
 
-def _payload(inp: ReviewInput, review: GraphReview, looks: list | None) -> dict:
+def _cut(value):
+    if isinstance(value, str):
+        return value if len(value) <= VALUE_CHARS else value[:VALUE_CHARS] + "..."
+    if isinstance(value, dict):
+        return {k: _cut(v) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_cut(v) for v in value[:50]]
+    return value
+
+
+def _payload(inp: ReviewInput, review: GraphReview, looks: list | None, explanation: str) -> dict:
     total = inp.total if inp.total is not None else inp.count
     fired = [c.name for c in review.checks if c.fired and c.name != COVERAGE_CHECK]
     return {
         "question": inp.question,
-        "query": {"cypher": inp.cypher, "parameters": inp.parameters},
-        "result": {"ok": inp.ok, "error": inp.error, "total": total, "first_rows": list(inp.rows or [])[:ROWS_SHOWN]},
+        "query": {"cypher": inp.cypher, "parameters": _cut(inp.parameters), "explanation": explanation,
+                  "keyword_fields": inp.keyword_fields},
+        "result": {"ok": inp.ok, "error": inp.error, "total": total,
+                   "first_rows": [_cut(r) for r in list(inp.rows or [])[:ROWS_SHOWN]]},
         "code_review": {"fired": fired, "facts": review.disclosure} if (fired or review.disclosure) else {},
         "looks": list(looks or []),
     }
@@ -91,38 +123,49 @@ def _call(config, payload: dict) -> Coverage:
     client, model_name, budget = config.get_agent_model(AGENT_LABEL)
     return call_llm_structured(
         config=config, prompt=json.dumps(payload, default=str), model=Coverage, system=prompt_text(),
-        model_name=model_name, temperature=0, agent_label=AGENT_LABEL, log_label="graph_review_tier3",
-        usage_label="GRAPH_REVIEW_TIER3", thinking_budget=budget, client=client)
+        model_name=model_name, temperature=0, agent_label=BUDGET_LABEL, log_label="graph_review_tier3",
+        usage_label="GRAPH_REVIEW_TIER3", thinking_budget=budget, client=client, retries=0, timeout_retries=0)
+
+
+def _fit(existing: str | None, fact: str) -> str:
+    """The disclosure with Tier 3's fact last; earlier facts are cut first so the fact always fits."""
+    fact = _clip(fact, DISCLOSURE_MAX)
+    if not existing:
+        return fact
+    room = DISCLOSURE_MAX - len(fact) - 1
+    if room < 20:
+        fact = _clip(fact, max(FACT_MIN, DISCLOSURE_MAX - len(existing) - 1))
+        room = DISCLOSURE_MAX - len(fact) - 1
+    return (_clip(existing, room) + " " + fact) if room >= 20 else fact
 
 
 def merge(review: GraphReview, coverage: Coverage) -> GraphReview:
-    """``review`` with Tier 3's check recorded, and its gaps as a fact for the reply and, when the review offers no
-    chip yet, a chip for its next question."""
-    lines = coverage.gap_lines()
+    """``review`` with Tier 3's check recorded, its gaps as a fact for the reply and, when the review offers no chip
+    yet, a chip for its next question."""
+    found = coverage.found()
     checks = [c for c in review.checks if c.name != COVERAGE_CHECK]
-    checks.append(Check(COVERAGE_CHECK, bool(lines), _clip("; ".join(lines), DETAIL_MAX) if lines else ""))
-    if not lines:
+    checks.append(Check(COVERAGE_CHECK, bool(found), _clip("; ".join(coverage.gap_lines()), DETAIL_MAX) if found else ""))
+    if not found:
         return dataclasses.replace(review, checks=checks)
-    fact = "Not covered by this search: " + "; ".join(lines).rstrip(".") + "."
-    disclosure = fact if not review.disclosure else f"{review.disclosure} {fact}"
+    fact = "Not covered by this search: " + "; ".join(coverage.part_names()) + "."
     verdict = "suggest" if review.verdict == "suggest" else "note"
     suggestion = review.suggestion
-    question = (coverage.next_question or "").strip()
+    question = " ".join((coverage.next_question or "").split())
     if suggestion is None and question and len(question) <= QUERY_MAX:
-        suggestion = {"kind": COVERAGE_CHECK, "label": _clip(question, LABEL_MAX), "query": question,
-                      "reason": _clip(lines[0], 200)}
+        suggestion = {"kind": COVERAGE_CHECK, "label": CHIP_LABEL, "query": question,
+                      "reason": _clip(coverage.gap_lines()[0], 200)}
         verdict = "suggest"
     return dataclasses.replace(review, checks=checks, verdict=verdict, suggestion=suggestion,
-                               disclosure=_clip(disclosure, DISCLOSURE_MAX))
+                               disclosure=_fit(review.disclosure, fact))
 
 
-def review_tier3(config, inp: ReviewInput, review: GraphReview, *, looks: list | None = None
+def review_tier3(config, inp: ReviewInput, review: GraphReview, *, looks: list | None = None, explanation: str = ""
                  ) -> tuple[GraphReview, Coverage | None]:
     """Tier 3 over a finished answer: ``(review with its check, the model's coverage)``, or ``(review, None)``
-    unchanged when the call fails. Never raises."""
+    unchanged when the call fails or says nothing. Never raises."""
     try:
-        coverage = _call(config, _payload(inp, review, looks))
-        if not isinstance(coverage, Coverage):
+        coverage = _call(config, _payload(inp, review, looks, explanation))
+        if not isinstance(coverage, Coverage) or not (coverage.parts or coverage.gaps):
             return review, None
         return merge(review, coverage), coverage
     except Exception as exc:  # noqa: BLE001 (a reviewer failure must never cost the user the answer)
@@ -134,5 +177,5 @@ def as_debug(coverage: Coverage | None) -> dict | None:
     return coverage.model_dump() if coverage is not None else None
 
 
-__all__: list[Any] = ["COVERAGE_CHECK", "Coverage", "CoveragePart", "as_debug", "merge", "prompt_text",
+__all__: list[Any] = ["COVERAGE_CHECK", "Coverage", "CoveragePart", "Gap", "as_debug", "merge", "prompt_text",
                       "review_tier3"]

@@ -107,6 +107,9 @@ CALL_BUDGETS: dict[str, CallBudget] = {
     # The stepwise graph agent, per step (agents/graph_stepwise.py): Sonnet 5.5 primary, Opus 5.5 the move. Sized
     # like the one-shot graph agent, whose prod max was 12 s.
     "graph_stepwise": CallBudget(first_try_s=60, moved_s=90),
+    # The graph reviewer's Tier 3 (graph_review_model.py), one structured call before a stepwise answer is final: short,
+    # and its timeout marks no model failed, since its model is often the reply writer's too.
+    "graph_review_tier3": CallBudget(first_try_s=20, moved_s=20, timeout_marks_model=False),
 }
 
 
