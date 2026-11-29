@@ -175,6 +175,8 @@ def build_gate_executor_run_kwargs(
         "detach": True,
         "stdin_open": False,
         "tty": False,
+        # The spawner's two TCP sysctls: the image's entrypoint refuses to start without them (its fence check).
+        "sysctls": {"net.mptcp.enabled": "0", "net.ipv4.tcp_fastopen": "0"},
     }
 
 

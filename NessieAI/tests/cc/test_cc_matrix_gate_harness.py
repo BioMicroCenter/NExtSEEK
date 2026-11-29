@@ -157,6 +157,7 @@ def test_build_gate_executor_run_kwargs_shape():
     assert kwargs["labels"]["nextseek.cc.run"] == "deadbeef"
     assert kwargs["labels"]["nextseek.cc.matrix"] == "1"
     assert kwargs["detach"] is True
+    assert kwargs["sysctls"] == {"net.mptcp.enabled": "0", "net.ipv4.tcp_fastopen": "0"}  # as the spawner sets them
 
 
 # ==========================================================================

@@ -55,6 +55,9 @@ jq --arg cmd /tmp/noop_hook.sh -f /tmp/baked/entity-hook.jq /tmp/baked/expected-
 mv /tmp/expected.json /tmp/baked/expected-settings.json
 
 echo "== the reset, as the image runs it at every start"
+# The entrypoint's command-fence check needs the agent container's sysctls; this check is about the reset only.
+printf '#!/bin/sh\n[ "$1" = --check ]\n' > /tmp/fence-holds && chmod 755 /tmp/fence-holds
+CLAUDE_CODE_SHELL_PREFIX=/tmp/fence-holds \
 ENTRYPOINT_CLAUDE_HOME="$CLAUDE_HOME" \
 ENTRYPOINT_BAKED_HOME=/tmp/baked \
 ENTRYPOINT_CC_CWD=/home/user \
