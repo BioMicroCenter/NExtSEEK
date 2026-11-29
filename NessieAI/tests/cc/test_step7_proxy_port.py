@@ -72,12 +72,13 @@ PINNED_SOURCE_SHA256 = {
     # Container-CC fallback model and the classifier's Sonnet) and on 2026-09-28 (the
     # streamed-invoke header deadline; then run 2's Opus 5.5 joined the allow list) and
     # on 2026-10-12 (T7: Sonnet 5.5's global profile leads the allow list, Opus 5.5 stays
-    # as a rollback id; PORT-EVIDENCE.json "post_port_changes"). Every other digest is
-    # still the pinned source's.
-    "app/config.py": "1b9b8e7baa486036cad858c99fb1d2c316af32f55cb2efa26b92b12f43438de8",
+    # as a rollback id; PORT-EVIDENCE.json "post_port_changes") and on 2026-11-29 (the allow
+    # list is exactly the ids a turn names). Every other digest is still the pinned source's.
+    "app/config.py": "a762ee5ea264c3ed38f9cd113f8f8c4001e9f8b58b34690d3e8d86525e8d5b5b",
     # Deliberately changed on 2026-09-28: a stalled streamed invoke is relayed as a 504
-    # and an upstream 429 as a 503 (PORT-EVIDENCE.json "post_port_changes").
-    "app/proxy.py": "fcd40ca1ae9a670e7e49dd073cb95b6054c94376fcec39ca3d277fb5458e41bf",
+    # and an upstream 429 as a 503, and on 2026-11-29 the inference-profile lookup is answered
+    # by the relay itself (PORT-EVIDENCE.json "post_port_changes").
+    "app/proxy.py": "f9bdcbc32b81c63565a62996c667f1220ff7e0925fef2cd3102c53eb8142435a",
     "proxy-secret.env.example": "fdbf6c5cb8184158faf9ea06668d2dcf2aee21a37516103142040cfd02bf1d16",
 }
 

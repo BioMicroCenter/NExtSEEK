@@ -14,18 +14,13 @@ from dataclasses import dataclass
 
 import httpx
 
-# Allowed model ids: the Container-CC model, first, then the two a CC turn may also
-# name (2026-09-25): its --fallback-model and its auto-mode classifier's Sonnet. Each
-# is an entry of NessieAI/dmac_assistant/build_context/router_model_class_map.json.
-# T7 (2026-10-12) moved the map to Sonnet 5.5 (a global profile) with Opus 4.8 as its
-# fallback; Opus 5.5 (the map before it) and Opus 4.7 (run 1's fallback) stay allowed so
-# an app image rolled back to an earlier map is not refused (a 403 is never a reason for
-# Claude Code to fall back).
+# Allowed model ids: exactly the ones a Container-CC turn names. The CC model first, then
+# its --fallback-model and its auto-mode classifier's Sonnet (2026-09-25); each is an entry
+# of NessieAI/dmac_assistant/build_context/router_model_class_map.json. The ids of earlier
+# maps are refused like any other (2026-11-29), so a map change ships with this list.
 _DEFAULT_ALLOWED_MODELS: tuple[str, ...] = (
     "global.anthropic.claude-sonnet-5-5",
     "us.anthropic.claude-opus-4-8",
-    "us.anthropic.claude-opus-5-5",
-    "us.anthropic.claude-opus-4-7",
     "us.anthropic.claude-sonnet-4-6",
 )
 

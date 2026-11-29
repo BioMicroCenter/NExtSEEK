@@ -31,6 +31,9 @@ Hardening over the feasibility spike:
     time each request waited for its headers.
   * ``/healthz`` is excluded from auth + the allowlist and returns 200 with no
     token.
+  * Claude Code's start-up ``GET /inference-profiles`` lookup is answered here
+    with the 404 Bedrock's runtime host gives it (2026-11-29), so it is never
+    sent upstream.
 
 The upstream host is fixed from ``AWS_REGION`` at config load (no SSRF).
 """
@@ -276,6 +279,13 @@ async def relay(full_path: str, request: Request) -> Response:
     if not _allowed(method, canonical_path):
         _log_access(method, canonical_path, 403)
         return JSONResponse({"error": "path not permitted"}, status_code=403)
+
+    # 2c) The inference-profile lookup: Bedrock's runtime host does not serve it and
+    #     always answers this 404, so the relay gives the answer itself.
+    if method == "GET" and canonical_path == "/inference-profiles":
+        _log_access(method, canonical_path, 404)
+        return Response(content=b"<UnknownOperationException/>", status_code=404,
+                        media_type="application/xml")
 
     # 3) Bounded body: fast-path reject when the client honestly declares an
     #    oversize (or malformed/negative) Content-Length, BEFORE reading.
