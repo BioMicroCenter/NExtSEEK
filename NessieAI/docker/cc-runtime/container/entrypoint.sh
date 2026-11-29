@@ -182,6 +182,16 @@ if ! _settings_match; then
   exit 1
 fi
 
+# Start check: every command and hook Claude Code runs for this agent starts in the command
+# fence that CLAUDE_CODE_SHELL_PREFIX names (container/fence.py, set by the Dockerfile).
+# `fence.py --check` has a fenced test process try every forbidden route against a local
+# listener; a kernel or container that cannot hold the fence stops the start here, before
+# Claude Code runs a single command.
+if [ -z "${CLAUDE_CODE_SHELL_PREFIX:-}" ] || ! "$CLAUDE_CODE_SHELL_PREFIX" --check; then
+  printf '%s\n' "entrypoint: the command fence (${CLAUDE_CODE_SHELL_PREFIX:-unset}) does not hold in this container; refusing to start" >&2
+  exit 1
+fi
+
 # DD-04 (LLM router): idle-mode keeps the container alive after pre-flight so
 # ws.py can issue per-turn `docker exec` for either route. The branch runs
 # AFTER all pre-flight (reset, links) — Risk #2 forbids the inverse order.

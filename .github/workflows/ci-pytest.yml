@@ -198,7 +198,9 @@ jobs:
       # cc-agent image, and run in the cc-runtime environment, not the application's, so the lanes step above leaves
       # them out. NExtSEEK and the sidecar are fakes (httpx.MockTransport, monkeypatched clients); nothing listens on
       # a socket. The command is the "Plugin bin/ dispatch" row of NessieAI/tests/README.md; -o addopts="" because
-      # cc-runtime's own addopts name coverage targets this tree lacks (NessieAI/docker/CLAUDE.md).
+      # cc-runtime's own addopts name coverage targets this tree lacks (NessieAI/docker/CLAUDE.md). The same step runs
+      # the command fence's tests (tests/unit/test_fence.py), which need this Linux runner's Landlock and listen only
+      # on 127.0.0.1.
       - name: Blocking plugin bin/ dispatch tests
         if: ${{ !cancelled() && steps.lanes.outcome != 'skipped' }}
         env:
@@ -206,7 +208,7 @@ jobs:
         working-directory: NessieAI/docker/cc-runtime
         run: >-
           uv run --no-project --with pytest --with httpx --with pydantic --with websockets
-          python -m pytest build_context/plugins/nextseek/bin/tests -q -o addopts=""
+          python -m pytest build_context/plugins/nextseek/bin/tests tests/unit/test_fence.py -q -o addopts=""
 
       # The MariaDB lane: the tests that need a real MariaDB/MySQL, which the SQLite lanes above skip.
       # (a) the fixture files read SPIKE_DB_* and build a throwaway database; (b) the two-connection UID

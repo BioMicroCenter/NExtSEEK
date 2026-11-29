@@ -167,6 +167,14 @@ def test_start_turn_refuses_an_unknown_env_key(svc, client):
     assert client.containers.runs == []
 
 
+@pytest.mark.parametrize("key", ["CLAUDE_CODE_SHELL_PREFIX", "CLAUDE_CODE_SHELL", "LD_PRELOAD", "PYTHONPATH"])
+def test_the_app_cannot_change_how_the_agents_commands_start(svc, client, key):
+    """The image names the command fence as Claude Code's shell prefix; no request can replace or bypass it."""
+    with pytest.raises(spawner.Refusal):
+        svc.start_turn(turn_body(environment={"CLAUDE_CODE_USE_BEDROCK": "1", key: "/bin/env"}))
+    assert client.containers.runs == []
+
+
 def test_start_turn_refuses_a_non_string_env_value(svc):
     with pytest.raises(spawner.Refusal):
         svc.start_turn(turn_body(environment={"API_USER": 5}))

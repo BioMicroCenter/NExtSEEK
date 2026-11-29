@@ -56,7 +56,11 @@ def _env(tmp_path: Path) -> dict[str, str]:
     home.mkdir(exist_ok=True)
     app_md = tmp_path / "app-CLAUDE.md"
     app_md.write_text("# baked project guidance\n")
+    fence = tmp_path / "fence-holds"  # the real fence's check needs the agent container's sysctls: tests below
+    fence.write_text('#!/bin/sh\n[ "$1" = --check ]\n')
+    fence.chmod(0o755)
     return {
+        "CLAUDE_CODE_SHELL_PREFIX": str(fence),
         "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
         "HOME": str(home),
         "ENTRYPOINT_CLAUDE_HOME": str(home / ".claude"),
@@ -283,6 +287,34 @@ def test_a_start_without_the_baked_copy_refuses(tmp_path):
     assert res.returncode != 0
     assert "refusing to start" in res.stderr
     assert not (tmp_path / "must-not-exist").exists()
+
+
+def test_a_start_whose_command_fence_does_not_hold_refuses(tmp_path):
+    fence = tmp_path / "fence-leaks"
+    fence.write_text("#!/bin/sh\necho 'leak: mptcp'\nexit 1\n")
+    fence.chmod(0o755)
+    res = _start(tmp_path, "must-not-exist", CLAUDE_CODE_SHELL_PREFIX=str(fence))
+    assert res.returncode != 0
+    assert "command fence" in res.stderr and "refusing to start" in res.stderr
+    assert not (tmp_path / "must-not-exist").exists()
+
+
+@pytest.mark.parametrize("prefix", ["", "/nonexistent/fence.py"])
+def test_a_start_without_the_command_fence_refuses(tmp_path, prefix):
+    res = _start(tmp_path, "must-not-exist", CLAUDE_CODE_SHELL_PREFIX=prefix)
+    assert res.returncode != 0
+    assert "command fence" in res.stderr
+    assert not (tmp_path / "must-not-exist").exists()
+
+
+def test_the_image_makes_the_fence_claude_codes_shell_prefix():
+    dockerfile = (paths.CC_RUNTIME_DIR / "Dockerfile").read_text(encoding="utf-8")
+    copy = "COPY container/fence.py /usr/local/libexec/nextseek/fence.py"
+    env = "ENV CLAUDE_CODE_SHELL_PREFIX=/usr/local/libexec/nextseek/fence.py"
+    assert copy in dockerfile and env in dockerfile
+    # root-owned and in place before the image drops to the agent's user, so the agent cannot change it
+    assert dockerfile.index(copy) < dockerfile.index("\nUSER user")
+    assert dockerfile.index(env) < dockerfile.index("\nUSER user")
 
 
 def test_the_image_bakes_the_copy_the_start_checks_against():

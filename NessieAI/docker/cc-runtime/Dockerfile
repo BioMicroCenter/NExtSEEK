@@ -86,6 +86,12 @@ COPY docs/nextseek/ /app/docs/nextseek/
 COPY container/CLAUDE.md /app/CLAUDE.md
 COPY container/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod 0755 /usr/local/bin/entrypoint.sh
+# Every command and hook Claude Code runs for the agent starts in the command fence: TCP only to
+# the API and sidecar ports, writes only under /tmp and the turn's folders (container/fence.py).
+# Root-owned, so the agent cannot change it; the entrypoint's start check runs it first.
+COPY container/fence.py /usr/local/libexec/nextseek/fence.py
+RUN chmod 0755 /usr/local/libexec/nextseek/fence.py
+ENV CLAUDE_CODE_SHELL_PREFIX=/usr/local/libexec/nextseek/fence.py
 # The files the entrypoint installs into ~/.claude at every start (it deletes what a turn left there), and
 # the baked copy of the allow list and hooks every start must end with: the baked settings.json, then
 # setup.sh, then the entity hook, exactly as the entrypoint installs them. The entrypoint refuses to start
