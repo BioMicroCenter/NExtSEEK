@@ -243,7 +243,8 @@ doc = "Bedrock API key. Its one home is proxy-secret.env, which the app and the 
 
 [BEDROCK_KEY_EXPIRES]
 files = ["proxy-secret.env"]
-doc = "The Bedrock API key's expiry date (YYYY-MM-DD), written by set-bedrock-key; key-check warns 14 days before."
+dynamic = true
+doc = "The Bedrock API key's expiry date (YYYY-MM-DD), read from the file by startup/steps/bedrock_key.py; set-bedrock-key writes it, key-check warns 14 days before."
 
 [FDH_API]
 files = ["nextseek.env"]

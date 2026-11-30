@@ -1027,7 +1027,7 @@ entrypoint) or `internal` (set by code, never by an operator). Secrets show no d
 | `LAYA_API_KEY` | nextseek.env, laya.env | secret |  |  | Shared key between the app and the laya sidecar. |
 | `GCP_API_KEY` | nextseek.env | secret |  |  | Gemini API key. |
 | `AWS_BEARER_TOKEN_BEDROCK` | nextseek.env, proxy-secret.env | secret |  |  | Bedrock API key. Its one home is proxy-secret.env, which the app and the Container-CC proxy both read (it wins over a copy in nextseek.env). Replace it with ./startup.sh set-bedrock-key. |
-| `BEDROCK_KEY_EXPIRES` | proxy-secret.env |  |  |  | The Bedrock API key's expiry date (YYYY-MM-DD), written by set-bedrock-key; key-check warns 14 days before. |
+| `BEDROCK_KEY_EXPIRES` | proxy-secret.env |  |  |  | The Bedrock API key's expiry date (YYYY-MM-DD), read from the file by startup/steps/bedrock_key.py; set-bedrock-key writes it, key-check warns 14 days before. |
 | `FDH_API` | nextseek.env | secret |  |  | FAIRDOMHub API token for protocol downloads. |
 | `NEXTSEEK_CC_MAX_BUDGET_USD` | nextseek.env | 0.50 |  |  | Per-turn spend cap for a Container-CC turn; 0 disables it. A security control. |
 | `NEXTSEEK_CC_TIMEOUT_HARD_MAX` | nextseek.env | 180 |  |  | Hard ceiling in seconds on one Container-CC turn. |
