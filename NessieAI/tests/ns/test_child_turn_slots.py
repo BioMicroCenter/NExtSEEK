@@ -169,3 +169,32 @@ class RunnerReleaseTests(_Base):
             self._run(parent=None)
         release.assert_not_called()
         self.assertEqual(self.in_flight(), 1)
+
+
+from django.test import override_settings  # noqa: E402
+
+
+@override_settings(NEXTSEEK_CHAT_CONFIG=SimpleNamespace(API_USER="", API_PASS=""))
+class ChildTurnCountCapTests(_Base):
+    """Hardening item 5 (2026-11-30): one Container-CC turn starts at most four child NS turns in all.
+
+    The two-slot rule bounds how many run at once, not how many run one after another: a turn could
+    start about eight in its 300 s, about $2.30 over its own budget. The fifth is refused with
+    TIME_UP (the agent then answers with what it has), and nothing is made.
+    """
+
+    def test_the_fifth_child_is_refused_and_nothing_is_made(self):
+        for _ in range(4):
+            QueryTask.objects.create(session=self.chat, user=self.user, query="q", status="done",
+                                     parent_cc_turn=self.turn)
+        resp = self._post()
+        self.assertEqual((resp.status_code, resp.json()["code"]), (408, "TIME_UP"))
+        self.assertEqual((self.children().count(), self.threads, self.in_flight()), (4, [], 0))
+
+    def test_the_fourth_child_still_runs(self):
+        for _ in range(3):
+            QueryTask.objects.create(session=self.chat, user=self.user, query="q", status="done",
+                                     parent_cc_turn=self.turn)
+        resp = self._post()
+        self.assertEqual(resp.status_code, 202, resp.content)
+        self.assertEqual(self.children().count(), 4)

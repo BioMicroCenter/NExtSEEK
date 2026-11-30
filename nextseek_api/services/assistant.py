@@ -269,6 +269,10 @@ def _most_recent_session(user) -> "ChatSession | None":
         return None
 
 
+#: Child NS turns (nextseek-query, -plan, -pipeline) one Container-CC turn may start in all. Real turns use 1 to 3.
+CHILD_TURNS_PER_CC_TURN = 4
+
+
 def _chat_config_for(request, req):
     """The ChatConfig for this request: the default one under a turn pass, else ``_select_chat_config``'s choice.
 
@@ -971,6 +975,16 @@ class AssistantViewSet(viewsets.ViewSet):
         nested_deadline_epoch, time_up = nested_deadline(pass_turn, request.META.get(DEADLINE_HEADER_META),
                                                          time.time())
         if time_up:
+            return op_error("TIME_UP", status=HTTP_STATUS["TIME_UP"])
+        # At most CHILD_TURNS_PER_CC_TURN child turns per Container-CC turn in all (hardening item 5, 2026-11-30):
+        # the two slots below bound how many run at once, not how many run one after another (about 8 in a 300 s
+        # turn, about $2.30 over its budget). TIME_UP tells the agent to answer with what it has; a dedicated code
+        # would need the agent's own skill and CLAUDE.md changed.
+        # ponytail: count-then-create is not atomic; two racing requests can make a 5th (the slots cap it there).
+        if pass_turn is not None and (
+                QueryTask.objects.filter(parent_cc_turn=pass_turn).count() >= CHILD_TURNS_PER_CC_TURN):
+            logger.info("nested turn refused: CC turn %s already started %d child turns", pass_turn.pk,
+                        CHILD_TURNS_PER_CC_TURN)
             return op_error("TIME_UP", status=HTTP_STATUS["TIME_UP"])
 
         # Resolve session (same logic as /query/)
