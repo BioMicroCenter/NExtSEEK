@@ -29,7 +29,7 @@
     {"path": "__init__.py", "size_bytes": 145, "sha256": "6e20c439586b2f237ade5334ec7f4d62d57903f527bceea74fc1841a93fba069"},
     {"path": "app/__init__.py", "size_bytes": 46, "sha256": "e81e6cfec1157608321d2166cda98f3376486f49308c7ea80038fc1fb6bd86fd"},
     {"path": "app/config.py", "size_bytes": 4110, "sha256": "a762ee5ea264c3ed38f9cd113f8f8c4001e9f8b58b34690d3e8d86525e8d5b5b"},
-    {"path": "app/proxy.py", "size_bytes": 16836, "sha256": "f9bdcbc32b81c63565a62996c667f1220ff7e0925fef2cd3102c53eb8142435a"},
+    {"path": "app/proxy.py", "size_bytes": 17400, "sha256": "212bb6403db9f83dfad0e66470dd4ce4456dd790f9c9b9faf296db54d8958844"},
     {"path": "proxy-secret.env.example", "size_bytes": 821, "sha256": "fdbf6c5cb8184158faf9ea06668d2dcf2aee21a37516103142040cfd02bf1d16"},
     {"path": "Dockerfile", "size_bytes": 2399, "sha256": "ea2e61361700c601810e0d36e8acd3d74df921a26f9f3421439e99ce3102940f"},
     {"path": ".dockerignore", "size_bytes": 696, "sha256": "4b5f91bec5ffcd99b42d1f32a22a25396b2bd1eb6eed4d2444606084e902e820"}
@@ -104,6 +104,16 @@
       "guards": [
         "NessieAI/tests/cc/test_bedrock_proxy_scope.py",
         "NessieAI/tests/cc/test_cc_proxy_allow_list.py",
+        "NessieAI/tests/cc/test_step7_proxy_port.py"
+      ]
+    },
+    {
+      "date": "2026-11-30",
+      "path": "app/proxy.py",
+      "change": "A refused call (a path or model id outside the allow list) is also logged as a WARNING line with the marker RELAY-REFUSED, method and path only, so it reaches docker logs; the box's hourly key check mails those lines.",
+      "why": "Sandbox hardening: find out about misuse the same day.",
+      "guards": [
+        "NessieAI/tests/cc/test_bedrock_proxy_scope.py",
         "NessieAI/tests/cc/test_step7_proxy_port.py"
       ]
     }

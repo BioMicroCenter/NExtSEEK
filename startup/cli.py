@@ -739,8 +739,42 @@ def _key_check_impl(*, notify: bool) -> None:
                 bk.save_state(path, new_state)
         else:
             bk.save_state(path, new_state)
+        _mail_relay_refusals(path, env, mail, bk)
     if report.failures():
         raise typer.Exit(code=1)
+
+
+def _mail_relay_refusals(state_path: Path, env: dict[str, str], mail, bk) -> None:
+    """Mail the relay's refused calls since the last run (hardening item 6): the 26 Nov misuse showed only in
+    the relay's own log, days later."""
+    import os
+    import socket
+    import subprocess
+
+    state = bk.load_state(state_path)
+    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    since = state.get("relay_since") or "65m"
+    try:
+        out = subprocess.run(["docker", "compose", "logs", "--no-color", "--since", since, "bedrock-proxy"],
+                             cwd=REPO_ROOT, env={**os.environ, **env}, capture_output=True,
+                             text=True, timeout=60, stdin=subprocess.DEVNULL).stdout
+    except (OSError, subprocess.SubprocessError) as exc:
+        print(f"relay log: could not read ({type(exc).__name__})")
+        return
+    lines = bk.relay_refusals(out)
+    print(f"relay: {len(lines)} refused call(s) since {since}")
+    if lines:
+        host = socket.gethostname().split(".")[0]
+        sent, detail = mail.send(
+            f"NExtSEEK {host}: the Bedrock relay refused {len(lines)} call(s)",
+            "The relay refused calls outside what a Container-CC turn makes (method and path only):\n"
+            + "\n".join(lines[:50]) + "\n\nRead the relay log and the turns of the same minutes.",
+            mail.app_env(REPO_ROOT, None))
+        print(f"email: {detail}")
+        if not sent:
+            return
+    state["relay_since"] = now
+    bk.save_state(state_path, state)
 
 
 @app.command(name="set-bedrock-key")

@@ -159,6 +159,17 @@ def alert(state: dict, report: Report, today: dt.date, *, host: str) -> tuple[st
     return None, new
 
 
+def relay_refusals(log_text: str) -> list[str]:
+    """The relay's marked refusals (``RELAY-REFUSED <method> <path>``, WARNING lines) in ``docker compose logs``
+    output. The relay writes method and path only, so these lines are safe to mail."""
+    out = []
+    for line in log_text.splitlines():
+        i = line.find("RELAY-REFUSED ")
+        if i >= 0:
+            out.append(line[i:].strip()[:240])
+    return out
+
+
 def load_state(path: Path) -> dict:
     try:
         return json.loads(path.read_text())

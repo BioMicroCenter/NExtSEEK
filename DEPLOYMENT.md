@@ -1260,7 +1260,8 @@ Sharp edges an operator must know:
     on a failure. `doctor` runs the same check as its `bedrock key` row.
   - On every box, hourly from the service account's crontab, with the team emailed (the
     deploy note's SMTP keys and `NESSIE_DIGEST_TO`) once when it fails, once when it
-    recovers, and daily from 14 days before expiry:
+    recovers, and daily from 14 days before expiry; the same run mails any calls the relay refused
+    since the last run (its `RELAY-REFUSED` log lines, method and path only):
     `17 * * * * cd <repo> && timeout -k 10 300 ./startup.sh key-check --notify >> ~/key-check.log 2>&1`
   - When the key dies, chat still answers through Gemini where it can; turns that need
     Bedrock end with a plain "setup problem on our side" message, reason

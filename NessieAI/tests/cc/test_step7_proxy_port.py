@@ -77,8 +77,9 @@ PINNED_SOURCE_SHA256 = {
     "app/config.py": "a762ee5ea264c3ed38f9cd113f8f8c4001e9f8b58b34690d3e8d86525e8d5b5b",
     # Deliberately changed on 2026-09-28: a stalled streamed invoke is relayed as a 504
     # and an upstream 429 as a 503, and on 2026-11-29 the inference-profile lookup is answered
-    # by the relay itself (PORT-EVIDENCE.json "post_port_changes").
-    "app/proxy.py": "f9bdcbc32b81c63565a62996c667f1220ff7e0925fef2cd3102c53eb8142435a",
+    # by the relay itself, and on 2026-11-30 a refused call is also a marked WARNING line
+    # (PORT-EVIDENCE.json "post_port_changes").
+    "app/proxy.py": "212bb6403db9f83dfad0e66470dd4ce4456dd790f9c9b9faf296db54d8958844",
     "proxy-secret.env.example": "fdbf6c5cb8184158faf9ea06668d2dcf2aee21a37516103142040cfd02bf1d16",
 }
 

@@ -213,3 +213,14 @@ def test_send_uses_the_boxs_smtp_settings_and_recipients():
     ok, detail = notify.send("subj", "body", env, smtp=SMTP)
     assert ok and sent == [("smtp.x", 587), ("login", "u"), ("msg", "subj", "a@x, b@x")]
     assert notify.send("s", "b", {}, smtp=SMTP)[0] is False
+
+
+# ------------------------------------------------------------------ the relay's refused calls
+
+def test_refused_relay_calls_are_picked_from_the_log():
+    log = ("bedrock-proxy-1  | INFO:     172.20.0.5:5000 - \"POST /model/x/invoke-with-response-stream HTTP/1.1\" 200\n"
+           "bedrock-proxy-1  | RELAY-REFUSED POST /model/us.anthropic.claude-opus-5-5/invoke\n"
+           "bedrock-proxy-1  | RELAY-REFUSED GET /foo\n")
+    lines = bk.relay_refusals(log)
+    assert lines == ["RELAY-REFUSED POST /model/us.anthropic.claude-opus-5-5/invoke", "RELAY-REFUSED GET /foo"]
+    assert bk.relay_refusals("nothing here\n") == []

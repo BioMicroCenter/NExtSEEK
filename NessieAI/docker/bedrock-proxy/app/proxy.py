@@ -111,6 +111,14 @@ def _log_access(method: str, canonical_path: str, status: int, *,
     _logger.info("%s %s -> %d%s", method, canonical_path, status, extra)
 
 
+def _log_refused(method: str, canonical_path: str) -> None:
+    """A refused call is the shape of misuse: name it on a WARNING line with a fixed marker. INFO access lines
+    have no handler in the container; a WARNING reaches ``docker logs``, where the box's hourly key check
+    (``./startup.sh key-check --notify``) finds the marker and mails the team. Scalars only, like
+    ``_log_access``."""
+    _logger.warning("RELAY-REFUSED %s %s", method, canonical_path[:200])
+
+
 def _is_stream_invoke(method: str, canonical_path: str) -> bool:
     """A streamed model call: the only request whose headers arrive before the answer."""
     return method == "POST" and canonical_path.endswith("/invoke-with-response-stream")
@@ -273,11 +281,13 @@ async def relay(full_path: str, request: Request) -> Response:
     #     code defeated by Starlette's prior decode of ``request.url.path``.
     if not _is_canonical(raw_path):
         _log_access(method, canonical_path, 403)
+        _log_refused(method, canonical_path)
         return JSONResponse({"error": "path not permitted"}, status_code=403)
 
     # 2b) Allowlist (canonicalize-then-exact-compare on the decoded path).
     if not _allowed(method, canonical_path):
         _log_access(method, canonical_path, 403)
+        _log_refused(method, canonical_path)
         return JSONResponse({"error": "path not permitted"}, status_code=403)
 
     # 2c) The inference-profile lookup: Bedrock's runtime host does not serve it and

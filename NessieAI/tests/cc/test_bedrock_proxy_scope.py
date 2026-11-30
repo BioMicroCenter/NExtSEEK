@@ -52,3 +52,25 @@ def test_a_turns_own_streamed_call_is_still_forwarded(proxy, model):
     r = client.post(f"/model/{model}/invoke-with-response-stream", json=BODY)
     assert r.status_code == 200
     assert sent == [f"/model/{model}/invoke-with-response-stream"]
+
+
+# Hardening item 6 (2026-11-30): a refused call is the shape of misuse (the 26 Nov caller's Opus and
+# Fable calls), so the relay names it on a WARNING line with a fixed marker. INFO access lines have no
+# handler in the container and never reach `docker logs`; a WARNING does, and the box's hourly
+# `./startup.sh key-check --notify` mails the team the marked lines.
+@pytest.mark.parametrize("path", ["/model/us.anthropic.claude-opus-5-5/invoke", "/model/x/../y/invoke", "/foo"])
+def test_a_refused_call_is_a_marked_warning(proxy, caplog, path):
+    client, _sent = _counting(proxy)
+    with caplog.at_level("WARNING", logger="bedrock_proxy.access"):
+        r = client.post(path, json=BODY)
+    assert r.status_code in (403, 404)
+    marked = [rec for rec in caplog.records if "RELAY-REFUSED" in rec.getMessage()]
+    assert marked and all(rec.levelname == "WARNING" for rec in marked)
+    assert "Bearer" not in caplog.text
+
+
+def test_an_allowed_call_is_not_marked(proxy, caplog):
+    client, _sent = _counting(proxy)
+    with caplog.at_level("INFO", logger="bedrock_proxy.access"):
+        client.post("/model/global.anthropic.claude-sonnet-5-5/invoke-with-response-stream", json=BODY)
+    assert "RELAY-REFUSED" not in caplog.text
