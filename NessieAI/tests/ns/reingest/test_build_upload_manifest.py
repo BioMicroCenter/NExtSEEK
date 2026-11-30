@@ -108,9 +108,8 @@ _A_GEX_ROW = {
     "standard_metadata": "Protocol, Pipeline, PipelineVersion, Link_QualityControl, "
                           "ReferenceGenome, Link_ReferenceGenome, Aligner, Software, Accession",
     "possible_metadata_fields": "SampleCreationDate, Checksum_PrimaryType, Name, Notes, "
-                                 "AnnotationGTF, Link_GTF, Pseudo_Aligner, Metadata, "
-                                 "MetadataDataType, Link_Metadata, Matrix, MatrixDataType, "
-                                 "Link_Matrix, Publish_uri, DataType, Lab, DESeqFile, "
+                                 "AnnotationGTF, Link_GTF, Pseudo_Aligner, Matrix, "
+                                 "Publish_uri, DataType, Lab, DESeqFile, "
                                  "DESeqFile_Link, DemultiplexingTool, Repository",
     "parent_sampletypes": "D.SEQ", "child_sampletypes": "",
     "associated_assay_parents": "Gene Expression Analysis", "associated_assay_children": "",
