@@ -1014,6 +1014,16 @@ entrypoint) or `internal` (set by code, never by an operator). Secrets show no d
 | `NEXTSEEK_POSTERIOR_ROUTING_ENABLED` | nextseek.env |  |  |  | Posterior routing switch; off unless 1, true or yes. |
 | `NESSIE_LAYA_SHADOW` | nextseek.env | 0 |  |  | Log laya's route next to the BAML router's without routing on it. |
 | `NESSIE_LAYA_LIVE` | nextseek.env | "" |  |  | Route on laya when it equals the calibrated revision; empty is off. |
+| `NESSIE_GRAPH_AGENT_MODE` | nextseek.env | single |  |  | The graph step's engine: single (the one-shot graph agent) or stepwise (looks at the data before the final query). |
+| `NEXTSEEK_SMTP_HOST` | nextseek.env |  |  |  | Weekly Nessie digest: the SMTP server the mail goes through (unset: the digest only prints). |
+| `NEXTSEEK_SMTP_PORT` | nextseek.env | 587 |  |  | Weekly Nessie digest: the SMTP port. |
+| `NEXTSEEK_SMTP_USER` | nextseek.env |  |  |  | Weekly Nessie digest: the SMTP login. |
+| `NEXTSEEK_SMTP_PASSWORD` | nextseek.env | secret |  |  | Weekly Nessie digest: the SMTP password. |
+| `NEXTSEEK_SMTP_FROM` | nextseek.env |  |  |  | Weekly Nessie digest: the sender address. |
+| `NESSIE_DIGEST_TO` | nextseek.env |  |  |  | Weekly Nessie digest: who receives it. |
+| `NESSIE_DIGEST_INSTANCE` | nextseek.env |  |  |  | Weekly Nessie digest: the instance name it reports on (prod on production). |
+| `NESSIE_DIGEST_EXCLUDE_USERS` | nextseek.env |  |  |  | Weekly Nessie digest: logins left out of it (test accounts). |
+| `NESSIE_DIGEST_TEAM_USERS` | nextseek.env |  |  |  | Weekly Nessie digest: logins counted as the team, not as users. |
 | `LAYA_API_KEY` | nextseek.env, laya.env | secret |  |  | Shared key between the app and the laya sidecar. |
 | `GCP_API_KEY` | nextseek.env | secret |  |  | Gemini API key. |
 | `AWS_BEARER_TOKEN_BEDROCK` | nextseek.env, proxy-secret.env | secret |  |  | Bedrock bearer token, for the app and for the Container-CC proxy. |

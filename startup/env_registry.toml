@@ -183,6 +183,49 @@ files = ["nextseek.env"]
 default = ""
 doc = "Route on laya when it equals the calibrated revision; empty is off."
 
+[NESSIE_GRAPH_AGENT_MODE]
+files = ["nextseek.env"]
+default = "single"
+doc = "The graph step's engine: single (the one-shot graph agent) or stepwise (looks at the data before the final query)."
+
+[NEXTSEEK_SMTP_HOST]
+files = ["nextseek.env"]
+doc = "Weekly Nessie digest: the SMTP server the mail goes through (unset: the digest only prints)."
+
+[NEXTSEEK_SMTP_PORT]
+files = ["nextseek.env"]
+default = "587"
+doc = "Weekly Nessie digest: the SMTP port."
+
+[NEXTSEEK_SMTP_USER]
+files = ["nextseek.env"]
+doc = "Weekly Nessie digest: the SMTP login."
+
+[NEXTSEEK_SMTP_PASSWORD]
+files = ["nextseek.env"]
+secret = true
+doc = "Weekly Nessie digest: the SMTP password."
+
+[NEXTSEEK_SMTP_FROM]
+files = ["nextseek.env"]
+doc = "Weekly Nessie digest: the sender address."
+
+[NESSIE_DIGEST_TO]
+files = ["nextseek.env"]
+doc = "Weekly Nessie digest: who receives it."
+
+[NESSIE_DIGEST_INSTANCE]
+files = ["nextseek.env"]
+doc = "Weekly Nessie digest: the instance name it reports on (prod on production)."
+
+[NESSIE_DIGEST_EXCLUDE_USERS]
+files = ["nextseek.env"]
+doc = "Weekly Nessie digest: logins left out of it (test accounts)."
+
+[NESSIE_DIGEST_TEAM_USERS]
+files = ["nextseek.env"]
+doc = "Weekly Nessie digest: logins counted as the team, not as users."
+
 [LAYA_API_KEY]
 files = ["nextseek.env", "laya.env"]
 secret = true
