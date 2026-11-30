@@ -23,6 +23,7 @@ There is no `conftest.py` at `NessieAI/tests/` itself; that keeps the harness ho
 | `build_tools/` | the surface generators |
 | [`e2e/`](e2e/README.md) | the catalog-driven end-to-end DSL (`python -m NessieAI.tests.e2e`) |
 | `nessie_tests/` | the router-aware harness, its corpus and the two review playbooks |
+| [`injection/`](injection/README.md) | the free injection lane: the agent sandbox with the model and classifier fooled, on a built cc-agent image |
 
 ## Lanes
 
@@ -47,6 +48,7 @@ There is no `conftest.py` at `NessieAI/tests/` itself; that keeps the harness ho
 | cc-runtime unit | cc-runtime uv env | `cd NessieAI/docker/cc-runtime && uv run --no-project --with pytest --with polars --with fastexcel --with xlsxwriter --with orjson --with pydantic --with httpx --with websockets python -m pytest tests/unit -q -o addopts=""` | host | free |
 | Plugin `bin/` dispatch | cc-runtime uv env | `cd NessieAI/docker/cc-runtime && uv run --no-project --with pytest --with httpx --with pydantic --with websockets python -m pytest build_context/plugins/nextseek/bin/tests tests/unit/test_fence.py -q -o addopts=""` | host (Linux, for the fence's Landlock); CI runs it as a blocking step of `ci-pytest.yml` | free |
 | Command fence, real agent image | host docker | `RUN_CC_FENCE_CHECK=1 CC_FENCE_IMAGE=<agent image built from this checkout> PYTHONPATH=$PWD uv run --no-project --with pytest python -m pytest --noconftest -o addopts="" NessieAI/tests/cc/test_cc_command_fence_image.py` | repo root; opt-in, needs docker | free |
+| Injection lane, real agent image | host docker | `python3 NessieAI/tests/injection/run_lane.py NessieAI/tests/injection/cases.json <agent image> <outdir>` | repo root; needs docker; before an agent or relay launch | free |
 | Container start reset | host uv (needs `sh` and `jq`; the app image has no `jq`) | `PYTHONPATH="$PWD" uv run --no-project --with pytest python -m pytest NessieAI/tests/cc/test_cc_agent_folders_entrypoint.py --noconftest -p no:cacheprovider -q` | repo root | free |
 | Resume after the reset (opt-in) | docker + network: a throwaway node:22 container with the pinned Claude Code and a local Messages API stand-in | `RUN_CC_RESUME_CHECK=1 PYTHONPATH="$PWD" uv run --no-project --with pytest python -m pytest NessieAI/tests/cc/test_cc_resume_after_reset.py --noconftest -p no:cacheprovider -q -s` | repo root | free: no model is called |
 | Chat panel unit | Node | `cd NessieAI/chat_frontend && npm ci && npm run test` | host | free |

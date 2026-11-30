@@ -28,6 +28,13 @@ routes you and holds the hard gates.
   `./startup.sh fix-ownership --check` and stops the launch on any count above 0. DEPLOYMENT.md section 3.5.
 - **CC image**: `./startup.sh rebuild --component cc-agent`, build only; the
   next chat turn uses it, with no persistent agent container to restart.
+- **Injection lane before an agent or relay launch**: when the launch range touches
+  `NessieAI/docker/cc-runtime/**` or `NessieAI/docker/bedrock-proxy/**`, build the cc-agent image from the
+  launch commit on the laptop and run the free lane (`NessieAI/tests/injection/README.md`, about 15 minutes,
+  $0). A surprise stops the launch.
+- **Bedrock key only** (a rotation, no code change): `./startup.sh set-bedrock-key` on the box, dev first;
+  it writes the one key file, recreates `nextseek`, `web` and `bedrock-proxy` and checks them
+  (DEPLOYMENT.md section 8). It takes the box lock, so it waits for no launch. Team note as for a restart.
 - **CC spawner**: `--component cc-spawner` (`docker/cc-spawner/**`). Rebuilding it cuts a CC turn that is
   streaming through it at that moment, so avoid a moment with turns running; SEEK user create answers 503
   while it restarts.
