@@ -99,7 +99,14 @@ def searchingUIDs(request):
     searchType = "UIDs"
     return runSampleSearch(request, searchType)
 
+# The chat page's browser may load images from this site only: a reply could carry an outside image
+# whose address holds data (hardening item 3, 2026-11-30). Images only; fonts, CSS and scripts untouched.
+CHAT_PAGE_IMAGE_POLICY = "img-src 'self' data: blob:"
+
+
 def smartSearch(request):
     if not request.user.is_authenticated:
         return login_redirect(request)
-    return render(request, "smartSearch.html")
+    response = render(request, "smartSearch.html")
+    response["Content-Security-Policy"] = CHAT_PAGE_IMAGE_POLICY
+    return response
