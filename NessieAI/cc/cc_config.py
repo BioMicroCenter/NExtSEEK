@@ -51,6 +51,26 @@ def _env_int(source: Mapping[str, str], key: str, default: int) -> int:
 
 
 @dataclass(frozen=True)
+class CCLimits:
+    """Per-login limits on agent turns (operator ruling 2026-11-30, hardening item 4). Exempt logins are each
+    box's CI and test-run logins, named in ``NEXTSEEK_CC_LIMIT_EXEMPT``."""
+
+    per_hour: int
+    per_day: int
+    exempt: frozenset
+
+    @classmethod
+    def from_env(cls, source: Mapping[str, str] | None = None) -> "CCLimits":
+        src = os.environ if source is None else source
+        return cls(
+            per_hour=_env_int(src, "NEXTSEEK_CC_TURNS_PER_HOUR", 30),
+            per_day=_env_int(src, "NEXTSEEK_CC_TURNS_PER_DAY", 150),
+            exempt=frozenset(n.strip().lower() for n in src.get("NEXTSEEK_CC_LIMIT_EXEMPT", "").split(",")
+                             if n.strip()),
+        )
+
+
+@dataclass(frozen=True)
 class CCMemoryConfig:
     """Step 1c knobs (env-overridable). Window size IS the size cap (no byte budget)."""
 

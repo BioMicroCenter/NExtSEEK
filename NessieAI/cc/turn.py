@@ -22,13 +22,14 @@ from __future__ import annotations
 
 import copy
 import dataclasses
+import datetime
 import logging
 import os
 import threading
 import time
 from pathlib import Path
 
-from nextseek_api.assistant.models_db import CCSessionTranscript, ChatSession
+from nextseek_api.assistant.models_db import CCSessionTranscript, CCTurn, ChatSession
 # Spec piece 1: the Container-CC turn issues, dates and revokes its turn pass (a frozen edge in
 # NessieAI/tests/api/test_nessie_boundaries.py).
 from nextseek_api.assistant import turn_pass as cc_turn_pass
@@ -46,6 +47,7 @@ from NessieAI.router import router_context
 from NessieAI.router.policy import (
     _decide_route,
     _fallback_when_cc_unavailable,
+    _ns_for_shared_login,
     _record_ledger_row,
 )
 from NessieAI.ns.turn import (
@@ -160,6 +162,24 @@ def _persist_summary_standalone(user, session_id, summary_dict, fp):
     except Exception:
         logger.exception("cc-1c: failed to persist summary for %s", session_id)
 
+
+
+#: Operator-approved wording (2026-11-30, hardening item 4).
+CC_TURN_LIMIT_REACHED = ("You have reached this login's limit of agent questions for now, so this one did not "
+                         "start. Please try again later.")
+SHARED_LOGIN_NO_AGENT = ("This login is shared, so Nessie's agent is off for it, and this request needs the "
+                         "agent. Please sign in with your own login to run it.")
+
+
+def _cc_turn_limit_reached(user, limits) -> bool:
+    """Whether ``user`` has started its hour's or day's agent turns (one turn-pass row per agent turn)."""
+    if (user.username or "").lower() in limits.exempt:
+        return False
+    from django.utils import timezone
+    now = timezone.now()
+    turns = CCTurn.objects.filter(user=user)
+    return (turns.filter(created_at__gte=now - datetime.timedelta(hours=1)).count() >= limits.per_hour
+            or turns.filter(created_at__gte=now - datetime.timedelta(days=1)).count() >= limits.per_day)
 
 
 def _memory_is_fresh(req, username: str, mem_cfg) -> bool:
@@ -602,6 +622,9 @@ def start_task(request, req, *, force_cc: bool, chat_session, query_task,
             # A turn the policy moved to CC (sticky, follow-up) goes back to NExtSEEK
             # for this one turn when the CC runner is down, rather than erroring.
             decision = _fallback_when_cc_unavailable(decision, cc_engine.cc_runner_available)
+            # A shared login never runs the agent; the graph engine answers (hardening item 4).
+            decision = _ns_for_shared_login(decision, request.user.username,
+                                            cc_config.CCMemoryConfig.from_env().shared_logins)
             router_elapsed_s = round(time.monotonic() - _t_route, 3)
             if prerun.done():
                 prerun.result(0)  # "Vocabulary ready", from this thread (announce)
@@ -699,6 +722,16 @@ def start_task(request, req, *, force_cc: bool, chat_session, query_task,
                         ),
                         "agent": "container_cc", "session_id": resolved_session_id,
                     })
+                    return
+                if (request.user.username or "").lower() in cc_config.CCMemoryConfig.from_env().shared_logins:
+                    # The routing rule above already sends these to NExtSEEK; an open build's handoff is the one
+                    # other way here.
+                    send_event("query_error", {"error": SHARED_LOGIN_NO_AGENT, "reason": "shared_login",
+                                               "agent": "container_cc", "session_id": resolved_session_id})
+                    return
+                if _cc_turn_limit_reached(request.user, cc_config.CCLimits.from_env()):
+                    send_event("query_error", {"error": CC_TURN_LIMIT_REACHED, "reason": "turn_limit",
+                                               "agent": "container_cc", "session_id": resolved_session_id})
                     return
                 try:
                     cc_pass_row, cc_pass_raw = cc_turn_pass.issue_pass(

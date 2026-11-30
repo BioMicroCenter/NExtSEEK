@@ -385,6 +385,30 @@ def _decide_route(user, req, *, force_cc: bool, session=None,
 POLICY_CC_SOURCES = frozenset({"sticky", "followup", "file_request"})
 
 
+def _ns_for_shared_login(decision: cc_router.RouteDecision, username: str,
+                         shared_logins) -> cc_router.RouteDecision:
+    """A shared login (several people use it: dev's seed logins) never runs the agent; the graph engine answers.
+
+    Operator ruling 2026-11-30 (hardening item 4): any turn routed to CC for such a login, the router's choice,
+    a follow-up, a sticky chat or an admin's force alike, goes to NExtSEEK instead, recorded as
+    ``source="shared_login"``. ``shared_logins`` is ``CCMemoryConfig.shared_logins`` (lower-cased names).
+    """
+    if decision.route != cc_router.ROUTE_CC or (username or "").lower() not in shared_logins:
+        return decision
+    return cc_router.RouteDecision(
+        route=cc_router.ROUTE_NS, model_class=None, model_id=None,
+        reasoning=f"shared login: the agent is off for it; was {decision.source}: {decision.reasoning}",
+        source="shared_login",
+        task_family=decision.task_family,
+        family_source=decision.family_source,
+        generation_id=decision.generation_id,
+        generation_hash=decision.generation_hash,
+        attempted_route=cc_router.ROUTE_CC,
+        attempted_source=decision.source,
+        **cc_router.router_record(decision),
+    )
+
+
 def _fallback_when_cc_unavailable(decision: cc_router.RouteDecision,
                                   available) -> cc_router.RouteDecision:
     """Hand a policy-made CC turn back to NExtSEEK when the CC runner is down.

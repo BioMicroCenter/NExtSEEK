@@ -805,10 +805,24 @@ files = ["nextseek.env"]
 default = "900"
 doc = "Container-CC memory: idle seconds before a sweep."
 
+[NEXTSEEK_CC_TURNS_PER_HOUR]
+files = ["nextseek.env"]
+default = "30"
+doc = "Most Container-CC (agent) turns one login may start in a rolling hour; logins in NEXTSEEK_CC_LIMIT_EXEMPT have no limit."
+
+[NEXTSEEK_CC_TURNS_PER_DAY]
+files = ["nextseek.env"]
+default = "150"
+doc = "Most Container-CC (agent) turns one login may start in a rolling day."
+
+[NEXTSEEK_CC_LIMIT_EXEMPT]
+files = ["nextseek.env"]
+doc = "Comma-separated logins with no agent-turn limit: each box's CI and test-run logins (paid nessie_tests runs ask more than 30 an hour)."
+
 [DMAC_CC_MEMORY_SHARED_LOGINS]
 files = ["nextseek.env"]
 default = "demo,user"
-doc = "Container-CC memory: comma-separated logins several people share; they keep no memory across chats. Empty turns it off."
+doc = "Comma-separated logins several people share: no agent memory across chats, and their questions go to the graph engine, never the agent. Empty turns both off."
 
 [DMAC_CC_MEMORY_SWEEP_MAX_PER_RUN]
 files = ["nextseek.env"]
