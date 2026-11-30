@@ -20,6 +20,8 @@ with the operator. Two places use it.
 """
 from __future__ import annotations
 
+import re
+
 #: ``query_error`` data ``reason`` for a turn the models could not answer. The Container-CC
 #: route uses the same value, so a run can list both engines' outages the same way.
 MODEL_UNAVAILABLE_REASON = "model_unavailable"
@@ -54,6 +56,33 @@ FOLLOWUP_MODEL_OUTAGE_PARTIAL = (
     "The AI model stopped answering before I could finish, so treat this as partial: "
     "ask it again in a few minutes."
 )
+
+
+#: ``query_error`` data ``reason`` for a turn that ended because AWS refused the Bedrock key itself (revoked,
+#: expired or malformed). Asking again cannot help until the key is replaced, so it is not the "unavailable"
+#: text. Operator-approved wording, 2026-11-30. The Container-CC route uses the same text and reason.
+KEY_REFUSED_REASON = "model_key_refused"
+KEY_REFUSED_REPLY = (
+    "Nessie's main AI model is unavailable right now because of a setup problem on our side, so I could not "
+    "finish. We have been alerted; please try again later."
+)
+
+#: What a refused Bedrock credential says: AWS's own texts and codes only. Claude Code's "AWS authentication
+#: failed" line is not enough: it wraps every 403, the relay's "path not permitted" for a model id it does not
+#: serve included, and that one is a model-map fault, not a key.
+_KEY_REFUSED_TEXT = re.compile(
+    r"Authentication failed: Please make sure your API Key is valid"
+    r"|Invalid API Key format"
+    r"|\b(?:UnrecognizedClientException|ExpiredTokenException|InvalidSignatureException|InvalidClientTokenId"
+    r"|IncompleteSignatureException|MissingAuthenticationTokenException)\b"
+    r"|security token included in the request is (?:invalid|expired)",
+    re.IGNORECASE,
+)
+
+
+def is_key_refused(text: str | None) -> bool:
+    """True when a provider error says AWS refused the Bedrock credential itself."""
+    return bool(text) and bool(_KEY_REFUSED_TEXT.search(text))
 
 
 #: ``query_error`` data ``reason`` for a turn whose model input was over the provider's limit.
@@ -92,6 +121,15 @@ def fatal_query_error(fatal: BaseException, *, agent: str | None) -> tuple[str |
         return INPUT_TOO_LONG_REPLY, {"error": INPUT_TOO_LONG_REPLY, "reason": INPUT_TOO_LONG_REASON,
                                       "detail": message, "agent": agent, "fatal": True}
     reply = model_unavailable_reply(fatal)
+    if reply is not None and is_key_refused(message):
+        return KEY_REFUSED_REPLY, {
+            "error": KEY_REFUSED_REPLY,
+            "reason": KEY_REFUSED_REASON,
+            "detail": message,
+            "agent": agent,
+            "fatal": True,
+            "model_fallback": list(getattr(fatal, "model_fallback", None) or []),
+        }
     if reply is None:
         return None, {"error": message, "agent": agent, "fatal": True}
     return reply, {

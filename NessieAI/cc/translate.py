@@ -13,8 +13,8 @@ assistant text is accumulated, and the terminal ``result`` becomes one
 ``query_complete``.
 
 Pure stdlib (no Django, no docker, no dmac imports) so it is unit-testable in
-isolation; the one exception, ``chat_nextseek.model_prices`` (itself stdlib only), is
-imported lazily to price a turn on the NS table. Claude stream-json event shapes are documented in
+isolation; the exceptions, ``chat_nextseek.model_prices`` and ``chat_nextseek.failure_replies`` (both
+stdlib only), are imported lazily: one prices a turn on the NS table, the other holds the refused-key text. Claude stream-json event shapes are documented in
 dmac_assistant/src/dmac_assistant/streamjson.py and ws.py.
 """
 from __future__ import annotations
@@ -71,6 +71,11 @@ MODEL_REFUSED = (
     "could not finish. This can happen with questions that name a pathogen. Please "
     "rephrase, for example by naming the study or sample type instead."
 )
+
+
+def _key_refused(text: str) -> bool:
+    from chat_nextseek.failure_replies import is_key_refused  # stdlib only, imported lazily like model_prices
+    return is_key_refused(text)
 
 
 def _model_refused(text: str) -> bool:
@@ -434,6 +439,16 @@ class CCStreamTranslator:
                 return [(
                     "query_error",
                     {"error": CC_MISCONFIGURED, "reason": CC_MISCONFIGURED_REASON, "detail": detail,
+                     "agent": "container_cc", "cc_session_id": self.session_id,
+                     "model_fallback": self.model_fallback},
+                )]
+            if _key_refused(detail):
+                # AWS refused the Bedrock key the relay holds: a setup fault no retry fixes. Checked
+                # before the 5xx test. The sentence is the NS engine's (one home, failure_replies).
+                from chat_nextseek.failure_replies import KEY_REFUSED_REASON, KEY_REFUSED_REPLY
+                return [(
+                    "query_error",
+                    {"error": KEY_REFUSED_REPLY, "reason": KEY_REFUSED_REASON, "detail": detail,
                      "agent": "container_cc", "cc_session_id": self.session_id,
                      "model_fallback": self.model_fallback},
                 )]
