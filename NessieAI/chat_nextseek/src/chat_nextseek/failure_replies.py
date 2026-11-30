@@ -67,11 +67,15 @@ KEY_REFUSED_REPLY = (
     "finish. We have been alerted; please try again later."
 )
 
-#: What a refused Bedrock credential says: AWS's own texts and codes only. Claude Code's "AWS authentication
+#: The tag ``llm_clients`` puts at the front of a model error when Bedrock refused the KEY (by code and HTTP
+#: status, whatever AWS's words), so a later reply can tell a refused key from a refused model.
+KEY_REFUSED_MARKER = "Bedrock key refused"
+
+#: What a refused Bedrock credential says: the tag above, AWS's own texts and codes. Claude Code's "AWS authentication
 #: failed" line is not enough: it wraps every 403, the relay's "path not permitted" for a model id it does not
 #: serve included, and that one is a model-map fault, not a key.
 _KEY_REFUSED_TEXT = re.compile(
-    r"Authentication failed: Please make sure your API Key is valid"
+    re.escape(KEY_REFUSED_MARKER) + r"|Authentication failed: Please make sure your API Key is valid"
     r"|Invalid API Key format"
     r"|\b(?:UnrecognizedClientException|ExpiredTokenException|InvalidSignatureException|InvalidClientTokenId"
     r"|IncompleteSignatureException|MissingAuthenticationTokenException)\b"

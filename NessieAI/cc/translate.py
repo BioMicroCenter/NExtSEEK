@@ -442,7 +442,8 @@ class CCStreamTranslator:
                      "agent": "container_cc", "cc_session_id": self.session_id,
                      "model_fallback": self.model_fallback},
                 )]
-            if _key_refused(detail):
+            if _key_refused(detail) or (payload.get("api_error") == "provider_credentials"
+                                        and "path not permitted" not in detail):
                 # AWS refused the Bedrock key the relay holds: a setup fault no retry fixes. Checked
                 # before the 5xx test. The sentence is the NS engine's (one home, failure_replies).
                 from chat_nextseek.failure_replies import KEY_REFUSED_REASON, KEY_REFUSED_REPLY

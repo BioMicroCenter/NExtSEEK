@@ -42,3 +42,10 @@ def test_a_relay_refusal_of_a_model_id_is_not_a_refused_key():
     (event, data), = CCStreamTranslator().handle(
         _frame(raw, api_error_status=403, api_error="provider_credentials"))
     assert data.get("reason") != KEY_REFUSED_REASON
+
+
+def test_claude_codes_credential_tag_is_enough_whatever_aws_said():
+    raw = 'AWS authentication failed · refresh your AWS credentials · API Error: 403 {"Message":"API key expired"}'
+    (event, data), = CCStreamTranslator().handle(
+        _frame(raw, api_error_status=403, api_error="provider_credentials"))
+    assert data["reason"] == KEY_REFUSED_REASON

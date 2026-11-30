@@ -494,7 +494,10 @@ def render_proxy_secret_env(
         or legacy.get("AWS_REGION")
         or "us-east-1"
     )
-    values = {"AWS_BEARER_TOKEN_BEDROCK": token, "AWS_REGION": region}
+    # No empty key line: compose reads this file after nextseek.env for the app too, and an empty value
+    # there would blank the app's key.
+    values = {"AWS_BEARER_TOKEN_BEDROCK": token} if token else {}
+    values["AWS_REGION"] = region
     if existing.get("BEDROCK_KEY_EXPIRES"):  # the key's date, written by set-bedrock-key
         values["BEDROCK_KEY_EXPIRES"] = existing["BEDROCK_KEY_EXPIRES"]
     write_env(output, values)

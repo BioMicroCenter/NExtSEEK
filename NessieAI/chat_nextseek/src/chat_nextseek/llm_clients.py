@@ -640,6 +640,23 @@ def _http_status(err) -> int | None:
         return None
 
 
+def _bedrock_key_refused(code: str, message: str, status: int | None) -> bool:
+    """True when Bedrock refused the KEY, not one model: a credential code, a 401, a 403 that is not a model's
+    access refusal, or AWS's own bad-key words."""
+    if code in _CREDENTIAL_CODES or status == 401:
+        return True
+    if status == 403 and code not in _MODEL_UNUSABLE_CODES:
+        return True
+    text = (message or "").lower()
+    return "authentication failed" in text or "api key" in text
+
+
+def _unusable_message(code: str, message: str, status: int | None) -> str:
+    """The LLMModelUnusableError text: tagged when the key itself was refused (``failure_replies``)."""
+    from .failure_replies import KEY_REFUSED_MARKER
+    return f"{KEY_REFUSED_MARKER}: {message}" if _bedrock_key_refused(code, message, status) else message
+
+
 def _bedrock_model_unusable(code: str, message: str, status: int | None = None) -> bool:
     """True when a Bedrock ClientError refused the model or the key (``LLMModelUnusableError``)."""
     if code in _MODEL_UNUSABLE_CODES or code in _CREDENTIAL_CODES or status in (401, 403):
@@ -1098,7 +1115,7 @@ class BedrockClient(BaseLLMClient):
             ):
                 raise LLMServiceUnavailableError(str(e)) from e
             if _bedrock_model_unusable(code, str(e), _http_status(e)):
-                raise LLMModelUnusableError(str(e)) from e
+                raise LLMModelUnusableError(_unusable_message(code, str(e), _http_status(e))) from e
             raise LLMError(str(e)) from e
         except Exception as e:
             transport = _bedrock_transport_error(e)
@@ -1358,9 +1375,8 @@ class BedrockClient(BaseLLMClient):
                 # provider would be the wrong move, and so would killing the turn.
                 raise LLMStructuredUnsupportedError(str(e)) from e
             if _bedrock_model_unusable(code, str(e), _http_status(e)):
-                # The model id is refused (unknown, retired, or not enabled for this
-                # account): another model may answer, so the ladder moves on it.
-                raise LLMModelUnusableError(str(e)) from e
+                # The model id or the key is refused: another model may answer, so the ladder moves on it.
+                raise LLMModelUnusableError(_unusable_message(code, str(e), _http_status(e))) from e
             raise   # unknown ClientError propagates
         except Exception as e:
             transport = _bedrock_transport_error(e)

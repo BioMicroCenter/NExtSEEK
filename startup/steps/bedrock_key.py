@@ -161,12 +161,16 @@ def alert(state: dict, report: Report, today: dt.date, *, host: str) -> tuple[st
 
 def relay_refusals(log_text: str) -> list[str]:
     """The relay's marked refusals (``RELAY-REFUSED <method> <path>``, WARNING lines) in ``docker compose logs``
-    output. The relay writes method and path only, so these lines are safe to mail."""
+    output. The path is chosen by whoever made the call, so only path characters are kept, 120 at most, before
+    it goes into a team email."""
     out = []
     for line in log_text.splitlines():
         i = line.find("RELAY-REFUSED ")
         if i >= 0:
-            out.append(line[i:].strip()[:240])
+            parts = line[i:].split(" ", 2) + ["", ""]
+            method = re.sub(r"[^A-Z]", "", parts[1])[:10]
+            path = re.sub(r"[^A-Za-z0-9._:/?=&%-]", "_", parts[2].strip())[:120]
+            out.append(f"RELAY-REFUSED {method} {path}")
     return out
 
 

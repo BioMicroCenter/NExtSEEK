@@ -90,10 +90,8 @@ def test_render_proxy_secret_env_defaults_without_token(tmp_path: Path) -> None:
     render_proxy_secret_env(repo, {})
 
     rendered = read_env(repo / PROXY)
-    assert rendered == {
-        "AWS_BEARER_TOKEN_BEDROCK": "",
-        "AWS_REGION": "us-east-1",
-    }
+    # No empty key line: the app reads this file after nextseek.env, and an empty value would blank its key.
+    assert rendered == {"AWS_REGION": "us-east-1"}
 
 
 def test_render_proxy_secret_env_accepts_default_region(tmp_path: Path) -> None:

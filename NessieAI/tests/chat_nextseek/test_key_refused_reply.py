@@ -37,3 +37,37 @@ def test_key_refused_text_is_recognised():
     assert fr.is_key_refused("ExpiredTokenException: The security token included in the request is expired")
     assert not fr.is_key_refused("AWS authentication failed · refresh your AWS credentials")  # wraps any 403
     assert not fr.is_key_refused('API Error: 403 {"error":"path not permitted"}')
+
+
+def test_a_key_refusal_in_unknown_words_still_gets_the_key_sentence():
+    # AWS documents no wording for an expired key: the client tags the refusal by its code and status, and
+    # the reply follows the tag, not the words.
+    from types import SimpleNamespace
+
+    from botocore.exceptions import ClientError
+
+    from chat_nextseek.llm_clients import BedrockClient, LLMModelUnusableError
+    err = ClientError({"Error": {"Code": "SomeFutureKeyException", "Message": "API key expired"},
+                       "ResponseMetadata": {"HTTPStatusCode": 403}}, "Converse")
+    client = BedrockClient.__new__(BedrockClient)
+    client.max_output_tokens = 4096
+
+    def converse(**kwargs):
+        raise err
+
+    client.client = SimpleNamespace(converse=converse)
+    client.reset_connections = lambda: True
+    try:
+        client.chat(messages=[{"role": "user", "content": "hi"}], model="us.anthropic.claude-opus-4-7")
+    except LLMModelUnusableError as exc:
+        message = str(exc)
+    reply, data = fr.fatal_query_error(_fatal(f"All provider fallbacks exhausted: agent 'followup': {message}"),
+                                       agent="followup")
+    assert reply == fr.KEY_REFUSED_REPLY
+
+
+def test_a_refused_model_is_not_a_refused_key():
+    msg = ("An error occurred (AccessDeniedException) when calling the Converse operation: You don't have access "
+           "to the model with the specified model ID.")
+    reply, _ = fr.fatal_query_error(_fatal(msg), agent="followup")
+    assert reply == fr.MODELS_UNAVAILABLE_TRIED_TWO_REPLY

@@ -745,8 +745,7 @@ def _key_check_impl(*, notify: bool) -> None:
 
 
 def _mail_relay_refusals(state_path: Path, env: dict[str, str], mail, bk) -> None:
-    """Mail the relay's refused calls since the last run (hardening item 6): the 26 Nov misuse showed only in
-    the relay's own log, days later."""
+    """Mail the relay's refused calls since the last run (hardening item 6), so misuse is seen the same day."""
     import os
     import socket
     import subprocess
@@ -795,16 +794,32 @@ def _set_bedrock_key_impl(*, expires: str) -> None:
     state = load_instance(REPO_ROOT)
     env = state.compose_env() if state else {}
     key = (getpass.getpass("New Bedrock API key (hidden): ") if sys.stdin.isatty() else sys.stdin.readline())
+    from startup.lib import web_swap
+    from startup.lib.docker_ops import DockerOpsError
+
+    def recreate(services) -> None:
+        # The worker and the relay in place (a relay recreate cuts an agent turn that is streaming); web through
+        # the same gap-free swap a rebuild uses: the old web finishes its chat turns while the new one starts.
+        in_place = [s for s in services if s != "web"]
+        ui.info(f"recreating {', '.join(in_place)}")
+        compose_up(in_place, REPO_ROOT, env, force_recreate=True, no_deps=True)
+        ui.info("swapping web (the old container finishes its chat turns first; this can take minutes)")
+        web_swap.swap(web_swap.make_runner(REPO_ROOT, env), REPO_ROOT, say=ui.info, warn=ui.warn)
+
     try:
         until = bk.set_key(
-            REPO_ROOT, key,
-            recreate=lambda services: compose_up(list(services), REPO_ROOT, env, force_recreate=True, no_deps=True),
+            REPO_ROOT, key, recreate=recreate,
             backup_dir=Path.home() / "backups", lock_path=Path.home() / "launch.lock",
             expires=datetime.date.fromisoformat(expires) if expires else None)
     except (ValueError, bk.KeyRefused, bk.BoxBusy) as exc:
         ui.fail(str(exc))
         raise typer.Exit(code=2) from exc
-    ui.ok(f"key written to {bk.SECRET} (expires {until}); nextseek, web and bedrock-proxy recreated")
+    except (DockerOpsError, web_swap.SwapError) as exc:
+        ui.fail(f"the key file is written, but a service was not recreated: {exc}. Run "
+                "./startup.sh set-bedrock-key again with the same key (it rewrites the file and recreates all "
+                "three), then ./startup.sh key-check")
+        raise typer.Exit(code=1) from exc
+    ui.ok(f"key written to {bk.SECRET} (expires {until}); nextseek and bedrock-proxy recreated, web swapped")
     report = bk.Report(failures_=["not checked yet"])
     for _ in range(18):  # the recreated services need about a minute and a half
         time.sleep(10)

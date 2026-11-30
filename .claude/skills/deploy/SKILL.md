@@ -35,6 +35,8 @@ routes you and holds the hard gates.
 - **Bedrock key only** (a rotation, no code change): `./startup.sh set-bedrock-key` on the box, dev first;
   it writes the one key file, recreates `nextseek`, `web` and `bedrock-proxy` and checks them
   (DEPLOYMENT.md section 8). It takes the box lock, so it waits for no launch. Team note as for a restart.
+- **Before a paid Nessie run on a box**: its CI and test-run logins must be in `NEXTSEEK_CC_LIMIT_EXEMPT`
+  (docker/nextseek.env), or the run stops at 30 agent questions an hour.
 - **CC spawner**: `--component cc-spawner` (`docker/cc-spawner/**`). Rebuilding it cuts a CC turn that is
   streaming through it at that moment, so avoid a moment with turns running; SEEK user create answers 503
   while it restarts.

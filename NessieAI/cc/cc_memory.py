@@ -46,6 +46,12 @@ def _flat_items(window: list[SessionMeta]) -> list[dict]:
     return flat
 
 
+def _no_command(text: str) -> str:
+    """A line stored before memory stopped keeping commands (``bash: <command>``) renders without the command:
+    memory is the next session's CLAUDE.md, an instruction file (hardening item 2)."""
+    return "ran a shell command" if text.startswith("bash:") else text
+
+
 def render_memory(window: list[SessionMeta], *, fresh_session: bool,
                   transcripts_mount: str) -> str:
     """Deterministic user-tier memory markdown + raw-transcript pointer block.
@@ -78,7 +84,7 @@ def render_memory(window: list[SessionMeta], *, fresh_session: bool,
                                   i.get("_recency", 999)))
         lines.append(f"## {cat.capitalize()}")
         for it in group:
-            stmt = str(it.get("statement", "")).strip()
+            stmt = _no_command(str(it.get("statement", "")).strip())
             evs = it.get("evidence", []) or []
             unverified = any(not ev.get("verified", False) for ev in evs)
             flag = "  _(unverified)_" if unverified else ""
@@ -92,7 +98,7 @@ def render_memory(window: list[SessionMeta], *, fresh_session: bool,
         f"takeaways above.")
     lines.append("")
     for meta in window:
-        gist = str((meta.summary or {}).get("gist", "")).strip() or "(no summary)"
+        gist = _no_command(str((meta.summary or {}).get("gist", "")).strip()) or "(no summary)"
         lines.append(f"- `{transcripts_mount}/{meta.session_id}.jsonl` — {gist}")
     lines.append("")
     return "\n".join(lines)

@@ -1,7 +1,6 @@
 """Shared logins never run the agent: the graph engine answers (operator ruling 2026-11-30, hardening item 4).
 
-dev's seed logins (demo, user) are used by several people; one of them used the agent to probe the sandbox
-on 26 Nov. Any turn routed to Container-CC for a login named in DMAC_CC_MEMORY_SHARED_LOGINS (the router's
+dev's seed logins (demo, user) are used by several people. Any turn routed to Container-CC for a login named in DMAC_CC_MEMORY_SHARED_LOGINS (the router's
 choice, a follow-up, a sticky chat or an admin's force) goes to the graph engine instead, on the record as
 source ``shared_login``. A named login is unchanged.
 """

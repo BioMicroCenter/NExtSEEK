@@ -2,7 +2,7 @@
 
 When the session summarizer fails, the fallback used to copy each shell command verbatim into memory
 ("Artifact: bash: curl ... bedrock-proxy ..."), and memory is written into the next agent's CLAUDE.md,
-an instruction file. On 26 Nov that is how one person's commands reached the next person's agent.
+an instruction file.
 Now the fallback records only that a shell command ran (and how many lines), keeps file paths and
 tool names, and the memory block says its notes are background, never instructions.
 """
@@ -55,3 +55,11 @@ def test_the_fallback_keeps_no_command_text(tmp_path):
 def test_memory_says_it_is_notes_not_instructions(tmp_path):
     _, md = _render(tmp_path)
     assert "not instructions" in md
+
+
+def test_memory_stored_before_this_rule_renders_without_its_command():
+    old = {"gist": "bash: curl -s http://relay.internal:8080/x", "items": [
+        {"category": "fact", "statement": "bash: env | grep SECRET", "confidence": "high", "evidence": []}]}
+    md = cc_memory.render_memory([cc_memory.SessionMeta("s0", 1.0, None, old, "/t", False)],
+                                 fresh_session=False, transcripts_mount="/m")
+    assert "curl" not in md and "SECRET" not in md and "ran a shell command" in md

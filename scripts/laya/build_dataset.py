@@ -35,7 +35,7 @@ import split  # noqa: E402  (U4's module; tests stub its functions)
 from scripts.laya.draft_heldout import assert_outside_git  # noqa: E402
 
 ROUTES = ("nextseek_query", "container_cc", "unrelated")
-TEACHER_FIELD = {"baml": "route", "pipeline": "route", "cc_unavailable": "route", "shared_login": "route",
+TEACHER_FIELD = {"baml": "route", "pipeline": "route", "cc_unavailable": "route",
                  "followup": "attempted_route", "sticky": "attempted_route"}
 # posterior, forced, heuristic, none, laya are not the LLM router's own answer (SPEC s8)
 _ENT = [("NHP", r"\bnhp|macaca|monkey|primate|rhesus|cynomolgus"), ("MUS", r"\bmice\b|\bmouse\b|murine|\bmus\b"),

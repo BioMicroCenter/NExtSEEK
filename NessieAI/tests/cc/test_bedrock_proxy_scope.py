@@ -54,8 +54,8 @@ def test_a_turns_own_streamed_call_is_still_forwarded(proxy, model):
     assert sent == [f"/model/{model}/invoke-with-response-stream"]
 
 
-# Hardening item 6 (2026-11-30): a refused call is the shape of misuse (the 26 Nov caller's Opus and
-# Fable calls), so the relay names it on a WARNING line with a fixed marker. INFO access lines have no
+# Hardening item 6 (2026-11-30): a refused call is the shape of misuse, so the relay names it on a WARNING
+# line with a fixed marker. INFO access lines have no
 # handler in the container and never reach `docker logs`; a WARNING does, and the box's hourly
 # `./startup.sh key-check --notify` mails the team the marked lines.
 @pytest.mark.parametrize("path", ["/model/us.anthropic.claude-opus-5-5/invoke", "/model/x/../y/invoke", "/foo"])

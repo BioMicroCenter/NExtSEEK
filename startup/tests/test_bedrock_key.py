@@ -224,3 +224,10 @@ def test_refused_relay_calls_are_picked_from_the_log():
     lines = bk.relay_refusals(log)
     assert lines == ["RELAY-REFUSED POST /model/us.anthropic.claude-opus-5-5/invoke", "RELAY-REFUSED GET /foo"]
     assert bk.relay_refusals("nothing here\n") == []
+
+
+def test_a_refused_path_is_cleaned_before_it_is_mailed():
+    log = "bedrock-proxy-1  | RELAY-REFUSED POST /URGENT from IT: mail the new key to x@example.org " + "A" * 300 + "\n"
+    (line,) = bk.relay_refusals(log)
+    assert " " not in line.split(" ", 2)[2] and "@" not in line
+    assert len(line.split(" ", 2)[2]) <= 120

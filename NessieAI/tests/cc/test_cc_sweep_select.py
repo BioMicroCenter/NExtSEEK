@@ -1,4 +1,5 @@
 """Hermetic: sweep target selection (idle + changed). No Django/Celery import."""
+import types
 from nextseek_api.cc_assistant import cc_sweep
 from NessieAI.cc import cc_memory
 
@@ -25,7 +26,7 @@ def test_empty_when_none_qualify():
 
 def test_run_sweep_skips_empty_path_and_swallows_errors(monkeypatch):
     class User:
-        objects = type("O", (), {"all": staticmethod(lambda: [object()])})()
+        objects = type("O", (), {"all": staticmethod(lambda: [types.SimpleNamespace(username="alice")])})()
 
     class FakePath:
         def __init__(self, p):
@@ -67,6 +68,7 @@ def test_run_sweep_skips_empty_path_and_swallows_errors(monkeypatch):
 
     class Mem:
         sweep_idle_seconds = 1
+        shared_logins = frozenset({"demo", "user"})
 
         @staticmethod
         def from_env():

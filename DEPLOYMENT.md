@@ -1255,9 +1255,10 @@ Sharp edges an operator must know:
   - Replace it on each box, dev first: `./startup.sh set-bedrock-key` (the key is read
     from stdin, never the command line). It refuses a key AWS refuses, waits for no
     launch to hold `~/launch.lock`, backs the file up to `~/backups/` (0600), writes the
-    key and its expiry (`--expires YYYY-MM-DD`, default 90 days), recreates `nextseek`,
-    `web` and `bedrock-proxy` with `--no-deps --force-recreate` (a short blip), then shows
-    the check below.
+    key and its expiry (`--expires YYYY-MM-DD`, default 90 days), recreates `nextseek` and
+    `bedrock-proxy` (`--no-deps --force-recreate`; an agent turn streaming at that moment is cut)
+    and swaps `web` the way a rebuild does (the old web finishes its chat turns first, which can
+    take minutes), then shows the check below. Run it between chat turns, with a team note.
   - `./startup.sh key-check`: free. AWS accepts the key (ListFoundationModels), the three
     services run the file's key (sha256 prefix, never the value), and its expiry; exit 1
     on a failure. `doctor` runs the same check as its `bedrock key` row.
@@ -1265,7 +1266,10 @@ Sharp edges an operator must know:
     deploy note's SMTP keys and `NESSIE_DIGEST_TO`) once when it fails, once when it
     recovers, and daily from 14 days before expiry; the same run mails any calls the relay refused
     since the last run (its `RELAY-REFUSED` log lines, method and path only):
-    `17 * * * * cd <repo> && timeout -k 10 300 ./startup.sh key-check --notify >> ~/key-check.log 2>&1`
+    `17 * * * * PATH=$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin; cd <repo> && timeout -k 10 300 ./startup.sh key-check --notify >> ~/key-check.log 2>&1`
+    (cron's own PATH has no `uv`: check `command -v uv` on the box and use its folder.)
+  - Paid `nessie_tests` runs ask more than 30 agent questions an hour from one login: name the box's CI
+    and test-run logins in `NEXTSEEK_CC_LIMIT_EXEMPT` (docker/nextseek.env) before one.
   - When the key dies, chat still answers through Gemini where it can; turns that need
     Bedrock end with a plain "setup problem on our side" message, reason
     `model_key_refused`.
