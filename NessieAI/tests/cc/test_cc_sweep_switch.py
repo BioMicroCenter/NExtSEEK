@@ -20,14 +20,14 @@ def sweep_env(monkeypatch):
     summarized = []
 
     class User:
-        objects = type("O", (), {"all": staticmethod(lambda: [object()])})()
+        objects = type("O", (), {"all": staticmethod(lambda: [types.SimpleNamespace(username="alice")])})()
 
     auth = types.ModuleType("django.contrib.auth.models")
     auth.User = User
     monkeypatch.setitem(sys.modules, "django.contrib.auth.models", auth)
     tz = types.SimpleNamespace(now=lambda: types.SimpleNamespace(timestamp=lambda: 10_000.0, isoformat=lambda: "t"))
     monkeypatch.setitem(sys.modules, "django.utils.timezone", tz)
-    mem = types.SimpleNamespace(sweep_idle_seconds=1)
+    mem = types.SimpleNamespace(sweep_idle_seconds=1, shared_logins=frozenset({"demo", "user"}))
     monkeypatch.setattr("NessieAI.cc.cc_config.CCPaths.from_env", staticmethod(lambda: object()))
     monkeypatch.setattr("NessieAI.cc.cc_config.CCMemoryConfig.from_env", staticmethod(lambda: mem))
     monkeypatch.setattr("NessieAI.cc.cc_session.read_store_transcript", lambda p: b"{}")

@@ -800,6 +800,11 @@ files = ["nextseek.env"]
 default = "900"
 doc = "Container-CC memory: idle seconds before a sweep."
 
+[DMAC_CC_MEMORY_SHARED_LOGINS]
+files = ["nextseek.env"]
+default = "demo,user"
+doc = "Container-CC memory: comma-separated logins several people share; they keep no memory across chats. Empty turns it off."
+
 [DMAC_CC_MEMORY_SWEEP_MAX_PER_RUN]
 files = ["nextseek.env"]
 default = "20"

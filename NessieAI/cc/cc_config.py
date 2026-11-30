@@ -59,6 +59,9 @@ class CCMemoryConfig:
     truncate_chars: int       # per tool-output truncation in the actions view
     sweep_idle_seconds: int   # Celery sweep idle threshold
     summary_model: str        # recorded label for the Gemini summary model
+    # Logins several people share (dev's seed logins): no memory across chats, so one person's
+    # chats never reach the next person's agent (operator ruling 2026-11-29). Lower-cased.
+    shared_logins: frozenset = frozenset({"demo", "user"})
 
     @classmethod
     def from_env(cls, source: Mapping[str, str] | None = None) -> "CCMemoryConfig":
@@ -69,4 +72,7 @@ class CCMemoryConfig:
             truncate_chars=_env_int(src, "DMAC_CC_MEMORY_TRUNCATE_CHARS", 500),
             sweep_idle_seconds=_env_int(src, "DMAC_CC_MEMORY_SWEEP_IDLE_SECONDS", 900),
             summary_model=src.get("DMAC_CC_MEMORY_SUMMARY_MODEL", "gemini-flash"),
+            shared_logins=frozenset(
+                n.strip().lower()
+                for n in src.get("DMAC_CC_MEMORY_SHARED_LOGINS", "demo,user").split(",") if n.strip()),
         )

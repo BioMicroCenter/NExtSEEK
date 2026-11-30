@@ -66,6 +66,8 @@ def sweep(tmp_path, monkeypatch):
         seen["persisted"].append(session_id)
 
     monkeypatch.setattr("django.contrib.auth.models.User", _FakeUserModel)
+    # The fake login is "demo", a shared login by default (no memory across chats): name none here.
+    monkeypatch.setenv("DMAC_CC_MEMORY_SHARED_LOGINS", "")
     monkeypatch.setattr(cc_summary, "summarize_transcript", fake_summarize)
     monkeypatch.setattr(cc_router, "_resolve_cc_model_id", lambda: "model-x")
     monkeypatch.setattr(

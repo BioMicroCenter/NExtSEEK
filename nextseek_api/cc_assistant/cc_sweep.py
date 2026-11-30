@@ -61,6 +61,8 @@ def _run_sweep():
     skipped_unverified = 0
     targets = []
     for user in User.objects.all():
+        if (user.username or "").lower() in mem_cfg.shared_logins:
+            continue  # a shared login keeps no memory across chats, so nothing is summarized for it
         metas = _session_metas(user, current_id=None, paths=paths, mem_cfg=mem_cfg)
         targets += [(user, t) for t in select_sweep_targets(metas, now_ts, mem_cfg.sweep_idle_seconds)
                     if t.transcript_path]

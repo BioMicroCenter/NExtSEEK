@@ -1151,6 +1151,7 @@ entrypoint) or `internal` (set by code, never by an operator). Secrets show no d
 | `DMAC_CC_MEMORY_MAX_ITEMS` | nextseek.env | 8 |  |  | Container-CC memory: most items kept. |
 | `DMAC_CC_MEMORY_TRUNCATE_CHARS` | nextseek.env | 500 |  |  | Container-CC memory: characters kept per item. |
 | `DMAC_CC_MEMORY_SWEEP_IDLE_SECONDS` | nextseek.env | 900 |  |  | Container-CC memory: idle seconds before a sweep. |
+| `DMAC_CC_MEMORY_SHARED_LOGINS` | nextseek.env | demo,user |  |  | Container-CC memory: comma-separated logins several people share; they keep no memory across chats. Empty turns it off. |
 | `DMAC_CC_MEMORY_SWEEP_MAX_PER_RUN` | nextseek.env | 20 |  |  | Container-CC memory: most sessions one sweep run summarizes, oldest first. |
 | `NEXTSEEK_CC_SUMMARY_SWEEP` | nextseek.env | 1 |  |  | Container-CC memory: 0, false or off stops the scheduled paid summary sweep (the beat keeps running). |
 | `DMAC_CC_MEMORY_SUMMARY_MODEL` | nextseek.env | gemini-flash |  |  | Container-CC memory: summary model. |

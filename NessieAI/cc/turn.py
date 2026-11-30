@@ -161,6 +161,12 @@ def _persist_summary_standalone(user, session_id, summary_dict, fp):
         logger.exception("cc-1c: failed to persist summary for %s", session_id)
 
 
+
+def _memory_is_fresh(req, username: str, mem_cfg) -> bool:
+    """Whether this turn gets no memory from the login's other chats: asked for (``fresh_session``), or a
+    shared login, whose earlier chats are other people's (``CCMemoryConfig.shared_logins``)."""
+    return bool(getattr(req, "fresh_session", False)) or (username or "").lower() in mem_cfg.shared_logins
+
 def _session_metas(user, current_id, paths, mem_cfg, project_dirname=None):
     """Build cc_memory.SessionMeta for the user's sessions (own sessions only)."""
     from pathlib import Path
@@ -777,7 +783,7 @@ def start_task(request, req, *, force_cc: bool, chat_session, query_task,
                     logger.exception("cc-step2: failed to persist project dirname")
 
                 mem_cfg = cc_config.CCMemoryConfig.from_env()
-                fresh = bool(getattr(req, "fresh_session", False))
+                fresh = _memory_is_fresh(req, request.user.username, mem_cfg)
                 memory_claude_md = None
                 transcripts_subpath = None
                 dirs = build_user_dirs(
