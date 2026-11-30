@@ -239,7 +239,11 @@ doc = "Gemini API key."
 [AWS_BEARER_TOKEN_BEDROCK]
 files = ["nextseek.env", "proxy-secret.env"]
 secret = true
-doc = "Bedrock bearer token, for the app and for the Container-CC proxy."
+doc = "Bedrock API key. Its one home is proxy-secret.env, which the app and the Container-CC proxy both read (it wins over a copy in nextseek.env). Replace it with ./startup.sh set-bedrock-key."
+
+[BEDROCK_KEY_EXPIRES]
+files = ["proxy-secret.env"]
+doc = "The Bedrock API key's expiry date (YYYY-MM-DD), written by set-bedrock-key; key-check warns 14 days before."
 
 [FDH_API]
 files = ["nextseek.env"]

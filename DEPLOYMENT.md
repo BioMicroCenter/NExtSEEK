@@ -229,8 +229,8 @@ SEEK filestore blobs (~215 MB) are fetched from S3 and streamed in.
 # 4. Hand-fill the rendered docker/nextseek.env (placeholders ship as
 #    SET_IN_LOCAL_ENV; chat/LLM features stay disabled until filled):
 #      GCP_API_KEY=...                  # Gemini (memory summarizer etc.)
-#      AWS_BEARER_TOKEN_BEDROCK=...    # ALSO here: separate consumer from
-#                                       # the proxy's copy, see §8
+#      (the Bedrock key goes in proxy-secret.env only: ./startup.sh
+#       set-bedrock-key, see §8)
 #      FDH_API=...                      # FAIRDOMHub, if used
 #    And pin the server mode to the deployed norm:
 #      NEXTSEEK_SERVER=gunicorn
@@ -1026,7 +1026,8 @@ entrypoint) or `internal` (set by code, never by an operator). Secrets show no d
 | `NESSIE_DIGEST_TEAM_USERS` | nextseek.env |  |  |  | Weekly Nessie digest: logins counted as the team, not as users. |
 | `LAYA_API_KEY` | nextseek.env, laya.env | secret |  |  | Shared key between the app and the laya sidecar. |
 | `GCP_API_KEY` | nextseek.env | secret |  |  | Gemini API key. |
-| `AWS_BEARER_TOKEN_BEDROCK` | nextseek.env, proxy-secret.env | secret |  |  | Bedrock bearer token, for the app and for the Container-CC proxy. |
+| `AWS_BEARER_TOKEN_BEDROCK` | nextseek.env, proxy-secret.env | secret |  |  | Bedrock API key. Its one home is proxy-secret.env, which the app and the Container-CC proxy both read (it wins over a copy in nextseek.env). Replace it with ./startup.sh set-bedrock-key. |
+| `BEDROCK_KEY_EXPIRES` | proxy-secret.env |  |  |  | The Bedrock API key's expiry date (YYYY-MM-DD), written by set-bedrock-key; key-check warns 14 days before. |
 | `FDH_API` | nextseek.env | secret |  |  | FAIRDOMHub API token for protocol downloads. |
 | `NEXTSEEK_CC_MAX_BUDGET_USD` | nextseek.env | 0.50 |  |  | Per-turn spend cap for a Container-CC turn; 0 disables it. A security control. |
 | `NEXTSEEK_CC_TIMEOUT_HARD_MAX` | nextseek.env | 180 |  |  | Hard ceiling in seconds on one Container-CC turn. |
@@ -1242,11 +1243,28 @@ entrypoint) or `internal` (set by code, never by an operator). Secrets show no d
 
 Sharp edges an operator must know:
 
-- **The Bedrock token is needed in TWO files** for two different code paths:
-  `docker/nextseek.env` (native chat_nextseek direct-Bedrock path) **and**
-  `NessieAI/docker/bedrock-proxy/proxy-secret.env` (the sandboxed CC agent's only
-  route). Filling only one leaves the other chat path dead, with no
-  automated cross-check.
+- **The Bedrock API key has one home: `NessieAI/docker/bedrock-proxy/proxy-secret.env`.**
+  Compose gives that file to `bedrock-proxy` and, after `docker/nextseek.env`, to
+  `nextseek` and `web`, so its key wins over any older copy left in `nextseek.env`
+  (blank that copy; `key-check` warns while it differs). The key is a Bedrock API key
+  made with a lifetime (90 days for the 2026-11-30 key); `BEDROCK_KEY_EXPIRES` beside it
+  dates it.
+  - Replace it on each box, dev first: `./startup.sh set-bedrock-key` (the key is read
+    from stdin, never the command line). It refuses a key AWS refuses, waits for no
+    launch to hold `~/launch.lock`, backs the file up to `~/backups/` (0600), writes the
+    key and its expiry (`--expires YYYY-MM-DD`, default 90 days), recreates `nextseek`,
+    `web` and `bedrock-proxy` with `--no-deps --force-recreate` (a short blip), then shows
+    the check below.
+  - `./startup.sh key-check`: free. AWS accepts the key (ListFoundationModels), the three
+    services run the file's key (sha256 prefix, never the value), and its expiry; exit 1
+    on a failure. `doctor` runs the same check as its `bedrock key` row.
+  - On every box, hourly from the service account's crontab, with the team emailed (the
+    deploy note's SMTP keys and `NESSIE_DIGEST_TO`) once when it fails, once when it
+    recovers, and daily from 14 days before expiry:
+    `17 * * * * cd <repo> && timeout -k 10 300 ./startup.sh key-check --notify >> ~/key-check.log 2>&1`
+  - When the key dies, chat still answers through Gemini where it can; turns that need
+    Bedrock end with a plain "setup problem on our side" message, reason
+    `model_key_refused`.
 - **Neo4j's password lives in three places.** `NEO4J_PASSWORD` in the root
   `.env` seeds the credential when the `neo4j-data` volume is created;
   `NEO4J_PASSWORD` and `NEXTSEEK_NEO4J_PASSWORD` in `docker/nextseek.env` are

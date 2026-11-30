@@ -494,7 +494,10 @@ def render_proxy_secret_env(
         or legacy.get("AWS_REGION")
         or "us-east-1"
     )
-    write_env(output, {"AWS_BEARER_TOKEN_BEDROCK": token, "AWS_REGION": region})
+    values = {"AWS_BEARER_TOKEN_BEDROCK": token, "AWS_REGION": region}
+    if existing.get("BEDROCK_KEY_EXPIRES"):  # the key's date, written by set-bedrock-key
+        values["BEDROCK_KEY_EXPIRES"] = existing["BEDROCK_KEY_EXPIRES"]
+    write_env(output, values)
     output.chmod(ENV_FILE_MODE)  # institutional Bedrock token (D3)
     return output
 

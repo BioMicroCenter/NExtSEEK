@@ -215,6 +215,7 @@ show
 
 # Per-instance startup state (per-clone, not shared).
 startup/.instance.json
+startup/.key-check-state.json
 startup/.ghcr-push-state.json
 startup/.ci-last-run.xml
 # The Nessie lane's summary and a failure's evidence: single slots, cleared every

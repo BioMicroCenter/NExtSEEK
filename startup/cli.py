@@ -704,6 +704,86 @@ def doctor(
         raise typer.Exit(code=1)
 
 
+@app.command(name="key-check")
+def key_check(
+    notify: bool = typer.Option(False, "--notify", help="Email the team when the result changes, and daily near expiry."),
+) -> None:
+    """Free check of the Bedrock API key: AWS accepts it, the services that hold it run it, and its expiry."""
+    _key_check_impl(notify=bool(notify))
+
+
+def _key_check_impl(*, notify: bool) -> None:
+    import socket
+
+    from startup.lib import notify as mail
+    from startup.lib.docker_ops import compose_exec
+    from startup.steps import bedrock_key as bk
+
+    state = load_instance(REPO_ROOT)
+    env = state.compose_env() if state else {}
+    report = bk.check(REPO_ROOT, running=lambda s: bk.running_sha8(
+        s, lambda svc, cmd: compose_exec(svc, cmd, REPO_ROOT, env)))
+    for line in report.lines():
+        print(line)
+    if notify:
+        path = REPO_ROOT / "startup" / ".key-check-state.json"
+        subject, new_state = bk.alert(bk.load_state(path), report, datetime.date.today(),
+                                      host=socket.gethostname().split(".")[0])
+        if subject:
+            body = "\n".join(report.lines()) + (
+                "\n\nTo replace the key: make a new Bedrock API key in AWS, then on this box run "
+                "./startup.sh set-bedrock-key (DEPLOYMENT.md section 8).")
+            sent, detail = mail.send(subject, body, mail.app_env(REPO_ROOT, None))
+            print(f"email: {detail}")
+            if sent:
+                bk.save_state(path, new_state)
+        else:
+            bk.save_state(path, new_state)
+    if report.failures():
+        raise typer.Exit(code=1)
+
+
+@app.command(name="set-bedrock-key")
+def set_bedrock_key(
+    expires: str = typer.Option("", "--expires", help="The key's expiry, YYYY-MM-DD (default: 90 days from today)."),
+) -> None:
+    """Install a new Bedrock API key: read from stdin (never the command line), refused if AWS refuses it,
+    written to the one key file, then nextseek, web and bedrock-proxy are recreated and checked."""
+    _set_bedrock_key_impl(expires=str(expires or ""))
+
+
+def _set_bedrock_key_impl(*, expires: str) -> None:
+    import getpass
+
+    from startup.lib.docker_ops import compose_exec, compose_up
+    from startup.steps import bedrock_key as bk
+
+    state = load_instance(REPO_ROOT)
+    env = state.compose_env() if state else {}
+    key = (getpass.getpass("New Bedrock API key (hidden): ") if sys.stdin.isatty() else sys.stdin.readline())
+    try:
+        until = bk.set_key(
+            REPO_ROOT, key,
+            recreate=lambda services: compose_up(list(services), REPO_ROOT, env, force_recreate=True, no_deps=True),
+            backup_dir=Path.home() / "backups", lock_path=Path.home() / "launch.lock",
+            expires=datetime.date.fromisoformat(expires) if expires else None)
+    except (ValueError, bk.KeyRefused, bk.BoxBusy) as exc:
+        ui.fail(str(exc))
+        raise typer.Exit(code=2) from exc
+    ui.ok(f"key written to {bk.SECRET} (expires {until}); nextseek, web and bedrock-proxy recreated")
+    report = bk.Report(failures_=["not checked yet"])
+    for _ in range(18):  # the recreated services need about a minute and a half
+        time.sleep(10)
+        report = bk.check(REPO_ROOT, running=lambda s: bk.running_sha8(
+            s, lambda svc, cmd: compose_exec(svc, cmd, REPO_ROOT, env)))
+        if not report.failures() and not any("not running" in w for w in report.warnings()):
+            break
+    for line in report.lines():
+        print(line)
+    if report.failures():
+        raise typer.Exit(code=1)
+
+
 @app.command()
 def reset(
     instance: str | None = typer.Option(None, "--instance"),

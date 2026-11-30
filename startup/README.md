@@ -38,6 +38,8 @@ by*.
 | `ci` | `startup/cli.py:697` | the smoke suite as a subprocess |
 | `seed-filestore` | `startup/cli.py:746` | the SEEK blob archive into a running stack |
 | `dump-db` | `startup/cli.py:781` | maintainer-only seed regeneration |
+| `key-check` | `startup/cli.py` `key_check` | free Bedrock key check (`startup/steps/bedrock_key.py`); `--notify` emails the team, for the hourly cron (`DEPLOYMENT.md` §8) |
+| `set-bedrock-key` | `startup/cli.py` `set_bedrock_key` | installs a new Bedrock API key from stdin, recreates the three services that hold it, checks them |
 
 **The nine install phases** are printed by nine `ui.step(n, 9, …)` calls in
 `_install_impl`: prerequisites (`startup/cli.py:171`), in-tree

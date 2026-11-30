@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 
 from startup.lib import web_swap
+from startup.lib.env import read_env
 from startup.lib.instance import InstanceState, load_instance
 from startup.lib.docker_ops import compose_ps_running
 from startup.steps import config, prereqs, registry_push, validate, volumes
@@ -92,6 +93,25 @@ def check_app_ownership(repo_root: Path, env: dict[str, str]) -> tuple[str, bool
             ". Run `./startup.sh fix-ownership`")
 
 
+def check_bedrock_key(repo_root: Path, env: dict[str, str]) -> tuple[str, bool, str] | None:
+    """The Bedrock key really works: AWS accepts it (a free call) and the three services that hold it run it.
+
+    None when the file has no key: the ``bedrock proxy token`` row already reports that.
+    """
+    from startup.lib.docker_ops import compose_exec
+    from startup.steps import bedrock_key as bk
+
+    if not read_env(repo_root / bk.SECRET).get(bk.KEY):
+        return None
+    report = bk.check(repo_root, running=lambda s: bk.running_sha8(
+        s, lambda svc, cmd: compose_exec(svc, cmd, repo_root, env)))
+    if report.failures():
+        return ("bedrock key", False, "; ".join(report.failures()) + " (./startup.sh key-check)")
+    if report.warnings():
+        return ("bedrock key", True, "warning: " + "; ".join(report.warnings()))
+    return ("bedrock key", True, "AWS accepts it; nextseek, web and bedrock-proxy run it")
+
+
 def diagnose(repo_root: Path, *, scope: str = "full") -> list[tuple[str, bool, str]]:
     """Return a list of (check_name, ok, detail) tuples."""
     if scope not in {"full", "app"}:
@@ -145,5 +165,9 @@ def diagnose(repo_root: Path, *, scope: str = "full") -> list[tuple[str, bool, s
     )
     for hr in health(state.ports, repo_root, env):
         results.append((hr.name, hr.ok, f"warning: {hr.detail}" if getattr(hr, "warn", False) else hr.detail))
+    if scope == "full":
+        key_row = check_bedrock_key(repo_root, env)
+        if key_row is not None:
+            results.append(key_row)
 
     return results

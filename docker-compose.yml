@@ -37,6 +37,11 @@ services:
     env_file:
       - ./docker/db.env
       - ./docker/nextseek.env
+      # The Bedrock key's one home on a box, shared with bedrock-proxy. Read last, so its
+      # AWS_BEARER_TOKEN_BEDROCK wins over any older copy left in nextseek.env
+      # (`./startup.sh set-bedrock-key` writes it; DEPLOYMENT.md section 8).
+      - path: ./NessieAI/docker/bedrock-proxy/proxy-secret.env
+        required: false
     depends_on:
       seek:
         condition: service_started
@@ -140,6 +145,11 @@ services:
     env_file:
       - ./docker/db.env
       - ./docker/nextseek.env
+      # The Bedrock key's one home on a box, shared with bedrock-proxy. Read last, so its
+      # AWS_BEARER_TOKEN_BEDROCK wins over any older copy left in nextseek.env
+      # (`./startup.sh set-bedrock-key` writes it; DEPLOYMENT.md section 8).
+      - path: ./NessieAI/docker/bedrock-proxy/proxy-secret.env
+        required: false
     depends_on:
       seek:
         condition: service_started
