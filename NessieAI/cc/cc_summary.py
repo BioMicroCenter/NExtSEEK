@@ -116,6 +116,17 @@ def _tool_use_line(block: dict, truncate_chars: int) -> str | None:
     return f"tool[{name}]"
 
 
+def _memory_line(block: dict, truncate_chars: int) -> str | None:
+    """``_tool_use_line`` for a line written straight into memory: never the command itself. Memory
+    becomes the next session's CLAUDE.md, an instruction file, and a copied command is a ready
+    instruction (hardening item 2, 2026-11-30). Tool names and file paths stay."""
+    kind, _name, detail = classify_tool_use(block)
+    if kind == "bash":
+        n = len([ln for ln in str(detail or "").splitlines() if ln.strip()]) or 1
+        return f"ran a shell command ({n} line{'s' if n != 1 else ''})"
+    return _tool_use_line(block, truncate_chars)
+
+
 def build_actions_view(parsed: ParsedTranscript, truncate_chars: int) -> str:
     """Numbered (L<n>) actions view fed to the summarizer; n is 1-based line idx."""
     out: list[str] = []
@@ -235,13 +246,12 @@ def build_fallback_summary(parsed: ParsedTranscript, provenance: SummaryProvenan
         for block in content:
             if not isinstance(block, dict) or block.get("type") != "tool_use":
                 continue
-            line = _tool_use_line(block, cfg.truncate_chars)
+            line = _memory_line(block, cfg.truncate_chars)
             if not line:
                 continue
             raw_line = parsed.raw_lines[idx - 1].decode("utf-8", "replace")
-            quote = (block.get("input", {}) or {}).get("command") \
-                or (block.get("input", {}) or {}).get("file_path") \
-                or block.get("name", "")
+            quote = (block.get("input", {}) or {}).get("file_path") \
+                or block.get("name", "")  # never the command text (see _tool_use_line)
             quote = str(quote)[: cfg.truncate_chars]
             verified = quote in raw_line if quote else False
             items.append(t.MemoryItem(
