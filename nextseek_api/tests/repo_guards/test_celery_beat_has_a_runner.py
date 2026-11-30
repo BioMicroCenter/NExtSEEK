@@ -25,4 +25,10 @@ def test_every_schedule_entry_expires_and_the_three_jobs_are_there():
     sched = app.conf.beat_schedule
     assert {"cc-1c-summary-sweep", "reap-stale-query-tasks", "clear-expired-sessions"} <= set(sched)
     for name, entry in sched.items():
-        assert entry["options"]["expires"] == entry["schedule"], name
+        expires = entry["options"]["expires"]
+        if isinstance(entry["schedule"], (int, float)):
+            assert expires == entry["schedule"], name  # an interval job expires at its own interval
+        else:
+            # A calendar job (the weekly digest's Monday check, a crontab) must still expire, and well before it
+            # can run again, so a run missed while its worker is busy is dropped, not piled up.
+            assert isinstance(expires, (int, float)) and 0 < expires <= 3600, name
