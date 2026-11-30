@@ -103,10 +103,16 @@ def test_no_new_migrations():                        # Global Constraint
         # assistant_query_task and assistant_chat_session become utf8mb4 through _chat_text_utf8mb4.py,
         # its heal helper); no model state, no router table.
         "nextseek_api/migrations/0034_chat_text_utf8mb4.py",
+        # Pin updated for the Definitions work: 0035 creates the sample_type_connections table; 0036 adds the
+        # when_to_use and similar_types columns to sample_types_context and assay_context through
+        # _definitions_guide_columns.py, its heal helper. Neither touches a router table.
+        "nextseek_api/migrations/0035_sample_type_connections.py",
+        "nextseek_api/migrations/0036_definitions_guide_columns.py",
         "nextseek_api/migrations/__init__.py",
         "nextseek_api/migrations/_cc_transcript_heal.py",
         "nextseek_api/migrations/_cc_turn_heal.py",
         "nextseek_api/migrations/_chat_log_normalize.py",
         "nextseek_api/migrations/_chat_text_utf8mb4.py",
+        "nextseek_api/migrations/_definitions_guide_columns.py",
         "nextseek_api/migrations/_turn_ledger_heal.py",
     ]
