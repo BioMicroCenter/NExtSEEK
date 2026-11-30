@@ -593,6 +593,13 @@ def _is_schema_rejection(message: str) -> bool:
 # The Bedrock error codes that refuse the model itself rather than the request.
 _MODEL_UNUSABLE_CODES = ("ResourceNotFoundException", "AccessDeniedException")
 
+# A credential AWS refuses (a revoked, expired or malformed Bedrock API key) is refused for every
+# Bedrock model alike. AWS answers a bad key with 403 AccessDeniedException today, documents no code
+# for an expired one, and uses these codes for other credential failures; any 401 or 403 counts too.
+# Moving the call is right: the profile chains move a Bedrock agent to Gemini first.
+_CREDENTIAL_CODES = ("UnrecognizedClientException", "ExpiredTokenException", "InvalidSignatureException",
+                     "InvalidClientTokenId", "IncompleteSignatureException", "MissingAuthenticationTokenException")
+
 # What a ValidationException says when the model id is the problem: "The provided model
 # identifier is invalid.", "Invocation of model ID ... with on-demand throughput isn't
 # supported.", "This action doesn't support the model that you provided.", or a model id
@@ -625,9 +632,17 @@ def _is_model_id_rejection(message: str) -> bool:
     return bool(_MODEL_ID_REJECTION.search(text))
 
 
-def _bedrock_model_unusable(code: str, message: str) -> bool:
-    """True when a Bedrock ClientError refused the model itself (``LLMModelUnusableError``)."""
-    if code in _MODEL_UNUSABLE_CODES:
+def _http_status(err) -> int | None:
+    """The HTTP status of a botocore ClientError, when it carries one."""
+    try:
+        return int(err.response["ResponseMetadata"]["HTTPStatusCode"])
+    except (AttributeError, KeyError, TypeError, ValueError):
+        return None
+
+
+def _bedrock_model_unusable(code: str, message: str, status: int | None = None) -> bool:
+    """True when a Bedrock ClientError refused the model or the key (``LLMModelUnusableError``)."""
+    if code in _MODEL_UNUSABLE_CODES or code in _CREDENTIAL_CODES or status in (401, 403):
         return True
     return code == "ValidationException" and _is_model_id_rejection(message)
 
@@ -1082,7 +1097,7 @@ class BedrockClient(BaseLLMClient):
                 "ModelErrorException",
             ):
                 raise LLMServiceUnavailableError(str(e)) from e
-            if _bedrock_model_unusable(code, str(e)):
+            if _bedrock_model_unusable(code, str(e), _http_status(e)):
                 raise LLMModelUnusableError(str(e)) from e
             raise LLMError(str(e)) from e
         except Exception as e:
@@ -1342,7 +1357,7 @@ class BedrockClient(BaseLLMClient):
                 # without one. Distinct from a 503 on purpose: failing over to another
                 # provider would be the wrong move, and so would killing the turn.
                 raise LLMStructuredUnsupportedError(str(e)) from e
-            if _bedrock_model_unusable(code, str(e)):
+            if _bedrock_model_unusable(code, str(e), _http_status(e)):
                 # The model id is refused (unknown, retired, or not enabled for this
                 # account): another model may answer, so the ladder moves on it.
                 raise LLMModelUnusableError(str(e)) from e
