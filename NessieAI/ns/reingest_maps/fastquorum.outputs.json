@@ -73,7 +73,7 @@
         "SampleCreationDate": "@run_date",
         "Aligner": "bwa mem",
         "Genome": "$params.genome",
-        "Software": "nf-core/fastquorum"
+        "Software": "@aligner_software", "Pipeline": "$pipeline.name"
       }
     }
   ],

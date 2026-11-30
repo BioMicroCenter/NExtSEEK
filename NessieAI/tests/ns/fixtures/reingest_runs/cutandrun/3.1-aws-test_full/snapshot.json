@@ -9,7 +9,7 @@
     "Genome",
     "Link_PrimaryData",
     "Link_SecondaryData",
-    "Software"
+    "Pipeline"
    ],
    "rows": 6,
    "sample_type": "A.ALN"

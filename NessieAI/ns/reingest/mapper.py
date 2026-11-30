@@ -311,8 +311,8 @@ def apply(run_manifest: manifest.RunManifest, pipeline_map: maps.PipelineMap,
         # Precedence, lowest first: row_defaults, provenance (opted-in rules
         # only, see OutputRule.include_provenance), the rule's own attributes.
         # The rule's own are the most specific authority (e.g. A.ALN's
-        # "Software" is the STAR version string; provenance's is the whole
-        # software_versions dict).
+        # "Software" names the aligner behind its own BAM; provenance's is the
+        # whole software_versions dict).
         defaults = {name: ref for name, ref in pipeline_map.row_defaults.items()
                     if _exists(context, rule.sample_type, name)}
         provenance = pipeline_map.provenance_attributes if rule.include_provenance else {}
@@ -533,6 +533,15 @@ def _losing_candidates(rule: maps.OutputRule, run_manifest: manifest.RunManifest
     return losers
 
 
+def _noted_losers(rule: maps.OutputRule, run_manifest: manifest.RunManifest,
+                  sample_name: str | None) -> list[manifest.OutputRecord]:
+    """The losing candidates to name on the row, or none when the rule turns that off
+    (``OutputRule.note_losing_candidates``)."""
+    if not rule.note_losing_candidates:
+        return []
+    return _losing_candidates(rule, run_manifest, sample_name)
+
+
 def _pick_primary(candidates: list[manifest.OutputRecord],
                   checksums: dict[str, str], aligner: str = "") -> manifest.OutputRecord | None:
     """The one tie-break rule behind both ``_primary_output`` and
@@ -592,6 +601,16 @@ def _primary_output(rule: maps.OutputRule, run_manifest: manifest.RunManifest,
     """
     candidates = _primary_candidates(rule, run_manifest, sample_name)
     return _pick_primary(candidates, run_manifest.checksums, _run_aligner(run_manifest))
+
+
+def _primary_path(rule: maps.OutputRule, run_manifest: manifest.RunManifest,
+                  sample_name: str | None) -> str | None:
+    """The run-relative path of the file ``_attach_checksum`` will name for this row,
+    so a token can describe the file the row actually carries (``@file_software``)."""
+    if not rule.primary_data:
+        return None
+    primary = _primary_output(rule, run_manifest, sample_name)
+    return primary.path if primary is not None else None
 
 
 def _attach_checksum(row: MappedRow, rule: maps.OutputRule,
@@ -1047,7 +1066,9 @@ def _sample_row(rule: maps.OutputRule, merged_attrs: dict[str, str | list[str]],
         return None
     row = MappedRow(sample_type=rule.sample_type, nfcore_sample=sample.nfcore_sample,
                     rule_id=rule.id)
-    row_context = {**(context or {}), "row_sample_type": rule.sample_type}
+    row_context = {**(context or {}), "row_sample_type": rule.sample_type,
+                   "primary_path": _primary_path(rule, run_manifest, sample.nfcore_sample),
+                   "aligner_ref": merged_attrs.get("Aligner")}
     for attribute, ref in merged_attrs.items():
         value, source = _resolve_first(ref, run_manifest, sample, row_context)
         if value is None:
@@ -1058,7 +1079,7 @@ def _sample_row(rule: maps.OutputRule, merged_attrs: dict[str, str | list[str]],
             source_file=run_manifest.sources.get("params", ""))
     _attach_checksum(row, rule, run_manifest, sample.nfcore_sample)
     _place_companions(row, rule, run_manifest, sample.nfcore_sample, row_context,
-                      _losing_candidates(rule, run_manifest, sample.nfcore_sample),
+                      _noted_losers(rule, run_manifest, sample.nfcore_sample),
                       warnings, notes_only=replicate_files)
     _attach_links(row, run_manifest, row_context)
     # Parent is a structural lineage field, not a mapped attribute -- set
@@ -1102,7 +1123,9 @@ def _per_run_row(rule: maps.OutputRule, merged_attrs: dict[str, str | list[str]]
     than set to an empty string.
     """
     row = MappedRow(sample_type=rule.sample_type, rule_id=rule.id)
-    row_context = {**(context or {}), "row_sample_type": rule.sample_type}
+    row_context = {**(context or {}), "row_sample_type": rule.sample_type,
+                   "primary_path": _primary_path(rule, run_manifest, None),
+                   "aligner_ref": merged_attrs.get("Aligner")}
     for attribute, ref in merged_attrs.items():
         value, source = _resolve_first(ref, run_manifest, None, row_context)
         if value is None:
@@ -1113,7 +1136,7 @@ def _per_run_row(rule: maps.OutputRule, merged_attrs: dict[str, str | list[str]]
             source_file=run_manifest.sources.get("params", ""))
     _attach_checksum(row, rule, run_manifest, None)
     _place_companions(row, rule, run_manifest, None, row_context,
-                      _losing_candidates(rule, run_manifest, None), warnings)
+                      _noted_losers(rule, run_manifest, None), warnings)
     _attach_links(row, run_manifest, row_context)
 
     uids: list[str] = []

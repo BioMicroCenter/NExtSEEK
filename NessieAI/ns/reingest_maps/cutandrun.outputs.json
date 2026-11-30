@@ -52,7 +52,7 @@
         "SampleCreationDate": "@run_date",
         "Aligner": "bowtie2",
         "Genome": "$params.genome",
-        "Software": "nf-core/cutandrun"
+        "Software": "@aligner_software", "Pipeline": "$pipeline.name"
       }
     },
     {

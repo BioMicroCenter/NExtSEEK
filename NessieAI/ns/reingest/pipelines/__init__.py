@@ -12,11 +12,12 @@ from typing import Callable
 
 COMMON_TOKENS: tuple[str, ...] = (
     "fastq_stem", "run_date", "gex_name", "row_name", "nextseek_user", "lab",
-    "genome_path", "genome_name", "gtf_path", "file_stem", "pipeline_protocol", "protocol_sop")
+    "genome_path", "genome_name", "gtf_path", "file_stem", "pipeline_protocol", "protocol_sop",
+    "aligner_software")
 
 #: Tokens whose value the run itself supplies (read from its params), so a chat
 #: answer may not fill them (`answers.run_sourced_attributes`), like a `$` ref.
-RUN_SOURCED_TOKENS: frozenset[str] = frozenset({"genome_name"})
+RUN_SOURCED_TOKENS: frozenset[str] = frozenset({"genome_name", "file_software", "aligner_software"})
 
 PIPELINE_TOKENS: dict[str, tuple[str, ...]] = {
     "differentialabundance": (
@@ -24,6 +25,7 @@ PIPELINE_TOKENS: dict[str, tuple[str, ...]] = {
         "paramset", "method_settings", "report_link", "model_object", "study_type_note"),
     "methylseq": ("conversion_method", "methylation_protocol"),
     "cutandrun": ("seacr_frip_pct", "seacr_peak_count", "macs2_frip_pct", "macs2_peak_count"),
+    "rnaseq": ("file_software",),
 }
 
 

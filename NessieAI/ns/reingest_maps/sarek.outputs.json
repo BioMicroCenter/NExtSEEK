@@ -29,7 +29,7 @@
         "SampleCreationDate": "@run_date",
         "Aligner": "$params.aligner",
         "Genome": "$params.genome",
-        "Software": "nf-core/sarek",
+        "Software": "@aligner_software", "Pipeline": "$pipeline.name",
         "MedianCoverage": "$metrics.mosdepth-median_coverage",
         "Coverage10xPercent": "$metrics.mosdepth-10_x_pc",
         "Coverage30xPercent": "$metrics.mosdepth-30_x_pc"

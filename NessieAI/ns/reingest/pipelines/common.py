@@ -292,7 +292,56 @@ def _computed_row_name(run_manifest, sample, context) -> str | None:
     return f"{prefix}_{next_ordinal(sample_type, prefix)}"
 
 
+#: Aligner names as maps and nf-core params spell them (lowercased, "_" and " " read
+#: as "-"), to (display name, software_versions keys to try in order).
+_ALIGNER_TOOLS = {
+    "star": ("STAR", ("star",)), "star-salmon": ("STAR", ("star",)),
+    "star-rsem": ("STAR", ("star",)),
+    "hisat2": ("HISAT2", ("hisat2",)),
+    "bwa": ("BWA", ("bwa",)), "bwa-mem": ("BWA", ("bwa",)), "bwamem": ("BWA", ("bwa",)),
+    "bwa-mem2": ("BWA-MEM2", ("bwa-mem2", "bwamem2")),
+    "bwamem2": ("BWA-MEM2", ("bwa-mem2", "bwamem2")),
+    "bowtie2": ("Bowtie2", ("bowtie2",)),
+    "chromap": ("Chromap", ("chromap",)),
+    "bismark": ("Bismark", ("bismark",)), "bismark-hisat": ("Bismark", ("bismark",)),
+    "bwameth": ("bwa-meth", ("bwameth",)),
+    "dragmap": ("DRAGMAP", ("dragmap",)),
+}
+
+
+def _version_text(value) -> str:
+    text = str(value or "").strip()
+    return text if text[:1] in ("v", "V") else f"v{text}"
+
+
+def _computed_aligner_software(run_manifest, sample, context) -> str | None:
+    """"STAR v2.7.11b": the row's aligner with the version the run recorded, in the
+    "Tool vX" form of A.GEX's Software (prod's "STAR v2.7.3a; htseq-count").
+
+    The aligner is the row's own ``Aligner`` value (``context["aligner_ref"]``, the
+    map's literal or ``$params.aligner``, set by the mapper), else the run's
+    ``aligner`` param. None for an aligner not listed here or one whose version the
+    run did not record: Aligner already names the tool, and a version is the point."""
+    ref = (context or {}).get("aligner_ref")
+    name = None
+    if isinstance(ref, str) and ref.startswith("$"):
+        from NessieAI.ns.reingest import maps
+        name = maps.resolve_ref(ref, run_manifest, sample)
+    elif isinstance(ref, str) and not ref.startswith("@"):
+        name = ref
+    if not name:
+        name = (run_manifest.params or {}).get("aligner")
+    key = re.sub(r"[\s_]+", "-", str(name or "").strip().lower())
+    if key not in _ALIGNER_TOOLS:
+        return None
+    tool, version_keys = _ALIGNER_TOOLS[key]
+    versions = run_manifest.software_versions or {}
+    version = next((versions[k] for k in version_keys if versions.get(k)), None)
+    return f"{tool} {_version_text(version)}" if version else None
+
+
 COMPUTED = {
+    "aligner_software": _computed_aligner_software,
     "fastq_stem": _computed_fastq_stem,
     "run_date": _computed_run_date,
     "gex_name": _computed_gex_name,

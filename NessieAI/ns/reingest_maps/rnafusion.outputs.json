@@ -21,8 +21,7 @@
         "Scientist": "@nextseek_user",
         "SampleCreationDate": "@run_date",
         "Aligner": "STAR",
-        "Genome": "$params.genome"
-      }
+        "Genome": "$params.genome", "Software": "@aligner_software" }
     }
   ],
   "provenance_attributes": {},

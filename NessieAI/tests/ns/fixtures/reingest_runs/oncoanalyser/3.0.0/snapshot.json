@@ -9,7 +9,7 @@
     "Genome",
     "Link_PrimaryData",
     "Link_SecondaryData",
-    "Software"
+    "Pipeline"
    ],
    "rows": 2,
    "sample_type": "A.ALN"
@@ -23,7 +23,7 @@
     "Genome",
     "Link_PrimaryData",
     "Link_SecondaryData",
-    "Software"
+    "Pipeline"
    ],
    "rows": 1,
    "sample_type": "A.ALN"

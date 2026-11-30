@@ -71,8 +71,8 @@ _MULTIQC_TXT_GLOB = "multiqc*/**/*_data/multiqc_*.txt"
 # stats wins where both have one. nf-core/hlatyping's OptiType alleles are only
 # in multiqc_optitype.txt, whose Sample column keeps OptiType's "_result"
 # (verified on a real 2.2.0 run). Staged by _MULTIQC_TXT_GLOB, so no new glob.
-_MODULE_TABLES: dict[str, tuple[str, str, str, tuple[str, ...]]] = {
-    "multiqc_optitype.txt": ("optitype", "_result", "table", ()),
+_MODULE_TABLES: dict[str, tuple] = {
+    "multiqc_optitype.txt": ("optitype", "_result", "table", (), ()),
 }
 # Where a module table is looked for, by its file name: a MultiQC data folder. A map's own
 # tables (`module_tables`) may be .yaml, which only that map's harvest_globs stage.
@@ -516,9 +516,11 @@ def harvest_local(root: str, *, inventory=None, lookup_by_fastq=None,
     module_tables: dict[str, tuple[str, dict[str, dict]]] = {}
     wanted_tables = dict(_MODULE_TABLES)
     if pipeline_map is not None:
-        wanted_tables.update({name: (table.namespace, table.suffix, table.shape, tuple(table.columns))
+        wanted_tables.update({name: (table.namespace, table.suffix, table.shape, tuple(table.columns),
+                                     tuple(table.mates))
                               for name, table in pipeline_map.module_tables.items()})
-    for filename, (namespace, suffix, shape, columns) in wanted_tables.items():
+    for filename, (namespace, suffix, shape, columns, *rest) in wanted_tables.items():
+        mates = rest[0] if rest else ()
         if namespace in module_tables:
             continue  # the same table as .txt and as .yaml: the first one read wins
         path = _pick_module_table(multiqc_named(filename), picked, warnings)
@@ -532,7 +534,7 @@ def harvest_local(root: str, *, inventory=None, lookup_by_fastq=None,
                 table = {row: {c: v for c, v in values.items() if c in columns}
                          for row, values in table.items()}
             module_tables[namespace] = (suffix, parsers.bargraph_values(table)
-                                        if shape == "bargraph" else table)
+                                        if shape == "bargraph" else table, mates)
 
     sample_column = pipeline_map.samplesheet_sample_column if pipeline_map is not None else "sample"
     sheet = _find_samplesheet(base, read, sample_column)
@@ -953,11 +955,19 @@ def _samplesheet_cells(row: dict, columns: set[str]) -> dict[str, str]:
     return cells
 
 
-def _module_metrics(name: str, module_tables: dict[str, tuple[str, dict[str, dict]]]) -> dict:
+def _module_metrics(name: str, module_tables: dict[str, tuple]) -> dict:
     """`name`'s row from each per-module table, keyed `<namespace>-<column>`.
-    The row is `name` plus the table's Sample suffix, else `name` itself."""
+    The row is `name` plus the table's Sample suffix, else `name` itself. A table with
+    `mates` (maps.ModuleTable) gives each mate row's columns as `@R1`/`@R2` keys instead,
+    and falls back to `name`'s own row when there are none (single-end)."""
     metrics: dict = {}
-    for namespace, (suffix, table) in module_tables.items():
+    for namespace, (suffix, table, mates) in module_tables.items():
+        mate_rows = [(tag, table.get(f"{name}{m}")) for tag, m in zip(("@R1", "@R2"), mates)]
+        if any(row is not None for _, row in mate_rows):
+            for tag, row in mate_rows:
+                for column, value in (row or {}).items():
+                    metrics[f"{namespace}-{column}{tag}"] = value
+            continue
         row = table.get(f"{name}{suffix}") if suffix else None
         for column, value in (row if row is not None else table.get(name, {})).items():
             metrics[f"{namespace}-{column}"] = value
@@ -968,6 +978,7 @@ _SAMPLE_FILE_READERS = {
     "value": parsers.parse_mqc_value,
     "table": parsers.parse_sample_row,
     "ataqv": lambda text, sample: parsers.parse_ataqv_metrics(text),
+    "featurecounts_summary": lambda text, sample: parsers.parse_featurecounts_summary(text),
 }
 
 

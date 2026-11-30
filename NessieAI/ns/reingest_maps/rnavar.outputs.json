@@ -22,8 +22,7 @@
         "Scientist": "@nextseek_user",
         "SampleCreationDate": "@run_date",
         "Aligner": "$params.aligner",
-        "Genome": "$params.genome"
-      }
+        "Genome": "$params.genome", "Software": "@aligner_software" }
     },
     {
       "id": "vcf",

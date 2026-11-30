@@ -78,7 +78,7 @@
         "SampleCreationDate": "@run_date",
         "Aligner": "BWA-MEM2",
         "Genome": "$params.genome",
-        "Software": "nf-core/oncoanalyser"
+        "Software": "@aligner_software", "Pipeline": "$pipeline.name"
       }
     },
     {
@@ -101,7 +101,7 @@
         "SampleCreationDate": "@run_date",
         "Aligner": "STAR",
         "Genome": "$params.genome",
-        "Software": "nf-core/oncoanalyser"
+        "Software": "@aligner_software", "Pipeline": "$pipeline.name"
       }
     }
   ],

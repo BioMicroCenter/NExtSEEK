@@ -219,6 +219,10 @@ def test_every_glob_the_harvester_reads_is_in_generic_globs(tmp_path, monkeypatc
         "Sample\tstar-uniquely_mapped_percent\n"
         "CONTROL_REP1\t89.16\n")
 
+    # A map's own per-sample files (rnaseq's featureCounts summaries) are staged by
+    # maps.all_harvest_globs, with "*" for "<sample>", beside GENERIC_GLOBS (listed before
+    # the glob is recorded: listing the maps globs their folder).
+    staged = harvest.GENERIC_GLOBS + maps.all_harvest_globs()
     observed: list[str] = []
     original_glob = Path.glob
 
@@ -232,8 +236,7 @@ def test_every_glob_the_harvester_reads_is_in_generic_globs(tmp_path, monkeypatc
 
     assert observed, "harvest_local must have called Path.glob at least once"
     uncovered = [pattern for pattern in set(observed)
-                 if not any(fnmatch.fnmatch(pattern, generic)
-                            for generic in harvest.GENERIC_GLOBS)]
+                 if not any(fnmatch.fnmatch(pattern, generic) for generic in staged)]
     assert uncovered == []
 
 
@@ -1422,6 +1425,9 @@ _OLD_INVENTORY = {
     "**/*.bam", "**/*.bam.bai", "**/*.cram", "**/*.cram.crai",
     "**/*.merged.gene_counts.tsv", "**/*.merged.gene_tpm.tsv",
     "**/*.merged.transcript_counts.tsv", "**/*.merged.transcript_tpm.tsv",
+    # rnaseq's other merged matrices, one A.GEX row each
+    "**/*.merged.gene_counts_scaled.tsv", "**/*.merged.gene_counts_length_scaled.tsv",
+    "**/*.merged.gene_lengths.tsv", "**/*.merged.transcript_lengths.tsv",
     "**/*.h5ad", "**/*.mtx", "**/*.mtx.gz", "**/*.rds", "**/*.RData",
     "**/*.vcf", "**/*.vcf.gz",
     "multiqc*/**/*multiqc_report.html", "**/reports/multiqc/*multiqc_report.html",

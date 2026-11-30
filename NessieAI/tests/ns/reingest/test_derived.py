@@ -24,6 +24,7 @@ def test_derived_metric_names_are_a_closed_set():
         "frip_pct", "peak_count",
         "qualimap_aligned_reads", "exonic_fraction", "intronic_fraction",
         "intergenic_fraction", "raw_reads_r1", "raw_reads_r2",
+        "adapter_pct", "assigned_pct", "mrna_pct",
     )
 
 
@@ -243,7 +244,9 @@ def test_every_derived_metric_name_can_appear_in_compute_output():
         "qualimap_rnaseq-reads_aligned_intronic": 0.8,
         "qualimap_rnaseq-reads_aligned_intergenic": 0.2,
         "fastqc_raw-total_sequences@R1": 5.0,
-        "fastqc_raw-total_sequences@R2": 5.0}))
+        "fastqc_raw-total_sequences@R2": 5.0,
+        "cutadapt_reads-r_processed@R1": 100.0, "cutadapt_reads-r_with_adapters@R1": 40.0,
+        "featurecounts-assigned": 80.0, "featurecounts-total": 100.0}))
     assert set(derived.DERIVED_METRICS) <= set(out.keys())
 
 

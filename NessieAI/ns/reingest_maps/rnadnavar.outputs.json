@@ -89,7 +89,7 @@
         "Scientist": "@nextseek_user",
         "SampleCreationDate": "@run_date",
         "Genome": "$params.genome",
-        "Software": "nf-core/rnadnavar"
+        "Software": "@aligner_software", "Pipeline": "$pipeline.name"
       }
     }
   ],

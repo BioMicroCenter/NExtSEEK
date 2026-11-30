@@ -65,6 +65,15 @@ DERIVED_METRICS: tuple[str, ...] = (
     "intergenic_fraction",
     "raw_reads_r1",
     "raw_reads_r2",
+    # Trim Galore's (cutadapt's) reads with adapters over reads processed, both mates
+    # pooled, as a percentage: MultiQC's cutadapt table (namespace CUTADAPT_READS).
+    "adapter_pct",
+    # featureCounts' Assigned over every counted category, as a percentage, from the
+    # per-sample summary file (namespace FEATURECOUNTS), as MultiQC's % Assigned.
+    "assigned_pct",
+    # RSeQC read_distribution's CDS plus UTR shares: the reads on mRNA, Picard's
+    # PCT_MRNA_BASES counterpart (coding plus UTR) that rnafusion reads.
+    "mrna_pct",
 )
 
 #: The module-table key duplication_pct reads (maps.ModuleTable namespace + column).
@@ -85,7 +94,11 @@ PEAK_COUNT_NAMESPACES = ("peak_count", "mlib_peak_count", "mrep_peak_count")
 #: The gene metrics come from the count matrix harvest summarises; it records that
 #: file as sources["metrics_gene_counts"], so the Provenance sheet names it.
 GENE_COUNTS_NAMESPACE = "gene_counts"
-MODULE_TABLE_INPUTS = {"duplication_pct": (PICARD_DUPLICATION_FRACTION.split("-", 1)[0], PICARD_DEDUP_PLOT),
+#: MultiQC's cutadapt table, read per mate (maps.ModuleTable `mates`).
+CUTADAPT_READS = "cutadapt_reads"
+#: featureCounts' per-sample summary (maps.SampleFile reader `featurecounts_summary`).
+FEATURECOUNTS = "featurecounts"
+MODULE_TABLE_INPUTS = {"adapter_pct": (CUTADAPT_READS,), "assigned_pct": (FEATURECOUNTS,),"duplication_pct": (PICARD_DUPLICATION_FRACTION.split("-", 1)[0], PICARD_DEDUP_PLOT),
                        "frip_pct": FRIP_NAMESPACES, "peak_count": PEAK_COUNT_NAMESPACES,
                        "genes_detected": (GENE_COUNTS_NAMESPACE,),
                        "genes_detected_percent": (GENE_COUNTS_NAMESPACE,),
@@ -108,6 +121,9 @@ METRIC_INPUTS: dict[str, tuple[str, ...]] = {
     **{name: tuple(column for _, column in _QUALIMAP_REGIONS) for name, _ in _QUALIMAP_REGIONS},
     "raw_reads_r1": (f"{_FASTQC_RAW_TOTAL}@R1", _FASTQC_RAW_TOTAL),
     "raw_reads_r2": (f"{_FASTQC_RAW_TOTAL}@R2",),
+    "adapter_pct": tuple(f"{CUTADAPT_READS}-{column}{mate}" for column in ("r_processed", "r_with_adapters")
+                         for mate in ("@R1", "@R2", "")),
+    "assigned_pct": (f"{FEATURECOUNTS}-assigned", f"{FEATURECOUNTS}-total"),
 }
 
 # nf-core/rnaseq's defaults (params.stranded_threshold, unstranded_threshold),
@@ -312,6 +328,9 @@ def compute(
             if key in read_distribution:
                 out[key] = read_distribution[key]
 
+        if "cds_pct" in read_distribution and "utr_pct" in read_distribution:
+            out["mrna_pct"] = round(read_distribution["cds_pct"] + read_distribution["utr_pct"], 4)
+
         exonic = read_distribution.get("cds_pct", 0.0) + read_distribution.get("utr_pct", 0.0)
         intron = read_distribution.get("intron_pct", 0.0)
         intergenic = read_distribution.get("intergenic_pct", 0.0)
@@ -510,6 +529,20 @@ def _exact_count(millions) -> int | None:
     return None if value is None else int(round(value * 1_000_000))
 
 
+def _pooled_pct(metrics: dict, part: str, whole: str) -> float | None:
+    """`part` over `whole` as a percentage, summed over both mates (`@R1`, `@R2`) where
+    the table had mate rows, else the sample's own row. None without a positive whole."""
+    keys = [("@R1", "@R2")] if any(f"{whole}{m}" in metrics for m in ("@R1", "@R2")) else [("",)]
+    tags = keys[0]
+    parts = [_number(metrics.get(f"{part}{t}")) for t in tags]
+    wholes = [_number(metrics.get(f"{whole}{t}")) for t in tags]
+    pairs = [(p, w) for p, w in zip(parts, wholes) if p is not None and w is not None]
+    total = sum(w for _, w in pairs)
+    if not pairs or total <= 0:
+        return None
+    return round(sum(p for p, _ in pairs) / total * 100, 4)
+
+
 def from_metrics(metrics: dict) -> dict[str, float | str]:
     """Derived values computed from a sample's MultiQC general-stats columns,
     for pipelines that leave no per-sample tool file to read instead.
@@ -559,6 +592,13 @@ def from_metrics(metrics: dict) -> dict[str, float | str]:
             except (TypeError, ValueError):
                 pass
             break
+
+    adapter_pct = _pooled_pct(metrics, f"{CUTADAPT_READS}-r_with_adapters", f"{CUTADAPT_READS}-r_processed")
+    if adapter_pct is not None:
+        out["adapter_pct"] = adapter_pct
+    assigned, total = (_number(metrics.get(f"{FEATURECOUNTS}-{k}")) for k in ("assigned", "total"))
+    if assigned is not None and total:
+        out["assigned_pct"] = round(assigned / total * 100, 4)
 
     aligned = _exact_count(metrics.get(_QUALIMAP_ALIGNED))
     if aligned is not None:

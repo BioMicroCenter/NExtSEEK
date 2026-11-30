@@ -162,7 +162,9 @@ def test_provenance_attributes_are_not_applied_to_an_opted_out_output_row():
     aln = next(r for r in result.rows if r.sample_type == "A.ALN")
     assert "ReferenceGenome" not in aln.attributes
     assert "DESeqFile" not in aln.attributes
-    assert "Pipeline" not in aln.attributes
+    assert "PipelineVersion" not in aln.attributes
+    # Pipeline is the A.ALN rule's own attribute, not provenance spillover.
+    assert aln.attributes["Pipeline"].raw_key == "$pipeline.name"
 
 
 def test_a_multirun_sample_with_nothing_resolved_produces_no_d_seq_row_but_ships_a_parentless_child():
@@ -263,9 +265,11 @@ def test_a_multirun_samples_partial_parent_list_ships_as_is():
 
 def test_an_output_rules_own_attribute_wins_over_a_same_named_provenance_attribute():
     run = _run(software_versions={"star": "2.7.11a"})
+    run.outputs = [manifest.OutputRecord(path="star_salmon/CONTROL_REP1.markdup.sorted.bam",
+                                         bytes=1, sample="CONTROL_REP1")]
     result = mapper.apply(run, maps.load("rnaseq"))
     aln = next(r for r in result.rows if r.sample_type == "A.ALN")
-    assert aln.attributes["Software"].value == "2.7.11a"
+    assert aln.attributes["Software"].value == "STAR v2.7.11a"
     assert isinstance(aln.attributes["Software"].value, str)
 
 
@@ -282,9 +286,11 @@ def test_aln_software_reads_the_star_version_as_a_real_run_spells_it():
             "Workflow:\n"
             "  nf-core/rnaseq: v3.22.2\n")
     run = _run(software_versions=parsers.parse_software_versions(text))
+    run.outputs = [manifest.OutputRecord(path="star_salmon/CONTROL_REP1.markdup.sorted.bam",
+                                         bytes=1, sample="CONTROL_REP1")]
     result = mapper.apply(run, maps.load("rnaseq"))
     aln = next(r for r in result.rows if r.sample_type == "A.ALN")
-    assert aln.attributes["Software"].value == "2.7.11b"
+    assert aln.attributes["Software"].value == "STAR v2.7.11b"
 
 
 # --- Resolution 3: when a committed map rule and an approved rule both

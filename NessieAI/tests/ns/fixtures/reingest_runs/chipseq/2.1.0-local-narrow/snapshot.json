@@ -8,6 +8,7 @@
     "File_SecondaryData",
     "Link_PrimaryData",
     "Link_SecondaryData",
+    "Pipeline",
     "Software"
    ],
    "rows": 6,

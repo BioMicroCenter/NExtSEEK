@@ -305,6 +305,27 @@ def parse_sample_row(text: str, sample: str) -> dict[str, float | str]:
     return {}
 
 
+def parse_featurecounts_summary(text: str) -> dict[str, int]:
+    """featureCounts' `<sample>.featureCounts.txt.summary`: {"assigned": n, "total": t}.
+
+    The file is `Status<TAB><bam>` then one `<category><TAB><count>` row per category,
+    `Assigned` first and every `Unassigned_*` after; the total is their sum, as MultiQC's
+    featureCounts module takes it. {} when there is no Assigned row or nothing counted."""
+    counts: dict[str, int] = {}
+    for line in text.splitlines():
+        cells = line.rstrip("\n").split("\t")
+        if len(cells) < 2 or cells[0] == "Status":
+            continue
+        try:
+            counts[cells[0]] = int(cells[1])
+        except ValueError:
+            continue
+    total = sum(counts.values())
+    if "Assigned" not in counts or total <= 0:
+        return {}
+    return {"assigned": counts["Assigned"], "total": total}
+
+
 def parse_ataqv_metrics(text: str) -> dict[str, float | str]:
     """ataqv's JSON (a list of one run, or the run itself) -> its `metrics` scalars:
     `tss_enrichment` among them. The per-peak and per-fragment-length series are not scalars

@@ -34,7 +34,7 @@
         "SampleCreationDate": "@run_date",
         "Aligner": "$params.aligner",
         "Genome": "$params.genome",
-        "Software": "nf-core/methylseq"
+        "Software": "@aligner_software", "Pipeline": "$pipeline.name"
       }
     },
     {

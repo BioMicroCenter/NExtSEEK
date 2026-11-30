@@ -79,6 +79,10 @@ fixture that holds a run's MultiQC data), all under `NessieAI/tests/ns/reingest/
     `MappedPercent` falls back from STAR's to samtools' mapped share). Every
     entry of a list counts as claimed and as run-sourced.
   - `primary_data`, `include_provenance` — as in the schema.
+  - `note_losing_candidates` — default `true`: files a later candidate matched, which
+    lost to the row's own file, go to `File_SecondaryData` or "Also in run: ..." in
+    Notes. `false` leaves them off the row (still in the alternative-picks report);
+    rnaseq's A.GEX rules set it, so the pseudo-aligner's copy of each matrix is not noted.
 
   A `per_file` row takes a companion only when the companion's own
   glob-captured stem equals the row's stem (the same logic as `@file_stem`) and the
@@ -111,14 +115,17 @@ fixture that holds a run's MultiQC data), all under `NessieAI/tests/ns/reingest/
   `<namespace>-value`; `columns` names the only columns read, so a 35-column flagstat
   table yields the one a rule wants and nothing for the review queue. A replicate group's
   own rows (atacseq's merged-replicate `mrep` tables) become `RunManifest.group_metrics`,
-  which the group's merged row reads as its metrics.
+  which the group's merged row reads as its metrics. `mates` lists a paired run's two mate-row
+  suffixes, read 1 first (rnaseq's `multiqc_cutadapt.txt`: `["_1", "_2"]`), so each mate's
+  columns become `<namespace>-C@R1` and `@R2`; a single-end sample is read from its own row.
 - `sample_files` — per-sample QC files outside MultiQC's tables, by metric namespace, each
   a `glob` with `<sample>` for the sample's name (staged with `*` in its place) and a
   `reader`: `value` (a one-value custom-content `*_mqc.tsv`), `table` (a `Sample`-headed
-  table, read from the row named `<sample>` or `<sample>.<suffix>`) or `ataqv` (the JSON's
-  scalar metrics); `columns` as for module tables. chipseq reads its FRiP, peak count and
-  phantompeakqualtools coefficients this way, both maps their plotFingerprint metrics, and
-  atacseq ataqv's TSS enrichment.
+  table, read from the row named `<sample>` or `<sample>.<suffix>`), `ataqv` (the JSON's
+  scalar metrics) or `featurecounts_summary` (featureCounts' `.summary`: `assigned` and the
+  `total` of every category); `columns` as for module tables. chipseq reads its FRiP, peak
+  count and phantompeakqualtools coefficients this way, both maps their plotFingerprint
+  metrics, atacseq ataqv's TSS enrichment, and rnaseq featureCounts' assigned share.
 - `inventory_globs` — this map's own inventory patterns (see "Inventory" below).
   Each must start with `**/`; the stager lists the union of these across every map
   and `harvest.CORE_INVENTORY_GLOBS`.
@@ -194,7 +201,21 @@ pipeline module's `protocol_paragraph` (`pipelines/rnaseq.py`) or a generic one,
 by the parameters the map lists in `protocol_params` (only those the run set) and every
 tool version; reference files appear by file name only. `@pipeline_protocol` (the nf-co.re
 page of the release) is cited inside it. Outside a build `Protocol` stays blank. A.MSEQ
-has no `Protocol`.
+has no `Protocol`. Every map's A.ALN `Software` is `@aligner_software`: the row's own
+`Aligner` (the map's literal or `$params.aligner`, else the run's `aligner` param) with
+the version the run recorded, as `STAR v2.7.11b` or `BWA v0.7.18`, blank when the run
+recorded none. The maps that used to write the pipeline name there (chipseq, cutandrun,
+fastquorum, methylseq, oncoanalyser, rnadnavar, sarek) put it in A.ALN `Pipeline`
+(`$pipeline.name`), and so does rnaseq. rnaseq's A.GEX `Software` is `@file_software`: the tools behind
+the row's own file, read from the folder it was picked from, with the run's versions, in
+prod's `Tool vX; Tool vY` form (`STAR v2.7.11b; Salmon v1.10.3` for
+`star_salmon/<sample>/quant.sf`, `Salmon v1.10.3` for `salmon/<sample>/quant.sf`, plus
+`tximeta` on a merged Salmon or kallisto matrix). The mapper hands a token the row's
+primary file as `context["primary_path"]`. Each of rnaseq's eight merged matrices
+(`gene_counts`, `gene_counts_scaled`, `gene_counts_length_scaled`, `gene_lengths`,
+`gene_tpm`, `transcript_counts`, `transcript_lengths`, `transcript_tpm`) is its own per_run
+A.GEX rule, `Matrix` set to its kind and the aligner's folder before the pseudo-aligner's,
+as `gene_counts` always was; all but `gene_counts` are optional, since RSEM writes only four.
 
 A map's `from`/ref value can be wrong in a way no test catches: the contract
 test can confirm that a rule's *target* attribute exists on its sample type,

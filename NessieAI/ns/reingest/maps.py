@@ -160,6 +160,13 @@ class OutputRule(BaseModel):
     # set rather than silently receiving attributes that may not exist on
     # its sample type, which would break the upload at runtime.
     include_provenance: bool = False
+    # Whether the files this rule's later candidates matched, which lost to the row's
+    # own file, are named on the row (File_SecondaryData if the type has it and it is
+    # empty, else "Also in run: ..." in Notes). False drops them from the row; they are
+    # still in the run inventory, and still in the build's alternative-picks report.
+    # rnaseq's A.GEX rules turn it off: the pseudo-aligner's copy of each matrix is not
+    # a note the curator needs on every expression row.
+    note_losing_candidates: bool = True
     # The HOUSE assay this rule's samples belong to, by internal assay title
     # (`internal_assays.internal_assay_title`) -- e.g. "Genome Alignment" for
     # A.ALN, "Gene Expression Analysis" for A.GEX. A NAME, never an id: the
@@ -293,12 +300,18 @@ class ModuleTable(BaseModel):
     metric `<namespace>-value`.
 
     `columns`, when set, are the only columns read; the table's others never become
-    metrics (samtools flagstat writes some 35, of which a map wants one)."""
+    metrics (samtools flagstat writes some 35, of which a map wants one).
+
+    `mates`, when set, are the Sample suffixes of a paired run's two mate rows, read 1
+    first (MultiQC's cutadapt table names them `<sample>_1` and `<sample>_2`): each mate's
+    columns become `<namespace>-<column>@R1` and `@R2`, as folded general-stats columns
+    are. A sample with no mate rows (single-end) is read from its own row, unsuffixed."""
     model_config = ConfigDict(extra="forbid")
     namespace: str = Field(pattern=r"^[a-z][a-z0-9_]*$")
     suffix: str = ""
     shape: Literal["table", "bargraph"] = "table"
     columns: list[str] = Field(default_factory=list)
+    mates: list[str] = Field(default_factory=list, max_length=2)
 
 
 SAMPLE_PLACEHOLDER = "<sample>"
@@ -320,7 +333,7 @@ class SampleFile(BaseModel):
     `columns`, when set, are the only ones read."""
     model_config = ConfigDict(extra="forbid")
     glob: str
-    reader: Literal["value", "table", "ataqv"]
+    reader: Literal["value", "table", "ataqv", "featurecounts_summary"]
     columns: list[str] = Field(default_factory=list)
 
     @model_validator(mode="after")

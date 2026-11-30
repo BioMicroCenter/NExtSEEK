@@ -48,7 +48,7 @@
         "SampleCreationDate": "@run_date",
         "Aligner": "$params.aligner",
         "Genome": "$params.genome",
-        "Software": "nf-core/chipseq"
+        "Software": "@aligner_software", "Pipeline": "$pipeline.name"
       }
     },
     {

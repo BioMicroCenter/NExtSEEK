@@ -9,7 +9,7 @@
     "Link_PrimaryData",
     "Link_SecondaryData",
     "Name",
-    "Software"
+    "Pipeline"
    ],
    "rows": 4,
    "sample_type": "A.ALN"
