@@ -1,0 +1,60 @@
+{
+  "about": "Cases for run_param_choice_eval.py. Each names a cohort in groundtruth_cohorts.json (study + analysis), a question, and the parameter values a curator expects. 'verified' stays false until a person who knows the cohort has checked 'expected' and 'must_ask'; the eval reports unverified cases separately and never counts them in the headline.",
+  "pipeline": "rnaseq",
+  "cases": [
+    {
+      "id": "250605SHO",
+      "study": "250605SHO", "analysis": "A.GEX",
+      "question": "Which genes change between the treated and control samples?",
+      "expected": {"extra_salmon_quant_args": "--noLengthCorrection"},
+      "must_ask": [],
+      "verified": false,
+      "notes": "Suggested from the repo: the prep text calls it an oligo(dT)-primed UMI-based 3' RNA-Seq library, with no structured field saying so. Check whether with_umi and a UMI pattern belong in expected, or in must_ask if the read structure is not stated."
+    },
+    {
+      "id": "250409KAM",
+      "study": "250409KAM", "analysis": "A.GEX",
+      "question": "Which genes change between the treated and control samples?",
+      "expected": {},
+      "must_ask": [],
+      "verified": false,
+      "notes": "Fill in from the cohort's protocol: library kit, 3' or full-length, UMIs, spike-ins, rRNA depletion."
+    },
+    {
+      "id": "240709KAM",
+      "study": "240709KAM", "analysis": "A.GEX",
+      "question": "Which genes change between the treated and control samples?",
+      "expected": {},
+      "must_ask": [],
+      "verified": false,
+      "notes": "Fill in from the cohort's protocol."
+    },
+    {
+      "id": "231101GRI",
+      "study": "231101GRI", "analysis": "A.GEX",
+      "question": "Which genes change between the treated and control samples?",
+      "expected": {},
+      "must_ask": [],
+      "verified": false,
+      "notes": "Fill in from the cohort's protocol."
+    },
+    {
+      "id": "240910LAU",
+      "study": "240910LAU", "analysis": "A.GEX",
+      "question": "Which genes change between the treated and control samples?",
+      "expected": {},
+      "must_ask": [],
+      "verified": false,
+      "notes": "Its D.SEQ records carry no protocol reference, so the protocol-dependent silent parameters should be kept at default or asked about, never guessed. A useful negative case once expected is filled in."
+    },
+    {
+      "id": "240910LAU-isoforms",
+      "study": "240910LAU", "analysis": "A.GEX",
+      "question": "Which transcript isoforms change between the treated and control samples?",
+      "expected": {},
+      "must_ask": [],
+      "verified": false,
+      "notes": "Same cohort, a transcript-level question: checks the question moves isoform-related settings (Salmon bias models, StringTie) only when the library is full-length."
+    }
+  ]
+}

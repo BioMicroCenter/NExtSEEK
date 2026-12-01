@@ -268,7 +268,9 @@ def test_rnasplice_defaults_pass_the_pinned_schema():
 def _state(tmp_path):
     (tmp_path / "s.csv").write_text("sample\nA\n")
     return {"artifacts": {"samplesheet": str(tmp_path / "s.csv"), "base_dir": str(tmp_path)},
-            "pipeline_key": "rnaseq", "bundle_key": None}
+            "pipeline_key": "rnaseq", "bundle_key": None,
+            # choose_params ran and chose nothing: these tests are about the schema check.
+            "param_choice": {"pipeline_key": "rnaseq", "samplesheet": str(tmp_path / "s.csv"), "ok": False}}
 
 
 def _fake_check(bad_names):
@@ -392,7 +394,7 @@ def test_reference_flag_warnings_ride_along_without_blocking(monkeypatch, tmp_pa
 # --- :697/700's genome pop, not just partition the untouched merged dict. ---
 
 def test_a_setdefault_filled_data_driven_param_the_schema_rejects_warns_not_errors(monkeypatch, tmp_path):
-    """rnaseq's extra_salmon_quant_args is a real run_param target in the atlas:
+    """scrnaseq's protocol is a real run_param target in the atlas:
     :675 setdefaults it into agent_params from unanimous leaf evidence, so it was
     never in tool_input["params"]. The agent cannot drop it (re-sending a
     different value is rejected by check_run_params as a correction; re-sending
@@ -405,19 +407,19 @@ def test_a_setdefault_filled_data_driven_param_the_schema_rejects_warns_not_erro
 
     from chat_nextseek.pipeline import agent_tools
 
-    monkeypatch.setattr(agent_tools, "check_params", _fake_check({"extra_salmon_quant_args"}))
+    monkeypatch.setattr(agent_tools, "check_params", _fake_check({"protocol"}))
     monkeypatch.setattr(agent_tools, "check_reference_flags", lambda k, r, **kw: [])
 
     state = _state(tmp_path)
+    state["pipeline_key"] = "scrnaseq"
     state["data_driven_evidence"] = {
-        "leaf-1": {"extra_salmon_quant_args": {"value": "--noLengthCorrection",
-                                               "verdict": "corroborated"}},
+        "leaf-1": {"protocol": {"value": "10XV3", "verdict": "corroborated"}},
     }
 
     out = json.loads(agent_tools.tool_configure_run(
-        object(), state, {"pipeline_key": "rnaseq", "params": {}}, str(tmp_path)))
-    assert out["ok"] is True
-    assert any("extra_salmon_quant_args" in w for w in out["schema_check"]["curated_warnings"])
+        object(), state, {"pipeline_key": "scrnaseq", "params": {}}, str(tmp_path)))
+    assert out["ok"] is True, out
+    assert any("protocol" in w for w in out["schema_check"]["curated_warnings"])
 
 
 def test_a_resolved_genome_override_the_schema_rejects_warns_not_errors(monkeypatch, tmp_path):

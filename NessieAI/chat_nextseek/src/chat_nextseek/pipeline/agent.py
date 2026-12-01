@@ -2,11 +2,12 @@
 
 One BedrockClient.chat_with_tools conversation per session. The LLM picks the
 pipeline, judges data-type fit, builds cohorts, and asks the user when unsure.
-Six tools (select_pipeline, resolve_samples, write_samplesheet, configure_run,
-submit_to_luria, conclude) do the deterministic I/O; select_pipeline judges the
-pipeline from the cohort's own evidence, write_samplesheet builds the CSV
-(rejecting refs the agent didn't resolve), configure_run builds params.yml +
-launch.yml.
+Its tools (select_pipeline, resolve_samples, write_samplesheet, choose_params,
+configure_run, submit_to_luria, conclude) do the deterministic I/O; select_pipeline
+judges the pipeline from the cohort's own evidence, write_samplesheet builds the CSV
+(rejecting refs the agent didn't resolve), choose_params chooses the run's parameters
+from the same evidence (for a pipeline with a parameter menu), configure_run builds
+params.yml + launch.yml.
 
 Public surface (unchanged contract with the orchestrator):
 - is_active(session) -> bool
@@ -36,8 +37,9 @@ from ..seqera.catalog import catalog_for_prompt
 PIPELINE_AGENT_KEY = "pipeline_agent"
 # 12 covered the five-tool loop. select_pipeline consumes one more before
 # resolve_samples ever runs, and a 'fork' verdict spends a further round-trip
-# waiting for the user, so the old budget would run out mid-build.
-MAX_ITER = 13
+# waiting for the user, so the old budget would run out mid-build. choose_params, for a
+# pipeline with a parameter menu, takes one more between write_samplesheet and configure_run.
+MAX_ITER = 14
 CANCEL_TOKENS = {"cancel", "/cancel", "abort", "never mind", "drop", "drop it"}
 
 

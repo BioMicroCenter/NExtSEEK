@@ -1,0 +1,253 @@
+"""choose_params: the parameter-choice call, the menu check on its answer, and how configure_run
+applies it. No model is called: a stand-in client returns the answer under test."""
+import json
+from types import SimpleNamespace
+
+import pytest
+
+from chat_nextseek.pipeline import agent_tools as at
+from chat_nextseek.pipeline import param_choice as pc
+
+
+class _Client:
+    def __init__(self, answer):
+        self.answer = answer
+        self.calls = []
+
+    def chat(self, **kw):
+        self.calls.append(kw)
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return SimpleNamespace(content=self.answer if isinstance(self.answer, str) else json.dumps(self.answer))
+
+
+def _decide(answer, question="Which genes change between treated and control?"):
+    client = _Client(answer)
+    return pc.decide(client=client, model="m", budget=None, pipeline_key="rnaseq", payload="P",
+                     question=question), client
+
+
+THREE_PRIME = {
+    "changes": [{"param": "extra_salmon_quant_args", "value": "--noLengthCorrection",
+                 "reason": "QuantSeq 3' FWD reads only 3' ends", "evidence": "protocol: Lexogen QuantSeq 3' mRNA-Seq FWD"}],
+    "asks": [],
+    "summary": "3' tag library: no length correction.",
+}
+
+
+# --- the menu check on the model's answer ---
+
+def test_a_valid_change_is_kept_with_its_reason_and_evidence():
+    choice, client = _decide(THREE_PRIME)
+    assert choice.ok and choice.dropped == []
+    assert choice.changes == {"extra_salmon_quant_args": {
+        "value": "--noLengthCorrection", "reason": "QuantSeq 3' FWD reads only 3' ends",
+        "evidence": "protocol: Lexogen QuantSeq 3' mRNA-Seq FWD"}}
+    sent = client.calls[0]
+    assert sent["temperature"] == 0 and sent["messages"][0]["content"] == pc.SYSTEM_PROMPT
+    assert "Which genes change" in sent["messages"][1]["content"]
+
+
+def test_values_arrive_in_the_menus_type():
+    choice, _ = _decide({"changes": [
+        {"param": "pseudo_aligner_kmer_size", "value": "23", "reason": "50 bp reads", "evidence": "F_bp 50"},
+        {"param": "skip_preseq", "value": "false", "reason": "low input", "evidence": "protocol"},
+    ], "asks": []})
+    assert choice.changes["pseudo_aligner_kmer_size"]["value"] == 23
+    assert choice.changes["skip_preseq"]["value"] is False
+
+
+@pytest.mark.parametrize("item,why", [
+    ({"param": "bowtie_mode", "value": True, "reason": "x"}, "not in the rnaseq menu"),
+    ({"param": "trimmer", "value": "cutadapt", "reason": "x"}, "must be one of"),
+    ({"param": "additional_fasta", "value": "/net/ercc.fa", "reason": "ERCC"}, "only the user can give"),
+    ({"param": "remove_ribo_rna", "value": True, "reason": ""}, "no reason"),
+])
+def test_an_invalid_change_is_dropped_and_reported(item, why):
+    choice, _ = _decide({"changes": [item], "asks": []})
+    assert choice.ok and choice.changes == {}
+    assert len(choice.dropped) == 1 and why in choice.dropped[0]
+
+
+def test_restating_a_default_is_not_a_change():
+    choice, _ = _decide({"changes": [{"param": "aligner", "value": "star_salmon", "reason": "standard"}], "asks": []})
+    assert choice.changes == {} and choice.dropped == []
+
+
+def test_asks_are_kept_and_an_ask_about_an_unknown_param_dropped():
+    choice, _ = _decide({"changes": [], "asks": [
+        {"param": "additional_fasta", "question": "Where is the ERCC FASTA on Luria?", "why": "ERCC in protocol"},
+        {"param": "nonsense", "question": "?", "why": ""},
+        {"param": None, "question": "Is the UMI 6 or 8 nt?", "why": "protocol says UMI"},
+    ]})
+    assert [a["param"] for a in choice.asks] == ["additional_fasta", None]
+    assert any("nonsense" in d for d in choice.dropped)
+
+
+@pytest.mark.parametrize("answer,error", [
+    ("not json at all", "usable JSON"),
+    ({"changes": "x", "asks": []}, "must both be lists"),
+    ({"changes": [{"param": "skip_qc", "value": True, "reason": "r"}] * (pc.MAX_CHANGES + 1), "asks": []},
+     "not a choice"),
+    (RuntimeError("503"), "model call failed"),
+])
+def test_a_failure_degrades_and_never_raises(answer, error):
+    choice, _ = _decide(answer)
+    assert choice.ok is False and error in choice.error and choice.changes == {}
+
+
+def test_a_fenced_answer_still_parses():
+    choice, _ = _decide("```json\n" + json.dumps(THREE_PRIME) + "\n```")
+    assert "extra_salmon_quant_args" in choice.changes
+
+
+def test_payload_puts_menu_then_digest_then_run():
+    digest = {"n_uids": 2, "protocol_text_status": {"n_failed": 1, "n_protocols": 1, "failure_reasons": ["404"]}}
+    facts = pc.run_facts([{"sample": "D.SEQ-1", "fastq_1": "a", "fastq_2": ""},
+                          {"sample": "D.SEQ-2", "fastq_1": "b", "fastq_2": ""}])
+    payload = pc.build_payload("rnaseq", digest, facts)
+    assert payload.index("## PARAMETER MENU") < payload.index("## SAMPLE DIGEST") < payload.index("## RUN")
+    assert pc.UNAVAILABLE_ADVICE in payload           # its own advice, not selection's fork advice
+    assert "return each candidate as a fork" not in payload
+    assert facts == {"n_samples": 2, "n_rows": 2, "read_layout": {"paired_end_rows": 0, "single_end_rows": 2}}
+
+
+# --- the tool, and configure_run applying its answer ---
+
+def _sheet(tmp_path, rows=("D.SEQ-1", "D.SEQ-2")):
+    sheet = tmp_path / "samplesheet.csv"
+    sheet.write_text("sample,fastq_1,fastq_2,strandedness\n" + "".join(f"{r},,,auto\n" for r in rows))
+    return sheet
+
+
+def _state(tmp_path, **extra):
+    sheet = _sheet(tmp_path)
+    return {"pipeline_key": "rnaseq", "bundle_key": "GRCm39", "messages": [{"role": "user", "content": "go"}],
+            "artifacts": {"samplesheet": str(sheet), "base_dir": str(tmp_path)}, **extra}
+
+
+class _Cfg:
+    LOG_DIR = "/tmp"
+
+    def __init__(self, answer):
+        self.client = _Client(answer)
+
+    def get_agent_model(self, key):
+        assert key == "pipeline_agent"
+        return self.client, "m", None
+
+
+@pytest.fixture
+def digest(monkeypatch):
+    seen = {}
+
+    def fake(config, uids, **kw):
+        seen["uids"] = uids
+        return {"n_uids": len(uids), "protocols": {"P1": {"attachments": [{"text": "Lexogen QuantSeq FWD"}]}}}
+    monkeypatch.setattr(at, "build_sample_digest", fake)
+    return seen
+
+
+@pytest.fixture
+def hermetic_schema(monkeypatch):
+    monkeypatch.setattr(at, "check_params", lambda *a, **k: ([], None))
+    monkeypatch.setattr(at, "check_reference_flags", lambda *a, **k: [])
+    monkeypatch.setattr(at, "missing_required", lambda *a, **k: ([], None))
+
+
+def test_choose_params_profiles_the_runs_own_samples(tmp_path, digest):
+    state = _state(tmp_path)
+    cfg = _Cfg(THREE_PRIME)
+    out = json.loads(at.tool_choose_params(cfg, state, {"question": "which genes change?"}))
+    assert out["ok"] is True and out["status"] == "chosen"
+    assert digest["uids"] == ["D.SEQ-1", "D.SEQ-2"]
+    assert out["changes"] == [{"param": "extra_salmon_quant_args", "value": "--noLengthCorrection", "default": "",
+                               "reason": THREE_PRIME["changes"][0]["reason"],
+                               "evidence": THREE_PRIME["changes"][0]["evidence"]}]
+    assert "Lexogen QuantSeq FWD" in cfg.client.calls[0]["messages"][1]["content"]
+    assert state["param_choice"]["samplesheet"] == state["artifacts"]["samplesheet"]
+
+
+def test_choose_params_needs_the_question_and_a_samplesheet(tmp_path):
+    assert json.loads(at.tool_choose_params(_Cfg({}), _state(tmp_path), {}))["ok"] is False
+    state = _state(tmp_path)
+    state["artifacts"].pop("samplesheet")
+    assert "write_samplesheet" in json.loads(at.tool_choose_params(_Cfg({}), state, {"question": "q"}))["error"]
+
+
+def test_choose_params_refuses_a_pipeline_without_a_menu(tmp_path):
+    state = _state(tmp_path, pipeline_key="sarek")
+    out = json.loads(at.tool_choose_params(_Cfg({}), state, {"question": "q"}))
+    assert out["ok"] is False and "no parameter menu" in out["error"]
+
+
+def test_a_failed_profile_leaves_the_defaults(tmp_path, monkeypatch):
+    def boom(config, uids, **kw):
+        raise at.DigestError("metadata fetch failed")
+    monkeypatch.setattr(at, "build_sample_digest", boom)
+    state = _state(tmp_path)
+    out = json.loads(at.tool_choose_params(_Cfg(THREE_PRIME), state, {"question": "q"}))
+    assert out["ok"] is True and out["status"] == "unavailable" and "metadata fetch failed" in out["reason"]
+    assert state["param_choice"]["ok"] is False
+
+
+def test_configure_run_refuses_until_choose_params_has_run(tmp_path, hermetic_schema):
+    out = json.loads(at.tool_configure_run(_Cfg({}), _state(tmp_path), {"pipeline_key": "rnaseq"}, str(tmp_path)))
+    assert out["ok"] is False and "choose_params" in out["error"]
+
+
+def test_configure_run_applies_the_chosen_changes_and_reports_them(tmp_path, digest, hermetic_schema):
+    state = _state(tmp_path)
+    at.tool_choose_params(_Cfg(THREE_PRIME), state, {"question": "q"})
+    out = json.loads(at.tool_configure_run(_Cfg({}), state, {"pipeline_key": "rnaseq", "params": {}}, str(tmp_path)))
+    assert out["ok"] is True, out
+    assert out["resolved_params"]["extra_salmon_quant_args"] == "--noLengthCorrection"
+    assert out["param_changes"][0]["param"] == "extra_salmon_quant_args"
+    assert "noLengthCorrection" in (tmp_path / "params.yml").read_text()
+
+
+def test_a_value_the_agent_sends_wins_and_is_reported(tmp_path, digest, hermetic_schema):
+    state = _state(tmp_path)
+    at.tool_choose_params(_Cfg(THREE_PRIME), state, {"question": "q"})
+    out = json.loads(at.tool_configure_run(_Cfg({}), state, {
+        "pipeline_key": "rnaseq", "params": {"extra_salmon_quant_args": ""}}, str(tmp_path)))
+    assert out["ok"] is True, out
+    assert out["resolved_params"]["extra_salmon_quant_args"] == ""
+    assert out["param_changes_overridden"] == [
+        {"param": "extra_salmon_quant_args", "chosen": "--noLengthCorrection", "sent": ""}]
+
+
+def test_open_questions_hold_configure_run_until_the_user_replies(tmp_path, digest, hermetic_schema):
+    state = _state(tmp_path)
+    ask = {"changes": [], "asks": [{"param": "additional_fasta", "question": "Where is the ERCC FASTA?",
+                                    "why": "ERCC spike-ins in the protocol"}]}
+    out = json.loads(at.tool_choose_params(_Cfg(ask), state, {"question": "q"}))
+    assert out["asks"] and "STOP" in out["message"]
+    held = json.loads(at.tool_configure_run(_Cfg({}), state, {"pipeline_key": "rnaseq"}, str(tmp_path)))
+    assert held["ok"] is False and held["needs_user_input"] == ["additional_fasta"]
+    assert "ERCC FASTA" in held["ask_the_user"]
+    state["messages"].append({"role": "user", "content": "skip the spike-ins"})
+    out = json.loads(at.tool_configure_run(_Cfg({}), state, {"pipeline_key": "rnaseq"}, str(tmp_path)))
+    assert out["ok"] is True, out
+
+
+def test_a_rebuilt_samplesheet_needs_a_new_choice(tmp_path, digest, hermetic_schema):
+    state = _state(tmp_path)
+    at.tool_choose_params(_Cfg(THREE_PRIME), state, {"question": "q"})
+    rebuilt = tmp_path / "rebuilt"
+    rebuilt.mkdir()
+    state["artifacts"]["samplesheet"] = str(_sheet(rebuilt))
+    out = json.loads(at.tool_configure_run(_Cfg({}), state, {"pipeline_key": "rnaseq"}, str(tmp_path)))
+    assert out["ok"] is False and "choose_params" in out["error"]
+
+
+def test_resolve_samples_points_a_menu_pipeline_at_choose_params(monkeypatch):
+    monkeypatch.setattr(at, "fetch_reporter_metadata", lambda config, uids: {"ok": True, "uids": list(uids)})
+    monkeypatch.setattr(at, "annotate_metadata_with_sampletypes", lambda config, raw: raw)
+    monkeypatch.setattr(at, "enumerate_lineage_leaves", lambda annotated, accepted_types=None: [
+        {"uid": "D.SEQ-1", "sample_type": "D.SEQ", "assay": "", "source_uid": "D.SEQ-1", "metadata": {}}])
+    monkeypatch.setattr(at, "build_metadata_summary", lambda x: {"by_sample_type": {}, "_uid_index": {}})
+    monkeypatch.setattr(at, "filter_summary_to_sequencing_lineage", lambda s: s)
+    out = json.loads(at.tool_resolve_samples(SimpleNamespace(LOG_DIR="/tmp"), {}, {},
+                                             {"kind": "explicit_uids", "uids": ["D.SEQ-1"]}, "rnaseq"))
+    assert out["parameter_choice"] == "choose_params"

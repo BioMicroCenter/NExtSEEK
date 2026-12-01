@@ -213,14 +213,6 @@ def test_evaluate_leaf_uses_the_shipped_atlas():
     assert evaluate_leaf("ampliseq", signals) == {}   # no atlas entry -> no params
 
 
-def test_evaluate_leaf_rnaseq_defaults_to_length_correction_without_prep_text():
-    """rnaseq carries one data-driven param; silence must land on the standard-library default."""
-    signals = {"SequencingType": "RNA-Seq", "Name": "X-GEX", "__protocol_text__": ""}
-    out = evaluate_leaf("rnaseq", signals)
-    assert out["extra_salmon_quant_args"]["verdict"] == "defaulted"
-    assert out["extra_salmon_quant_args"]["value"] == ""
-
-
 def test_verdict_conflict_value_is_the_primarys_vote():
     signals = {"SequencingType": "RNA-Seq", "Name": "PATIENT7_WES_L001", "File_PrimaryData": ""}
     out = evaluate_data_driven_param(_SEQ_TYPE_SPEC, signals)
@@ -436,36 +428,6 @@ def test_smrnaseq_adapter_overrides_for_qiaseq():
 def test_shipped_param_atlas_still_loads_clean_with_new_entries(recwarn):
     load_param_atlas()
     assert not [w for w in recwarn.list if issubclass(w.category, UserWarning)]
-
-
-def test_rnaseq_length_correction_derives_from_quantseq_protocol_text():
-    spec = data_driven_params("rnaseq")["extra_salmon_quant_args"]
-    out = evaluate_data_driven_param(spec, {"__protocol_text__": "Lexogen QuantSeq 3' mRNA-Seq FWD"})
-    assert out["value"] == "--noLengthCorrection"
-
-
-def test_rnaseq_length_correction_derives_from_three_prime_prep_prose():
-    """The 250605SHO shape: the 3' fact lives only in the prep text, no structured field."""
-    spec = data_driven_params("rnaseq")["extra_salmon_quant_args"]
-    out = evaluate_data_driven_param(
-        spec, {"__protocol_text__": "oligo(dT)-primed UMI-based 3' RNA-Seq library"})
-    assert out["value"] == "--noLengthCorrection"
-
-
-def test_rnaseq_length_correction_defaults_off_for_standard_polya_library():
-    spec = data_driven_params("rnaseq")["extra_salmon_quant_args"]
-    out = evaluate_data_driven_param(
-        spec, {"__protocol_text__": "TruSeq Stranded mRNA, poly-A selected", "ExpressionKit": ""})
-    assert out["verdict"] == "defaulted"
-    assert out["value"] == ""
-
-
-def test_rnaseq_length_correction_is_in_the_curated_param_menu():
-    """A run_param the atlas targets must exist in the menu, or configure_run cannot emit it."""
-    from chat_nextseek.seqera.pipeline_params import load_pipeline_context
-    menu = load_pipeline_context("rnaseq")["params"]
-    assert "extra_salmon_quant_args" in menu
-    assert menu["extra_salmon_quant_args"]["default"] == ""
 
 
 # --- detect_only params, and a defaulted verdict is not evidence (Task 8) ---
@@ -811,3 +773,14 @@ def test_abstain_when_is_only_for_a_run_param_with_markers(tmp_path):
         _load_one(tmp_path, _bool_spec(abstain_when={"signal": "Name", "markers": []}))
     with pytest.raises(ParamAtlasError, match="abstain_when"):
         _load_one(tmp_path, _spec(abstain_when={"signal": "Name", "markers": ["input"]}))
+
+
+def test_a_pipeline_with_a_parameter_menu_has_no_settings_rules():
+    """rnaseq's parameters are chosen by the parameter-choice call from its menu
+    (seqera/param_menus/); a rule here would decide the same parameter a second way."""
+    from chat_nextseek.seqera.param_menu import menu_pipelines
+    atlas = load_param_atlas()
+    assert "rnaseq" in menu_pipelines()
+    for key in menu_pipelines():
+        assert data_driven_params(key) == {}, key
+        assert key not in atlas["pipelines"], key

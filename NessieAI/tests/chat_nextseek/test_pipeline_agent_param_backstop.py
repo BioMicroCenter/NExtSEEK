@@ -222,39 +222,6 @@ def test_prompt_warns_that_umi_discard_read_is_paired_end_only():
     assert "single-end" in txt
 
 
-def test_configure_run_writes_no_length_correction_for_a_three_prime_cohort(tmp_path):
-    """End-to-end: a 3' DGE verdict must reach params.yml, not be lost to the menu default."""
-    state = {"resolved": {"uids": ["D.SEQ-1"], "accessions": []},
-             "accession_file_paths": {},
-             "artifacts": {"samplesheet": str(tmp_path / "samplesheet.csv"),
-                           "base_dir": str(tmp_path)},
-             "data_driven_evidence": {
-                 "D.SEQ-1": {"extra_salmon_quant_args": {
-                     "value": "--noLengthCorrection",
-                     "verdict": "derived_uncorroborated",
-                     "evidence": "__protocol_text__=--noLengthCorrection"}}}}
-    (tmp_path / "samplesheet.csv").write_text("sample,fastq_1,fastq_2,strandedness\n")
-    out = json.loads(at.tool_configure_run(_Cfg(), state,
-        {"pipeline_key": "rnaseq", "params": {}}, log_dir=str(tmp_path)))
-    assert out["ok"] is True, out
-    assert out["resolved_params"]["extra_salmon_quant_args"] == "--noLengthCorrection"
-
-
-def test_configure_run_leaves_length_correction_on_for_a_standard_cohort(tmp_path):
-    state = {"resolved": {"uids": ["D.SEQ-1"], "accessions": []},
-             "accession_file_paths": {},
-             "artifacts": {"samplesheet": str(tmp_path / "samplesheet.csv"),
-                           "base_dir": str(tmp_path)},
-             "data_driven_evidence": {
-                 "D.SEQ-1": {"extra_salmon_quant_args": {
-                     "value": "", "verdict": "defaulted", "evidence": "no signal"}}}}
-    (tmp_path / "samplesheet.csv").write_text("sample,fastq_1,fastq_2,strandedness\n")
-    out = json.loads(at.tool_configure_run(_Cfg(), state,
-        {"pipeline_key": "rnaseq", "params": {}}, log_dir=str(tmp_path)))
-    assert out["ok"] is True, out
-    assert out["resolved_params"].get("extra_salmon_quant_args", "") == ""
-
-
 def test_resolve_rnaseq_rows_carry_no_protocol_text(monkeypatch):
     big = "methods text " * 500
     monkeypatch.setattr(at, "gather_protocol_text",

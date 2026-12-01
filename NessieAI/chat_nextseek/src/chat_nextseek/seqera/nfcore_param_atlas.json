@@ -33,49 +33,6 @@
         }
       }
     },
-    "rnaseq": {
-      "params": {
-        "extra_salmon_quant_args": {
-          "target": "run_param",
-          "scope": "sample",
-          "allowed": ["--noLengthCorrection", ""],
-          "on_absent": "use_default",
-          "default": "",
-          "derive_from": {
-            "signal": "__protocol_text__",
-            "map": {
-              "--noLengthCorrection": [
-                "quantseq", "quant-seq", "lexogen",
-                "brb-seq", "brbseq", "mars-seq", "marsseq", "tag-seq", "tagseq",
-                "3' dge", "3'dge", "3’ dge", "3’dge",
-                "digital gene expression",
-                "3' rna-seq", "3' rna seq", "3’ rna-seq", "3’ rna seq",
-                "3' mrna-seq", "3' mrna seq", "3’ mrna-seq", "3’ mrna seq"
-              ]
-            }
-          },
-          "corroborate_with": [
-            {
-              "signal": "ExpressionKit",
-              "--noLengthCorrection_markers": ["quantseq", "quant-seq", "lexogen", "brb-seq", "mars-seq"]
-            },
-            {
-              "signal": "LibrarySelection",
-              "--noLengthCorrection_markers": ["3' dge", "3’ dge", "quantseq", "tag-seq", "digital gene expression"]
-            },
-            {
-              "signal": "Name",
-              "--noLengthCorrection_markers": ["quantseq", "3pdge", "3dge", "tagseq"]
-            }
-          ],
-          "ask": {
-            "definition": "Whether salmon should skip transcript-length correction. A 3' DGE / tag-counting library (QuantSeq, BRB-seq, MARS-seq) sequences only the 3' end, so a transcript's length says nothing about how many reads it should get, and correcting for it biases every fold change. A standard full-length library needs the correction.",
-            "on_conflict": "The prep protocol and the kit/library fields disagree about whether this is a 3' tag-counting library or a standard full-length RNA library. Which was prepped?",
-            "on_absent": "not used — rnaseq assumes a standard full-length library and applies length correction"
-          }
-        }
-      }
-    },
     "scrnaseq": {
       "params": {
         "protocol": {

@@ -68,6 +68,48 @@ class PayloadTooLargeError(Exception):
     """The assembled payload exceeds the ceiling. Never truncate silently."""
 
 
+#: What the selection call is told to do when protocol text is missing. The parameter-choice
+#: call (param_choice.py) passes its own advice instead: it has no pipelines to fork between.
+SELECTION_UNAVAILABLE_ADVICE = (
+    "When the right pipeline depends on how the library was built (for example rnaseq "
+    "for one sample per library, scrnaseq for barcoded pools), return each candidate as "
+    "a fork instead of choosing one, and say in your reasoning that the protocol text "
+    "was unavailable."
+)
+
+
+def render_digest(digest: dict[str, Any], *, unavailable_advice: str = SELECTION_UNAVAILABLE_ADVICE) -> str:
+    """The SAMPLE DIGEST section: a plain-text notice when protocol text is missing, then the digest."""
+    header = "## SAMPLE DIGEST\n"
+    notice = ""
+    status = digest.get("protocol_text_status") if isinstance(digest, dict) else None
+    if status and status.get("n_failed"):
+        # Same rationale as the docs/schema sections' notices: a failure
+        # recorded only in the per-attachment "extraction" field, deep in
+        # the JSON body, is invisible in practice. Put it up front, in plain
+        # text. Titles and filenames are no evidence. Nor is the D.SEQ
+        # metadata, for how the library was built: cohort 241219BRY is pooled
+        # prime-seq (owner ruling 2026-10-27, SOP 65: barcoded at reverse
+        # transcription, 48 samples per pool) and its metadata reads as plain
+        # polyA RNA-Seq, so a metadata-only pick sent it to rnaseq. When the
+        # pick depends on the prep, the honest answer is a fork the user settles.
+        reasons = ", ".join(status.get("failure_reasons") or []) or "unknown reason"
+        lines = [
+            f"PROTOCOL TEXT UNAVAILABLE for {status['n_failed']} of {status['n_protocols']} "
+            f"protocols ({reasons}).",
+            "Do not infer the library preparation from protocol titles or filenames.",
+            "The D.SEQ metadata (LibraryStrategy, LibrarySource, LibrarySelection, "
+            "SequencingType, the F_bp/R_bp read geometry) still shows the molecule, the read "
+            "layout and the species, but it cannot show how the library was built. A plate-based "
+            "3' method that barcodes each sample at reverse transcription and pools them "
+            "(prime-seq, BRB-seq and similar) is recorded exactly like ordinary polyA RNA-Seq, "
+            "yet each FASTQ then holds many samples.",
+            unavailable_advice,
+        ]
+        notice = "\n".join(lines) + "\n"
+    return header + notice + json.dumps(digest, indent=1)
+
+
 @dataclass
 class SelectionContext:
     atlas: dict[str, Any]
@@ -81,37 +123,7 @@ class SelectionContext:
         return "## PIPELINE ATLAS\n" + json.dumps(self.atlas, indent=1)
 
     def _digest_text(self) -> str:
-        header = "## SAMPLE DIGEST\n"
-        notice = ""
-        status = self.digest.get("protocol_text_status") if isinstance(self.digest, dict) else None
-        if status and status.get("n_failed"):
-            # Same rationale as the docs/schema sections' notices: a failure
-            # recorded only in the per-attachment "extraction" field, deep in
-            # the JSON body, is invisible in practice. Put it up front, in plain
-            # text. Titles and filenames are no evidence. Nor is the D.SEQ
-            # metadata, for how the library was built: cohort 241219BRY is pooled
-            # prime-seq (owner ruling 2026-10-27, SOP 65: barcoded at reverse
-            # transcription, 48 samples per pool) and its metadata reads as plain
-            # polyA RNA-Seq, so a metadata-only pick sent it to rnaseq. When the
-            # pick depends on the prep, the honest answer is a fork the user settles.
-            reasons = ", ".join(status.get("failure_reasons") or []) or "unknown reason"
-            lines = [
-                f"PROTOCOL TEXT UNAVAILABLE for {status['n_failed']} of {status['n_protocols']} "
-                f"protocols ({reasons}).",
-                "Do not infer the library preparation from protocol titles or filenames.",
-                "The D.SEQ metadata (LibraryStrategy, LibrarySource, LibrarySelection, "
-                "SequencingType, the F_bp/R_bp read geometry) still shows the molecule, the read "
-                "layout and the species, but it cannot show how the library was built. A plate-based "
-                "3' method that barcodes each sample at reverse transcription and pools them "
-                "(prime-seq, BRB-seq and similar) is recorded exactly like ordinary polyA RNA-Seq, "
-                "yet each FASTQ then holds many samples.",
-                "When the right pipeline depends on how the library was built (for example rnaseq "
-                "for one sample per library, scrnaseq for barcoded pools), return each candidate as "
-                "a fork instead of choosing one, and say in your reasoning that the protocol text "
-                "was unavailable.",
-            ]
-            notice = "\n".join(lines) + "\n"
-        return header + notice + json.dumps(self.digest, indent=1)
+        return render_digest(self.digest)
 
     def _docs_text(self) -> str:
         body = {"fetched": self.docs, "failed": self.docs_fetch_failed}

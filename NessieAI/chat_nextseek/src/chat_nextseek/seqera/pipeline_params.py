@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 from ..luria.run_script import has_local_luria_ref
+from .param_menu import coerce_value, menu_params
 
 _NFCORE_DIR = Path(__file__).resolve().parent.parent / "reports" / "templates" / "nfcore"
 
@@ -283,10 +284,11 @@ def refuse_shell_syntax(params: dict[str, Any]) -> None:
 
 
 def agent_param_names(pipeline_key: str) -> set[str]:
-    """The params the agent may send for a pipeline: its curated menu, its reference
-    resources and 'genome'."""
+    """The params the agent may send for a pipeline: its curated menu, its parameter menu
+    (seqera/param_menus/, when it has one), its reference resources and 'genome'."""
     ctx = load_pipeline_context(pipeline_key)
-    return set(ctx.get("params") or {}) | set(ctx.get("reference_resources") or []) | {"genome"}
+    return (set(ctx.get("params") or {}) | set(menu_params(pipeline_key))
+            | set(ctx.get("reference_resources") or []) | {"genome"})
 
 
 # nf-core/rnaseq 3.18.0 main.nf validateInputParameters stops at start for these UMI combinations (lines cited from the
@@ -307,8 +309,9 @@ def _cross_param_errors(params: dict[str, Any], pipeline_key: str) -> list[str]:
     if (not _on(params.get("skip_umi_extract"))
             and not str(params.get("umitools_bc_pattern") or "").strip()
             and not str(params.get("umitools_bc_pattern2") or "").strip()):
-        hint = " (or skip_umi_extract when the UMI is already in the read names)" \
-            if "skip_umi_extract" in agent_param_names(pipeline_key) else ""
+        sendable = agent_param_names(pipeline_key)
+        hint = (" (or umitools_bc_pattern2 for a UMI in read 2)" if "umitools_bc_pattern2" in sendable else "") + \
+            (" (or skip_umi_extract when the UMI is already in the read names)" if "skip_umi_extract" in sendable else "")
         errors.append("with_umi is set but umitools_bc_pattern is empty: UMI extraction needs a barcode pattern" + hint + ".")
     # main.nf:221-223
     if (params.get("umi_dedup_tool") == "umicollapse"
@@ -338,6 +341,7 @@ def build_run_params(
     incomplete params set.
     """
     menu = load_pipeline_context(pipeline_key).get("params") or {}
+    full_menu = menu_params(pipeline_key)
     allowed_keys = agent_param_names(pipeline_key)
 
     agent_params = dict(agent_params or {})
@@ -345,11 +349,20 @@ def build_run_params(
         agent_params.pop(k, None)
 
     errors: list[str] = []
-    for key, value in agent_params.items():
+    for key, value in list(agent_params.items()):
         if key not in allowed_keys:
             errors.append(f"unknown param {key!r} — not in the curated menu for {pipeline_key}.")
             continue
         spec = menu.get(key)
+        full_spec = full_menu.get(key)
+        if spec is None and full_spec is not None and full_spec.get("type") != "path":
+            # A parameter-menu entry the template does not carry: typed by the menu, so a model's
+            # "true" or "150" reaches params.yml as the boolean or number nf-schema expects.
+            value, why = coerce_value(full_spec, value)
+            if why:
+                errors.append(f"param {key!r} {why}.")
+                continue
+            agent_params[key] = value
         if spec and spec.get("type") == "enum" and value not in (spec.get("allowed") or []):
             errors.append(f"param {key!r} value {value!r} not allowed (choose from {spec.get('allowed')}).")
         elif value is not None and not isinstance(value, (str, bool, int, float)):

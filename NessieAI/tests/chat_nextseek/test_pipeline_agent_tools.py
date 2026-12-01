@@ -4,8 +4,8 @@ from chat_nextseek.pipeline.agent_tools import PIPELINE_TOOL_SCHEMAS
 
 def test_tool_schemas_have_anthropic_shape():
     names = {t["name"] for t in PIPELINE_TOOL_SCHEMAS}
-    assert names == {"select_pipeline", "resolve_samples", "write_samplesheet", "configure_run",
-                     "submit_to_tower", "conclude", "handoff"}
+    assert names == {"select_pipeline", "resolve_samples", "write_samplesheet", "choose_params",
+                     "configure_run", "submit_to_tower", "conclude", "handoff"}
     for t in PIPELINE_TOOL_SCHEMAS:
         assert set(t) == {"name", "description", "input_schema"}
         assert t["input_schema"]["type"] == "object"
@@ -291,8 +291,14 @@ def test_configure_run_requires_samplesheet_first():
     assert "samplesheet" in out["error"].lower()
 
 
+def _chosen_nothing(sheet) -> dict:
+    """choose_params ran for this samplesheet and chose nothing (rnaseq's configure_run needs it first)."""
+    return {"pipeline_key": "rnaseq", "samplesheet": str(sheet), "ok": False}
+
+
 def test_configure_run_rejects_bad_param():
-    state = {"artifacts": {"samplesheet": "/tmp/s.csv", "base_dir": "/tmp"}, "bundle_key": "GRCm39"}
+    state = {"artifacts": {"samplesheet": "/tmp/s.csv", "base_dir": "/tmp"}, "bundle_key": "GRCm39",
+             "param_choice": _chosen_nothing("/tmp/s.csv")}
     out = _json.loads(tool_configure_run(
         _Cfg(), state, {"pipeline_key": "rnaseq", "params": {"aligner": "bowtie"}}, "/tmp"))
     assert out["ok"] is False
@@ -311,7 +317,7 @@ def test_configure_run_emits_yamls_and_caches(monkeypatch, tmp_path):
 
     monkeypatch.setattr("chat_nextseek.pipeline.agent_tools.emit_luria_launch_artifacts", fake_emit_launch)
     state = {"artifacts": {"samplesheet": str(tmp_path / "s.csv"), "base_dir": str(tmp_path)},
-             "bundle_key": "GRCm39"}
+             "bundle_key": "GRCm39", "param_choice": _chosen_nothing(tmp_path / "s.csv")}
     out = _json.loads(tool_configure_run(
         _CfgTower(), state, {"pipeline_key": "rnaseq", "params": {"aligner": "hisat2"}}, str(tmp_path)))
     assert out["ok"] is True
@@ -337,7 +343,7 @@ def test_configure_run_genome_override_reselects_bundle(monkeypatch, tmp_path):
     monkeypatch.setattr("chat_nextseek.pipeline.agent_tools.emit_luria_launch_artifacts", fake_emit_launch)
     # detected bundle is mouse, but the user steers to human via a species name
     state = {"artifacts": {"samplesheet": str(tmp_path / "s.csv"), "base_dir": str(tmp_path)},
-             "bundle_key": "GRCm39"}
+             "bundle_key": "GRCm39", "param_choice": _chosen_nothing(tmp_path / "s.csv")}
     out = _json.loads(tool_configure_run(
         _CfgTower(), state, {"pipeline_key": "rnaseq", "params": {"genome": "human"}}, str(tmp_path)))
     assert out["ok"] is True
@@ -379,7 +385,7 @@ def test_configure_run_override_persists_bundle_across_calls(monkeypatch, tmp_pa
 
     monkeypatch.setattr("chat_nextseek.pipeline.agent_tools.emit_luria_launch_artifacts", fake_emit_launch)
     state = {"artifacts": {"samplesheet": str(tmp_path / "s.csv"), "base_dir": str(tmp_path)},
-             "bundle_key": "GRCm39"}
+             "bundle_key": "GRCm39", "param_choice": _chosen_nothing(tmp_path / "s.csv")}
     out1 = _json.loads(tool_configure_run(
         _CfgTower(), state, {"pipeline_key": "rnaseq", "params": {"genome": "human"}}, str(tmp_path)))
     assert out1["bundle_key"] == "GRCh38"
@@ -466,7 +472,7 @@ def test_configure_run_local_luria_without_tower(tmp_path):
     sheet = tmp_path / "samplesheet.csv"
     sheet.write_text("sample,fastq_1\nD.SEQ-1,/net/bmc/1.fastq.gz\n")
     state = {"artifacts": {"samplesheet": str(sheet), "base_dir": str(tmp_path)},
-             "bundle_key": "GRCm39", "pipeline_key": "rnaseq"}
+             "bundle_key": "GRCm39", "pipeline_key": "rnaseq", "param_choice": _chosen_nothing(sheet)}
     out = json.loads(at.tool_configure_run(
         Cfg(), state, {"pipeline_key": "rnaseq", "params": {}}, str(tmp_path)))
     assert out["ok"] is True
