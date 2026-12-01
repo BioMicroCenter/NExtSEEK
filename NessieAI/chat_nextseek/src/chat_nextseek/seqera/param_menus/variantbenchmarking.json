@@ -1,0 +1,211 @@
+{
+  "pipeline": "variantbenchmarking",
+  "revision": "1.6.1",
+  "source": "nf-core/variantbenchmarking 1.6.1 nextflow_schema.json and docs/usage.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's). truth_vcf and regions_bed are asked of the user by configure_run.",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them.",
+    "analysis, variant_type and truth_id have no default and the run stops without them: always set all three. Read them from the test VCFs' records (the A.VCF Software names the caller), the samples' names and types, and the protocol. One run scores one variant type and one analysis: a cohort mixing small-variant and structural-variant VCFs, or germline and somatic calls, is two runs, so ask which this run is.",
+    "The truth set (truth_vcf, regions_bed, truth_id) must be the same individual, and the same genome build and contig names, as the test VCFs. A truth set of another individual or build scores every call wrong without an error."
+  ],
+  "excluded": {
+    "reference genome files (Nessie sets these: the staged GATK GRCh38 bundle sarek calls on, with its fai; rtgtools builds its SDF on every run)": [
+      "genome", "fasta", "fai", "sdf", "dictionary", "igenomes_ignore", "igenomes_base"
+    ],
+    "asked of the user by configure_run (required_user_params)": [
+      "truth_vcf", "regions_bed"
+    ],
+    "liftover (not offered: its chain and rename files are not staged, so every test VCF, the truth set and the run must already share one build)": [
+      "liftover", "chain", "rename_chr"
+    ],
+    "bcftools filter expressions (their comparisons need quotes, <, >, & or |, which the launcher refuses)": [
+      "exclude_expression", "include_expression"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "version", "publish_dir_mode", "validate_params", "pipelines_testdata_base_path",
+      "test_data_base", "multiqc_config", "multiqc_logo", "multiqc_methods_description", "custom_config_version",
+      "custom_config_base", "config_profile_name", "config_profile_description", "config_profile_contact",
+      "config_profile_url", "trace_report_suffix", "help", "help_full", "show_hidden"
+    ]
+  },
+  "params": {
+    "analysis": {
+      "type": "enum", "allowed": [null, "germline", "somatic"], "default": null, "risk": "silent",
+      "does": "Whether the test VCFs are germline calls of one individual (scored against a germline truth set such as Genome in a Bottle) or somatic tumour-versus-normal calls (scored against a somatic truth set such as SEQC2). It picks the tools: hap.py for germline small variants, som.py for somatic. Required: unset, the run stops.",
+      "change_when": [
+        {"value": "germline", "when": "The VCFs come from germline callers: sarek's haplotypecaller, deepvariant, freebayes, strelka germline, manta germline, tiddit; or the record or protocol says germline.", "evidence": "A.VCF Software naming germline, haplotypecaller or deepvariant (also freebayes, tiddit); the sample is a reference individual such as NA12878"},
+        {"value": "somatic", "when": "The VCFs are tumour-versus-normal calls: mutect2, muse, strelka somatic, manta somatic; or the record or protocol says somatic.", "evidence": "A.VCF Software naming somatic, mutect2 or muse; a tumour/normal pair or a somatic reference sample (SEQC2, HCC1395) in the metadata"}
+      ],
+      "keep_default_when": "Never leave it unset. When the records name both germline and somatic callers, ask: \"These VCFs' records name both germline and somatic callers, and one run is one or the other. Are these germline calls or somatic (tumour versus normal) calls?\" When nothing says, ask: \"Nothing in these VCFs' records says whether they are germline calls or somatic (tumour versus normal) calls. Which are they?\""
+    },
+    "variant_type": {
+      "type": "enum", "allowed": [null, "small", "snv", "indel", "structural", "copynumber"], "default": null, "risk": "silent",
+      "does": "Which kind of variants the run scores, one kind per run: small (SNVs and indels together in one VCF), snv, indel, structural (large structural events) or copynumber. Required: unset, the run stops.",
+      "change_when": [
+        {"value": "small", "when": "Germline VCFs from small-variant callers, which hold SNVs and indels together (every sarek small-variant caller).", "evidence": "A.VCF Software naming haplotypecaller, deepvariant, freebayes, strelka or mutect2"},
+        {"value": "structural", "when": "VCFs from structural-variant callers.", "evidence": "A.VCF Software naming manta, tiddit, delly, lumpy, gridss, smoove, or structural variant"},
+        {"value": "snv", "when": "Somatic small-variant calls (mutect2, strelka somatic) scored with som.py and rtgtools, which score SNVs and indels separately: this run scores the SNVs and a second run with indel scores the indels. Alternatively keep small and add aardvark to method, which handles both together.", "evidence": "analysis somatic and a small-variant caller in the A.VCF Software"},
+        {"value": "indel", "when": "The second of the two somatic small-variant runs, or the question is about indel calling only.", "evidence": "analysis somatic, or the question"},
+        {"value": "copynumber", "when": "VCFs from copy-number callers (CNVkit, Control-FREEC, ASCAT in VCF form) and the truth set holds copy-number variants.", "evidence": "A.VCF Software naming a copy-number caller, the question"}
+      ],
+      "keep_default_when": "Never leave it unset. When the VCFs come from both small-variant and structural-variant callers, ask: \"These VCFs come from both small-variant callers and structural-variant callers, and one run scores one kind. Which should this run score: the small variants (SNVs and indels) or the structural variants?\" When nothing says, ask: \"Nothing in these VCFs' records says whether they hold small variants (SNVs and indels) or structural variants. Which do they hold?\""
+    },
+    "truth_id": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "The truth sample's id, used in every output name and as the sample read from the truth VCF (docs/usage.md: the sample name exactly as it appears in the truth VCF header; GIAB's benchmark VCFs name their sample by its HG id). The run stops without it when any of truvari, svanalyzer, happy, sompy, rtgtools or wittyer is in method. It must name the individual whose truth_vcf the user gives.",
+      "change_when": [
+        {"value": "HG001", "when": "The sequenced sample is Genome in a Bottle HG001.", "evidence": "the sample Name naming NA12878, GM12878 or HG001; corroborated by its Type or the protocol text naming NA12878 or HG001"},
+        {"value": "HG002", "when": "The sample is GIAB HG002 (Ashkenazi son).", "evidence": "Name naming NA24385, GM24385 or HG002; corroborated by Type or protocol text"},
+        {"value": "HG003", "when": "The sample is GIAB HG003 (Ashkenazi father).", "evidence": "Name naming NA24149, GM24149 or HG003; corroborated by Type or protocol text"},
+        {"value": "HG004", "when": "The sample is GIAB HG004 (Ashkenazi mother).", "evidence": "Name naming NA24143, GM24143 or HG004; corroborated by Type or protocol text"},
+        {"value": "HG005", "when": "The sample is GIAB HG005 (Han Chinese son).", "evidence": "Name naming NA24631, GM24631 or HG005; corroborated by Type or protocol text"},
+        {"value": "HG006", "when": "The sample is GIAB HG006 (Han Chinese father).", "evidence": "Name naming NA24694, GM24694 or HG006; corroborated by Type or protocol text"},
+        {"value": "HG007", "when": "The sample is GIAB HG007 (Han Chinese mother).", "evidence": "Name naming NA24695, GM24695 or HG007; corroborated by Type or protocol text"},
+        {"value": "SEQC2", "when": "Somatic calls of the SEQC2 reference tumour/normal pair (HCC1395 and HCC1395BL) scored against the SEQC2 somatic truth set, and the user's truth VCF names its sample SEQC2.", "evidence": "HCC1395 or SEQC2 in the sample names or protocol, analysis somatic"}
+      ],
+      "keep_default_when": "Never leave it unset. When the samples' records name more than one GIAB individual (or the libraries differ), ask: \"These samples' records name more than one Genome in a Bottle individual (or the libraries differ). Which individual's truth set should the calls be scored against?\" When nothing names one, ask: \"Nothing in these samples' records names a Genome in a Bottle individual (such as NA12878, which is HG001). Which truth sample is this, by the id you want in the outputs?\""
+    },
+    "method": {
+      "type": "string", "default": "truvari,svanalyzer,happy,rtgtools,wittyer,sompy,bndeval", "upstream_default": null, "risk": "fails",
+      "does": "Comma-separated list of benchmarking tools; each runs only for the variant types it serves. Germline small: happy, rtgtools (aardvark optional). Somatic small: sompy, rtgtools (SNVs and indels scored separately; aardvark handles both together). Structural: truvari, svanalyzer, wittyer, bndeval (BND only). Copy number: truvari, wittyer, rtgtools. Required by the pipeline. Never add concordance or intersect: they need no truth set and the reingest map rules their outputs out.",
+      "change_when": [
+        {"value": "happy,rtgtools,aardvark", "when": "Germline small variants and the user wants a third engine (PacBio aardvark), for example to compare engines or for long-read calls.", "evidence": "the question, or a long-read platform in the metadata"},
+        {"value": "aardvark,rtgtools", "when": "Somatic small variants kept as variant_type small (SNVs and indels in one run): som.py scores SNVs and indels only separately.", "evidence": "analysis somatic with variant_type small"},
+        {"value": "truvari,svanalyzer,wittyer", "when": "Structural variants without BND evaluation (bndeval needs svdecompose in sv_standardization unless the calls are already breakends).", "evidence": "variant_type structural, the question"},
+        {"value": "happy", "when": "The user wants hap.py results only (for example to compare with a published hap.py benchmark).", "evidence": "the question"}
+      ],
+      "keep_default_when": "Usually: the list already holds every tool for each variant type, and the pipeline runs only those that apply."
+    },
+    "happy_comparison_engine": {
+      "type": "enum", "allowed": ["default", "xcmp", "vcfeval"], "default": "default", "risk": "silent",
+      "does": "Engine hap.py uses to match test variants to the truth set: default is hap.py's own xcmp; vcfeval is RTG Tools' haplotype-aware matching, as the GA4GH small-variant benchmarking practice recommends. Germline small variants with happy only.",
+      "change_when": [
+        {"value": "vcfeval", "when": "The question asks for GA4GH best-practice benchmarking, or the numbers are to be compared with published GIAB or precisionFDA results (which use vcfeval matching). Matches complex variants represented differently in the test and truth VCFs.", "evidence": "the question (GA4GH, precisionFDA, best practice)"}
+      ],
+      "keep_default_when": "No such reason is given, or the run is somatic, structural or copy number (the engine is not used)."
+    },
+    "targets_bed": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "The assay's target-region BED (capture or panel intervals), so small-variant calls are scored only where the assay could call: hap.py/som.py -T (and rtgtools --bed-regions when high_conf is false and regions_bed is unset). No effect on structural or copy-number runs. Without it, exome or panel calls scored genome-wide count every truth variant outside the targets as missed, and recall collapses.",
+      "change_when": [
+        {"value": "ask", "when": "The calls come from exome or targeted-capture libraries and variant_type is small, snv or indel: ask \"These calls come from exome or targeted-capture libraries. Which BED file of the kit's target regions should the score be restricted to? Give its path on the cluster.\"", "evidence": "LibraryStrategy WXS, WES, exome, Targeted-Capture, Targeted Capture, capture or panel; corroborated by SequencingType WES, exome, capture or panel, or a capture kit in the protocol"}
+      ],
+      "keep_default_when": "Whole-genome calls (LibraryStrategy WGS): leave it unset."
+    },
+    "high_conf": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "For small variants: true treats regions_bed as the truth set's confident regions (hap.py/som.py -f, rtgtools --evaluation-regions: calls outside it are not counted as false positives); false treats it as a plain restriction region (-R, --bed-regions). No effect on structural or copy-number runs. nf-core recommends true with both regions_bed (the truth's confident BED) and targets_bed (the assay's targets) for exome or panel data.",
+      "change_when": [
+        {"value": false, "when": "The BED the user gave as regions_bed is not the truth set's confident regions but their own regions of interest to restrict the comparison to. Then do not also set targets_bed unless the user wants the two intersected.", "evidence": "the user's description of the regions_bed file"}
+      ],
+      "keep_default_when": "regions_bed is the truth set's confident-regions BED (GIAB *_benchmark.bed, the SEQC2 high-confidence BED), which is what configure_run asks for."
+    },
+    "ambiguous_beds": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "BED of ambiguous regions for som.py only (its false-positive BED): calls there are counted as ambiguous rather than as false positives.",
+      "change_when": [
+        {"value": "ask", "when": "Somatic small-variant runs with sompy and the truth set is released with an ambiguous or low-confidence regions file (as some somatic truth sets are): ask the user for it on Luria.", "evidence": "analysis somatic, the truth set named by the user"}
+      ]
+    },
+    "stratification_tsv": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "TSV listing stratification BED files (GIAB genome stratifications: GC content, low complexity, segmental duplications, difficult-to-map regions), so hap.py breaks precision and recall down by region type. Used with stratification_bed; hap.py only. Nothing is staged.",
+      "change_when": [
+        {"value": "ask", "when": "The question asks where the caller fails (by genomic context, difficult regions, GA4GH stratified metrics) and hap.py runs: ask for the stratification TSV on Luria, on the run's build.", "evidence": "the question"}
+      ]
+    },
+    "stratification_bed": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "Directory holding the stratification BED files that stratification_tsv lists.",
+      "change_when": [
+        {"value": "ask", "when": "stratification_tsv is given: ask for the folder of its BED files on Luria.", "evidence": "as for stratification_tsv"}
+      ]
+    },
+    "ensemble_truth": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Builds a truth set by majority rule from the test VCFs themselves (variants found by at least this many callers) and ignores any truth files given. Meant only for when no truth set exists.",
+      "change_when": [],
+      "keep_default_when": "Always in this launch: configure_run asks for a real truth_vcf and regions_bed, and an ensemble truth would silently replace them with the callers' own consensus."
+    },
+    "preprocess": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Comma-separated preprocessing applied to test and truth VCFs alike: split_multiallelic (bcftools norm -m), normalize (left-align), deduplicate, filter_contigs (drop contigs the truth set lacks). Unset, nothing is applied.",
+      "change_when": [
+        {"value": "normalize,deduplicate", "when": "Small-variant runs: indels written differently by the caller and the truth set otherwise fail to match (nf-core's own germline tests use this).", "evidence": "variant_type small, snv or indel"},
+        {"value": "split_multiallelic,normalize,deduplicate", "when": "GA4GH-style small-variant benchmarking, or the callers write multi-allelic records (freebayes, deepvariant).", "evidence": "the question, A.VCF Software"},
+        {"value": "normalize,deduplicate,filter_contigs", "when": "The test VCFs carry contigs the truth set has no claim on (alt, decoy, HLA or unplaced contigs of the GATK GRCh38 bundle sarek calls on).", "evidence": "the calls are sarek's on GATK.GRCh38, the truth set covers chr1-22 (and X)"}
+      ]
+    },
+    "sv_standardization": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Comma-separated structural-variant standardisation applied to test and truth: variantextractor (homogenises SVs into a common format), svync (reformats VCF headers), svdecompose (decomposes SVs into breakends; only with bndeval), svtk (GATK-SV standardize; only for delly, manta, lumpy, dragen, scramble, smoove, melt and wham, may produce BND calls). Structural runs only.",
+      "change_when": [
+        {"value": "svync", "when": "Structural runs whose VCF headers are malformed or lack SVTYPE/SVLEN declarations that svanalyzer and wittyer need.", "evidence": "variant_type structural, A.VCF Software"},
+        {"value": "variantextractor", "when": "Structural runs whose callers write SVs differently from the truth set (for example manta's or tiddit's BND-heavy output against a sequence-resolved truth set).", "evidence": "variant_type structural, A.VCF Software"},
+        {"value": "svdecompose", "when": "bndeval runs and the inputs are not already breakends.", "evidence": "method including bndeval"}
+      ]
+    },
+    "min_sv_size": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Structural runs only: smallest SV benchmarked (SURVIVOR filter); 0 keeps all.",
+      "change_when": [
+        {"value": 50, "when": "Structural runs against a GIAB SV truth set, which starts at 50 bp: smaller test calls would count as false positives.", "evidence": "variant_type structural, a GIAB SV truth set"}
+      ]
+    },
+    "max_sv_size": {
+      "type": "integer", "default": -1, "risk": "silent",
+      "does": "Structural runs only: largest SV benchmarked; -1 disables the limit.",
+      "change_when": [
+        {"value": 10000000, "when": "The user wants very large events (whole-arm, chromosome-scale) left out of the score, or the truth set stops at a size limit (use that limit).", "evidence": "the question or the truth set's description"}
+      ]
+    },
+    "min_allele_freq": {
+      "type": "number", "default": -1, "risk": "silent",
+      "does": "Structural runs only: lowest allele frequency of SVs benchmarked (SURVIVOR filter); -1 disables.",
+      "change_when": [
+        {"value": 0.1, "when": "The user wants low-frequency SV calls left out (for example subclonal somatic SVs below the assay's detection limit).", "evidence": "the question"}
+      ]
+    },
+    "min_num_reads": {
+      "type": "integer", "default": -1, "risk": "silent",
+      "does": "Structural runs only: fewest supporting reads an SV needs to be benchmarked (SURVIVOR filter); -1 disables.",
+      "change_when": [
+        {"value": 3, "when": "The user wants weakly supported SV calls left out of the score.", "evidence": "the question"}
+      ]
+    },
+    "enable_missing_genotypes": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Comma-separated: test, truth. By default records with missing or reference genotypes (./., ./0, 0/0) are removed from test and truth before scoring; listing a side keeps them.",
+      "change_when": [
+        {"value": "test", "when": "The test VCFs carry no real genotypes (GT ./. on every call, as some structural and somatic callers write), so the default filter would drop every call.", "evidence": "A.VCF Software, or the user reporting an empty or near-empty benchmark"}
+      ],
+      "keep_default_when": "Usually: missing genotypes after subsampling a multi-sample or somatic VCF should be filtered."
+    },
+    "skip_plots": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Comma-separated plots to skip: metrics (TP/FP/FN, precision-recall, F1), upset, svlength.",
+      "change_when": [
+        {"value": "upset,svlength", "when": "The user wants only the metric plots.", "evidence": "the question"}
+      ]
+    },
+    "skip_reports": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Comma-separated reports to skip: datavzrd, happy.",
+      "change_when": [
+        {"value": "datavzrd", "when": "The user does not want the interactive datavzrd report.", "evidence": "the question"}
+      ]
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "HG001 small variant benchmark", "when": "Name the report after the truth sample and variant type, or the study the calls belong to.", "evidence": "truth_id, variant_type, study in the metadata"}
+      ]
+    }
+  }
+}

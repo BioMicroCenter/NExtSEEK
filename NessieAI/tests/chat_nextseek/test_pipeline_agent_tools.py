@@ -1,6 +1,9 @@
 import pytest
 from chat_nextseek.pipeline.agent_tools import PIPELINE_TOOL_SCHEMAS
 
+# Their subject is another check; the parameter-choice gate is tested in test_param_choice.py.
+pytestmark = pytest.mark.usefixtures("params_already_chosen")
+
 
 def test_tool_schemas_have_anthropic_shape():
     names = {t["name"] for t in PIPELINE_TOOL_SCHEMAS}

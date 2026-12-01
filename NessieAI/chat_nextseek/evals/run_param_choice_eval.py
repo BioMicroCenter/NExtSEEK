@@ -1,25 +1,34 @@
 #!/usr/bin/env python3
-"""The parameter-choice eval: on real cohorts, does choose_params set the parameters a curator
-expects, and ask where it should?
+"""The parameter-choice eval: on real and test cohorts, does choose_params set the parameters a
+curator expects, and ask where it should?
 
-Each case in `param_choice_cases.json` names a cohort from `groundtruth_cohorts.json`, a question,
-the values a curator expects (`expected`) and the parameters it should ask about rather than set
-(`must_ask`). The eval builds each cohort's digest against the live instance, makes the same call
-production makes (`pipeline.param_choice.decide`, on the `pipeline_agent` model), and grades:
+Cases come from two places:
+
+  - `param_choice_cases.json`: hand-written cases. Each names a pipeline, a cohort (a
+    groundtruth cohort `STUDY::ANALYSIS` from `groundtruth_cohorts.json`, or a test cohort
+    `test::<name>` from `NessieAI/tests/pipeline_scenarios/test_cohorts.json`), a question, the
+    values a curator expects (`expected`) and the parameters it should ask about rather than set
+    (`must_ask`). A case counts only once a person has checked it and set `verified`.
+  - the owner-ruled pipeline-scenario stories (`NessieAI/tests/pipeline_scenarios/stories/`): every
+    ruled story with one acceptable pipeline, a built launch and `launch.must_match` settings becomes
+    a verified case. Parameters only the user can supply (the template's `required_user_params`) are
+    left out: configure_run asks for those, not choose_params. `--no-stories` skips them.
+
+The eval builds each cohort's digest against the live instance (a test cohort only on a stack it
+was uploaded to), makes the same call production makes (`pipeline.param_choice.decide`, on the
+`pipeline_agent` model), and grades:
 
   - an expected parameter is correct when the choice sets exactly that value; an expected value
-    equal to the menu default is correct when the choice leaves it alone;
+    equal to the menu default is correct when the choice leaves it alone; `{"includes": [...]}`
+    is correct when the comma-separated value contains each name;
   - a must_ask parameter is correct when the choice asks about it and does not set it;
   - every other change is listed for review, not counted against the run.
-
-Cases stay unverified until a person who knows the cohort fills in and checks `expected`; the
-summary reports verified and unverified cases separately and the headline counts verified ones only.
 
 It calls a model and reads production-shaped data, so it costs money and its outputs stay out of
 git (`demo-output-*/` is ignored). Run it in the app container:
 
-    docker compose exec -T nextseek uv run python /app/NessieAI/chat_nextseek/evals/run_param_choice_eval.py
-    docker compose exec -T nextseek uv run python /app/NessieAI/chat_nextseek/evals/run_param_choice_eval.py --case 250605SHO --repeats 3
+    docker compose exec -T nextseek uv run python /app/NessieAI/chat_nextseek/evals/run_param_choice_eval.py --dry-run
+    docker compose exec -T nextseek uv run python /app/NessieAI/chat_nextseek/evals/run_param_choice_eval.py --pipeline methylseq --repeats 3
 """
 from __future__ import annotations
 
@@ -30,35 +39,66 @@ import time
 from pathlib import Path
 from typing import Any
 
-from chat_nextseek.config import ChatConfig
-from chat_nextseek.pipeline import param_choice
-from chat_nextseek.pipeline.sample_digest import DigestError
-from chat_nextseek.seqera.param_menu import menu_params
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from demo_cohort_real import build_real_digest  # noqa: E402
-
 EVALS_DIR = Path(__file__).resolve().parent
+REPO = EVALS_DIR.parents[2]
+sys.path.insert(0, str(EVALS_DIR))
+if str(REPO) not in sys.path:
+    sys.path.insert(0, str(REPO))
+
+from chat_nextseek.pipeline import param_choice  # noqa: E402
+from chat_nextseek.seqera.param_menu import has_menu, menu_params  # noqa: E402
+from chat_nextseek.seqera.user_params import required_user_params  # noqa: E402
+
 CASES_PATH = EVALS_DIR / "param_choice_cases.json"
-GROUNDTRUTH_PATH = EVALS_DIR / "groundtruth_cohorts.json"
 DEFAULT_OUTPUT_DIR = EVALS_DIR / "demo-output-param-choice"
 
 #: The first N of a cohort's UIDs, sorted: the same cap the data-fit eval uses, for the same reason.
 SAMPLE_CAP = 10
 
 
-def _cohort_uids(groundtruth: list[dict], study: str, analysis: str) -> list[str]:
-    for cohort in groundtruth:
-        if cohort["study"] == study and cohort["analysis"] == analysis:
-            return sorted(cohort["uids"])[:SAMPLE_CAP]
-    raise KeyError(f"{study}::{analysis} is not in {GROUNDTRUTH_PATH.name}")
+def _stories():
+    from NessieAI.tests.pipeline_scenarios import stories
+    return stories
+
+
+def story_cases() -> list[dict[str, Any]]:
+    """A verified case per ruled story that pins launch settings on one menu pipeline."""
+    out = []
+    for story in _stories().load_stories():
+        must = (story.launch or {}).get("must_match") or {}
+        if not (story.ruled and story.launch.get("built") and must and len(story.acceptable) == 1
+                and len(story.acceptable[0]) == 1):
+            continue
+        pipeline = story.acceptable[0][0]
+        if not has_menu(pipeline):
+            continue
+        user_only = {s["name"] for s in required_user_params(pipeline)}
+        expected = {k: v for k, v in must.items() if k not in user_only}
+        if expected:
+            out.append({"id": f"story:{story.id}", "pipeline": pipeline, "cohort": story.cohort,
+                        "question": story.question, "expected": expected, "must_ask": [],
+                        "verified": True, "notes": f"owner-ruled story {story.id}"})
+    return out
+
+
+def cohort_uids(cohort: str) -> list[str]:
+    return sorted(_stories().cohort_uids(cohort))[:SAMPLE_CAP]
+
+
+def _matches(want: Any, got: Any) -> bool:
+    if isinstance(want, dict) and "includes" in want:
+        names = {x.strip() for x in str(got or "").split(",") if x.strip()}
+        return set(want["includes"]) <= names
+    if isinstance(want, str) and got is not None:
+        return str(got) == want      # a string-typed menu entry may hold "50" where a story says "50"
+    return got == want
 
 
 def grade(case: dict[str, Any], choice: param_choice.ParamChoice, defaults: dict[str, Any]) -> dict[str, Any]:
     checks = []
     for name, want in (case.get("expected") or {}).items():
         got = choice.changes.get(name, {}).get("value", defaults.get(name))
-        checks.append({"param": name, "kind": "expected", "want": want, "got": got, "ok": got == want})
+        checks.append({"param": name, "kind": "expected", "want": want, "got": got, "ok": _matches(want, got)})
     asked = {a.get("param") for a in choice.asks}
     for name in case.get("must_ask") or []:
         ok = name in asked and name not in choice.changes
@@ -78,34 +118,50 @@ def main() -> int:
     parser.add_argument("--cases", type=Path, default=CASES_PATH)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
     parser.add_argument("--case", action="append", default=None, help="Run only these case ids (repeatable).")
+    parser.add_argument("--pipeline", action="append", default=None, help="Run only these pipelines (repeatable).")
+    parser.add_argument("--no-stories", action="store_true", help="Leave out the owner-ruled story cases.")
+    parser.add_argument("--dry-run", action="store_true", help="List the cases and stop; no model calls.")
     parser.add_argument("--repeats", type=int, default=1,
                         help="Ask each case N times; a case passes only if it passes every time.")
     args = parser.parse_args()
 
-    spec = json.loads(args.cases.read_text())
-    pipeline = spec["pipeline"]
-    defaults = {name: p.get("default") for name, p in menu_params(pipeline).items()}
-    cases = [c for c in spec["cases"] if not args.case or c["id"] in args.case]
-    groundtruth = json.loads(GROUNDTRUTH_PATH.read_text())
+    cases = json.loads(args.cases.read_text())["cases"]
+    if not args.no_stories:
+        cases += story_cases()
+    cases = [c for c in cases if (not args.case or c["id"] in args.case)
+             and (not args.pipeline or c["pipeline"] in args.pipeline)]
+    if args.dry_run:
+        for c in cases:
+            print(f"  {c['id']:40} {c['pipeline']:20} {c['cohort']:24} "
+                  f"{'verified' if c.get('verified') else 'unverified':10} {json.dumps(c.get('expected'))}")
+        print(f"{len(cases)} cases")
+        return 0
+
+    from chat_nextseek.config import ChatConfig
+    from chat_nextseek.pipeline.sample_digest import DigestError
+    from demo_cohort_real import build_real_digest
 
     config = ChatConfig()
     client, model, budget = config.get_agent_model("pipeline_agent")
     args.output_dir.mkdir(parents=True, exist_ok=True)
 
     results = []
-    digests: dict[tuple[str, str], dict] = {}
+    digests: dict[str, dict] = {}
     for case in cases:
-        key = (case["study"], case["analysis"])
+        pipeline = case["pipeline"]
+        defaults = {name: p.get("default") for name, p in menu_params(pipeline).items()}
         try:
-            uids = _cohort_uids(groundtruth, *key)
-            if key not in digests:
-                digests[key] = build_real_digest(config, uids=uids)
+            uids = cohort_uids(case["cohort"])
+            if not uids:
+                raise KeyError(f"{case['cohort']} has no UIDs on this stack")
+            if case["cohort"] not in digests:
+                digests[case["cohort"]] = build_real_digest(config, uids=uids)
         except (KeyError, DigestError) as exc:
             print(f"  [ERROR] {case['id']}: {exc}")
-            results.append({"id": case["id"], "error": str(exc)})
+            results.append({"id": case["id"], "pipeline": pipeline, "error": str(exc)})
             continue
         payload = param_choice.build_payload(
-            pipeline, digests[key],
+            pipeline, digests[case["cohort"]],
             {"n_samples": len(uids), "read_layout": "not known yet; read it from the digest"})
         runs = []
         for i in range(args.repeats):
@@ -115,16 +171,20 @@ def main() -> int:
             runs.append({"repeat": i, "seconds": round(time.monotonic() - started, 1),
                          "choice": choice.to_dict(), "raw": choice.raw, **grade(case, choice, defaults)})
         passed = all(r["all_ok"] for r in runs)
-        results.append({"id": case["id"], "verified": bool(case.get("verified")), "passed": passed,
-                        "payload_chars": len(payload), "runs": runs})
+        results.append({"id": case["id"], "pipeline": pipeline, "verified": bool(case.get("verified")),
+                        "passed": passed, "payload_chars": len(payload), "runs": runs})
         print(f"  {'PASS' if passed else 'FAIL'} {case['id']}{'' if case.get('verified') else ' (unverified)'}")
 
-    verified = [r for r in results if r.get("verified")]
+    def _tally(rows):
+        return {"n": len(rows), "passed": sum(1 for r in rows if r["passed"])}
+
+    scored = [r for r in results if "error" not in r]
     summary = {
-        "pipeline": pipeline, "model": model, "repeats": args.repeats,
-        "verified": {"n": len(verified), "passed": sum(1 for r in verified if r["passed"])},
-        "unverified": {"n": sum(1 for r in results if "verified" in r and not r["verified"]),
-                       "passed": sum(1 for r in results if "verified" in r and not r["verified"] and r["passed"])},
+        "model": model, "repeats": args.repeats,
+        "verified": _tally([r for r in scored if r["verified"]]),
+        "unverified": _tally([r for r in scored if not r["verified"]]),
+        "by_pipeline": {p: _tally([r for r in scored if r["pipeline"] == p and r["verified"]])
+                        for p in sorted({r["pipeline"] for r in scored})},
         "errors": [r["id"] for r in results if "error" in r],
     }
     (args.output_dir / "results.json").write_text(json.dumps(results, indent=1))

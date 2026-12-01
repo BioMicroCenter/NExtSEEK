@@ -88,7 +88,7 @@ from ..helpers.uid_check import expand_uid_prefixes, is_uid_prefix
 import concurrent.futures
 
 from . import param_choice, selection
-from ..seqera.param_menu import has_menu
+from ..seqera.param_menu import has_menu, menu_params, unchosen
 from .sample_digest import DigestError, build_sample_digest
 from .selection_context import PayloadTooLargeError, build_selection_context
 from ..seqera.nfcore_atlas import load_atlas
@@ -1046,6 +1046,18 @@ def tool_configure_run(config: "ChatConfig", state: dict, tool_input: dict, log_
         by_genome = [n for n in unset if n in genome_fills(pipeline_key, revision)]
         if by_genome:
             return _ask_for_genome(pipeline_key, by_genome, reference_status, bundle_key)
+        # A required file path only the user can give (an ask_only menu entry such as rnafusion's
+        # genomes_base): ask for it, since a run built without it fails on the cluster.
+        user_paths = [n for n in unset if (menu_params(pipeline_key).get(n) or {}).get("ask_only")]
+        if user_paths:
+            return json.dumps({
+                "ok": False,
+                "needs_user_input": user_paths,
+                "ask_the_user": "\n".join(
+                    f"- {n}: {menu_params(pipeline_key)[n]['does']} Where is it on Luria?" for n in user_paths),
+                "message": ("Relay `ask_the_user` in plain words and STOP. Pass the path the user gives in "
+                            "configure_run's params; never invent one."),
+            })
         sendable = agent_param_names(pipeline_key)
         schema_errors = [required_message(pipeline_key, revision, n) for n in unset if n in sendable]
         required_warnings = [required_message(pipeline_key, revision, n) for n in unset
@@ -2251,6 +2263,13 @@ def _apply_param_choice(state: dict, pipeline_key: str, samplesheet: str,
             "message": ("choose_params left questions for the user. Relay `ask_the_user` in plain text "
                         "and STOP; call configure_run after they reply."),
         })
+    # What the agent sent for a menu parameter is the user steering: keep it for later calls, so
+    # changing one setting does not drop an answer given earlier (a re-sent value replaces it).
+    menu = menu_params(pipeline_key)
+    kept = choice.setdefault("sent", {})
+    kept.update({k: v for k, v in agent_params.items() if k in menu})
+    for name, value in kept.items():
+        agent_params.setdefault(name, value)
     applied: dict[str, dict] = {}
     overridden: list[dict] = []
     for name, change in (choice.get("changes") or {}).items():
@@ -2260,6 +2279,18 @@ def _apply_param_choice(state: dict, pipeline_key: str, samplesheet: str,
             continue
         agent_params[name] = change.get("value")
         applied[name] = change
+    # A must_choose parameter nobody set would stop the run or silently change its result: ask,
+    # whatever choose_params managed (it may have been unavailable).
+    missing = unchosen(pipeline_key, agent_params)
+    if missing:
+        return {}, [], json.dumps({
+            "ok": False,
+            "needs_user_input": [name for name, _ in missing],
+            "ask_the_user": "\n".join(f"- {name}: {why} Which value should this run use?" for name, why in missing),
+            "message": ("These settings must be chosen and the samples' evidence did not settle them. Relay "
+                        "`ask_the_user` in plain words, with the options the menu allows, and STOP; pass the "
+                        "user's answer in configure_run's params."),
+        })
     return applied, overridden, None
 
 

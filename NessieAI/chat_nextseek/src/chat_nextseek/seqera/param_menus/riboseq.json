@@ -1,0 +1,733 @@
+{
+  "pipeline": "riboseq",
+  "revision": "2.0.0",
+  "source": "nf-core/riboseq 2.0.0 nextflow_schema.json and docs/usage.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them. *_args values take plain flags only (--flag, --flag value, name=value).",
+    "Each library's type (riboseq, tiseq, rnaseq) and strandedness are samplesheet columns, decided from each sample's metadata before this menu; nothing here changes them.",
+    "Ribo-seq footprints are about 28 to 32 nt (26 to 34), so every read runs into the 3' adapter or linker: trimming must remove the right one. Translational efficiency needs matched rnaseq libraries in the samplesheet and a contrasts file; a cohort of footprints only gets QC, P-sites and ORF calls."
+  ],
+  "excluded": {
+    "reference genome, annotation and index files (Nessie sets these from the samples' species, or the pipeline builds them)": [
+      "genome", "fasta", "gtf", "gff", "transcript_fasta", "star_index", "salmon_index", "kallisto_index",
+      "gencode", "igenomes_ignore", "igenomes_base", "star_ignore_sjdbgtf"
+    ],
+    "database and manifest files the pipeline ships or Nessie stages": [
+      "sortmerna_index", "bbsplit_index", "ribo_database_manifest"
+    ],
+    "compute tuning with no effect on results": [
+      "ribodetector_chunk_size"
+    ],
+    "regex UMI extraction (its patterns carry characters the launcher refuses)": [
+      "umitools_extract_method"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "version", "publish_dir_mode", "validate_params", "pipelines_testdata_base_path",
+      "test_data_base", "multiqc_config", "multiqc_logo", "multiqc_methods_description", "custom_config_version",
+      "custom_config_base", "config_profile_name", "config_profile_description", "config_profile_contact",
+      "config_profile_url", "trace_report_suffix", "help", "help_full", "show_hidden", "extra_fqlint_args"
+    ]
+  },
+  "params": {
+    "contrasts": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "CSV of comparisons (id, variable, reference, target, optional batch and pair) for translational efficiency analysis. Without it no TE analysis runs.",
+      "change_when": [
+        {"value": "ask", "when": "The question compares translation between conditions and the cohort holds matched riboseq and rnaseq libraries with a condition column: ask for the contrasts file on Luria, or for the comparison so one can be written.", "evidence": "the question, rnaseq and riboseq libraries and a condition in the metadata"}
+      ]
+    },
+    "translational_efficiency_method": {
+      "type": "string", "default": "anota2seq", "risk": "silent",
+      "does": "Comma-separated TE methods: anota2seq (default; mRNA abundance, translation, buffering), deltate (DESeq2 interaction model; adds an 'intensified' class), dotseq (ORF-level only, needs extended_orf_analysis).",
+      "change_when": [
+        {"value": "deltate", "when": "The user asks for deltaTE or a DESeq2 interaction model, or for the intensified category.", "evidence": "the question"},
+        {"value": "anota2seq,deltate", "when": "The user wants both methods to compare their calls.", "evidence": "the question"},
+        {"value": "dotseq", "when": "The question is whether ORFs within a gene gain or lose ribosomes relative to each other (differential ORF usage); set extended_orf_analysis true.", "evidence": "the question"}
+      ]
+    },
+    "te_quantification_method": {
+      "type": "enum", "allowed": ["alignment", "pseudo", "plastid_psite"], "default": "plastid_psite", "risk": "silent",
+      "does": "How footprints are counted for TE: plastid_psite (in-frame P-sites in annotated CDS, default), alignment (STAR then Salmon, the earlier default) or pseudo (Salmon or kallisto pseudo-alignment, experimental).",
+      "change_when": [
+        {"value": "alignment", "when": "The counts must match an earlier Salmon-based riboseq run, or feed a tool that expects Salmon output, or the user reports poor 3-nt periodicity (in-frame P-site counting depends on it).", "evidence": "the question"},
+        {"value": "pseudo", "when": "The user wants the same k-mer quantification for both modalities instead of read-length equalisation.", "evidence": "the question"}
+      ]
+    },
+    "te_lfc_threshold": {
+      "type": "number", "default": 0.2630344, "risk": "silent",
+      "does": "Smallest absolute log2 fold change in TE called significant (default log2 1.2, anota2seq's).",
+      "change_when": [
+        {"value": 0.5849625, "when": "The user states a TE fold-change cut-off (use log2 of it; 1.5-fold is 0.585).", "evidence": "the question"}
+      ]
+    },
+    "rna_lfc_threshold": {
+      "type": "number", "default": 0, "risk": "silent",
+      "does": "Smallest absolute log2 fold change in total mRNA called significant (0 = off).",
+      "change_when": [
+        {"value": 1, "when": "The user states an mRNA fold-change cut-off (log2 of it; 2-fold is 1).", "evidence": "the question"}
+      ]
+    },
+    "ribo_lfc_threshold": {
+      "type": "number", "default": 0, "risk": "silent",
+      "does": "Smallest absolute log2 fold change in footprints called significant (0 = off).",
+      "change_when": [
+        {"value": 1, "when": "The user states a footprint fold-change cut-off (log2 of it).", "evidence": "the question"}
+      ]
+    },
+    "equalise_read_lengths": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Hard-trims RNA-seq reads from the 5' end to the footprint length before quantification so both modalities map alike (paired-end RNA-seq keeps read 1 only).",
+      "change_when": [
+        {"value": true, "when": "A TE question with long RNA-seq reads (75 to 150 nt) beside 30 nt footprints, and the user wants matched mappability, or is reproducing a method that trims.", "evidence": "the question, read lengths (F_bp) of the rnaseq and riboseq libraries"}
+      ]
+    },
+    "equalise_read_lengths_target": {
+      "type": "integer", "default": null, "risk": "fails",
+      "does": "Length the RNA-seq reads are trimmed to; unset, each RNA-seq sample takes the mean length of its paired Ribo-seq sample. Required when an RNA-seq sample has no Ribo-seq pair.",
+      "change_when": [
+        {"value": 30, "when": "equalise_read_lengths is on and some rnaseq libraries have no paired riboseq library; use the footprint length the protocol's size selection gives.", "evidence": "pairing in the metadata, size selection in the protocol"}
+      ]
+    },
+    "pseudo_aligner": {
+      "type": "enum", "allowed": ["salmon", "kallisto"], "default": "salmon", "risk": "output",
+      "does": "Pseudo-aligner for TE quantification under te_quantification_method pseudo; nothing else.",
+      "change_when": [
+        {"value": "kallisto", "when": "te_quantification_method is pseudo and the user asks for kallisto. Then set kallisto_quant_fraglen and kallisto_quant_fraglen_sd.", "evidence": "the question"}
+      ]
+    },
+    "pseudo_aligner_kmer_size": {
+      "type": "integer", "default": 23, "risk": "silent",
+      "does": "k-mer length of the pseudo-alignment index (also used for strandedness inference). 23 suits 30 nt footprints; kallisto needs an odd value of 31 or less.",
+      "change_when": [
+        {"value": 19, "when": "te_quantification_method is pseudo and many footprints are shorter than about 26 nt after trimming (the protocol's size selection is below the usual 28 to 32).", "evidence": "size selection in the protocol"}
+      ]
+    },
+    "kallisto_quant_fraglen": {
+      "type": "integer", "default": null, "risk": "fails",
+      "does": "Mean fragment length kallisto assumes for single-end libraries; required with pseudo_aligner kallisto under te_quantification_method pseudo. For footprints the fragment is the footprint.",
+      "change_when": [
+        {"value": 30, "when": "pseudo_aligner kallisto with te_quantification_method pseudo; use the footprint length the protocol states.", "evidence": "size selection in the protocol"}
+      ]
+    },
+    "kallisto_quant_fraglen_sd": {
+      "type": "integer", "default": null, "risk": "fails",
+      "does": "Standard deviation of fragment length for single-end kallisto.",
+      "change_when": [
+        {"value": 5, "when": "As for kallisto_quant_fraglen; a footprint size window of 26 to 34 nt gives about 5.", "evidence": "size selection in the protocol"}
+      ]
+    },
+    "trimmer": {
+      "type": "enum", "allowed": ["trimgalore", "fastp"], "default": "trimgalore", "risk": "silent",
+      "does": "Adapter and quality trimmer.",
+      "change_when": [
+        {"value": "fastp", "when": "The run came off a two-colour instrument (NovaSeq, NextSeq, NovaSeq X): short footprints leave long poly-G tails, which fastp trims by default.", "evidence": "instrument model in the metadata"},
+        {"value": "fastp", "when": "The user asks for fastp.", "evidence": "the question"}
+      ]
+    },
+    "extra_trimgalore_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for Trim Galore. Its adapter auto-detection knows the common Illumina adapters, not ribosome-profiling linkers.",
+      "change_when": [
+        {"value": "--adapter CTGTAGGCACCATCAAT", "when": "The library used the pre-adenylated miRNA-cloning linker of the McGlincy and Ingolia (2017) protocol and its derivatives: reads run from the footprint into CTGTAGGCACCATCAAT.", "evidence": "the linker sequence or protocol citation in the protocol"},
+        {"value": "--adapter TGGAATTCTCGGGTGCCAAGG", "when": "The footprints were cloned with a TruSeq Small RNA or NEXTflex Small RNA kit.", "evidence": "the kit in ExpressionKit or the protocol"},
+        {"value": "--nextseq 20", "when": "Two-colour instrument data and the trimmer stays trimgalore.", "evidence": "instrument model in the metadata"}
+      ]
+    },
+    "extra_fastp_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for fastp.",
+      "change_when": [
+        {"value": "--adapter_sequence CTGTAGGCACCATCAAT", "when": "fastp is the trimmer and the library used the McGlincy and Ingolia linker.", "evidence": "the linker sequence or protocol citation in the protocol"}
+      ]
+    },
+    "skip_trimming": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips adapter trimming.",
+      "change_when": [
+        {"value": true, "when": "The FASTQs were already adapter-trimmed (the metadata or the archive record says so).", "evidence": "processing notes in the metadata"}
+      ]
+    },
+    "min_trimmed_reads": {
+      "type": "integer", "default": 10000, "risk": "silent",
+      "does": "Samples with fewer reads left after trimming are dropped; some later steps fail below this.",
+      "change_when": [
+        {"value": 1000, "when": "The libraries are deliberately shallow (a pilot or sequencing test) and the user wants every sample kept.", "evidence": "read counts or the protocol's sequencing depth"}
+      ]
+    },
+    "fastp_merge": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "With fastp, merges overlapping read pairs into one read. No effect on single-end data or with trimgalore.",
+      "change_when": [
+        {"value": true, "when": "Every paired-end library in the run is Ribo-seq: both mates read the whole 30 nt footprint, so merging gives one read per footprint. Set trimmer fastp.", "evidence": "paired-end riboseq libraries and no paired-end rnaseq libraries"}
+      ]
+    },
+    "remove_ribo_rna": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "Removes rRNA reads before alignment. Ribo-seq libraries are usually dominated by rRNA fragments, so this is on by default.",
+      "change_when": [
+        {"value": false, "when": "Only when the user says the reads were already rRNA-filtered.", "evidence": "processing notes in the metadata, the question"}
+      ]
+    },
+    "ribo_removal_tool": {
+      "type": "enum", "allowed": ["sortmerna", "bowtie2", "ribodetector"], "default": "sortmerna", "risk": "silent",
+      "does": "rRNA removal tool. SortMeRNA's default databases come from SILVA 119, licensed for non-commercial use only; RiboDetector is known to hang in containers.",
+      "change_when": [
+        {"value": "bowtie2", "when": "The work is commercial and the SILVA 119 licence matters, or the user asks for alignment-based removal.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Never choose ribodetector here: upstream warns it hangs in Docker and Singularity."
+    },
+    "save_non_ribo_reads": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the FASTQs left after rRNA removal.",
+      "change_when": [
+        {"value": true, "when": "The user wants the cleaned reads.", "evidence": "the question"}
+      ]
+    },
+    "additional_fasta": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "FASTA appended to the genome, typically spike-ins or a reporter construct, so their reads are counted.",
+      "change_when": [
+        {"value": "ask", "when": "The protocol says spike-ins were added or a reporter or transgene is expressed and the question needs it: ask for its FASTA on Luria.", "evidence": "spike-in or reporter in the protocol"}
+      ]
+    },
+    "canonical_gtf": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "One-transcript-per-gene GTF used as the backbone for Ribo-TISH, Ribotricer, plastid P-site counts and TE. Unset, the pipeline keeps each gene's longest-CDS isoform (AGAT); a curated set is preferred.",
+      "change_when": [
+        {"value": "ask", "when": "The user has a curated canonical annotation matching the run's genome (MANE Select for human, Ensembl_canonical for an Ensembl organism), or the question is about lncRNA smORFs, where Ensembl_canonical covers more non-coding genes: ask for the file.", "evidence": "the question, the species"}
+      ]
+    },
+    "gtf_extra_attributes": {
+      "type": "string", "default": "gene_name", "risk": "output",
+      "does": "GTF attribute added to the Salmon count tables as gene names.",
+      "change_when": [
+        {"value": "gene_id", "when": "The user supplies an annotation without gene_name.", "evidence": "the user's annotation"}
+      ]
+    },
+    "gtf_group_features": {
+      "type": "string", "default": "gene_id", "risk": "silent",
+      "does": "GTF attribute Salmon groups transcripts by.",
+      "change_when": [
+        {"value": "gene_name", "when": "Only for a user-supplied annotation that lacks gene_id.", "evidence": "the user's annotation"}
+      ]
+    },
+    "skip_bbsplit": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "BBSplit sorts reads between the main genome and other genomes before alignment. Skipped by default.",
+      "change_when": [
+        {"value": false, "when": "Each sample mixes two organisms: a xenograft, an infected host (translation of a virus or bacterium inside host cells), a co-culture. Needs bbsplit_fasta_list from the user.", "evidence": "two species, xenograft, infection in the metadata or protocol"}
+      ]
+    },
+    "bbsplit_fasta_list": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "CSV naming the other genomes BBSplit sorts reads against.",
+      "change_when": [
+        {"value": "ask", "when": "skip_bbsplit is turned off: ask the user for the list on Luria.", "evidence": "as for skip_bbsplit"}
+      ]
+    },
+    "save_bbsplit_reads": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the FASTQs BBSplit sorted to each genome.",
+      "change_when": [
+        {"value": true, "when": "BBSplit runs and the user wants the other organism's reads.", "evidence": "the question"}
+      ]
+    },
+    "with_umi": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "UMI extraction and deduplication for every sample (a samplesheet with_umi column overrides it per sample).",
+      "change_when": [
+        {"value": true, "when": "The protocol says the libraries carry UMIs at a fixed place: the start of read 1 (umitools_bc_pattern), the start of read 2 (umitools_bc_pattern2), or already in the read names (skip_umi_extract with umitools_umi_separator). If only some libraries carry UMIs, set the samplesheet column instead. If the protocol says UMI but not where or how long, ask.", "evidence": "UMI in the protocol or the kit name"}
+      ],
+      "keep_default_when": "A UMI inside the 3' linker after the footprint (as in the McGlincy and Ingolia linkers) needs a regex pattern the launcher refuses: leave with_umi off and say so.",
+      "requires": "skip_markduplicates true when on"
+    },
+    "umitools_bc_pattern": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "UMI pattern for read 1 in umi_tools string form: N marks a UMI base at the start of the read.",
+      "change_when": [
+        {"value": "NNNNNN", "when": "with_umi is on and the UMI is the first bases of read 1; one N per UMI base.", "evidence": "the protocol's read structure"}
+      ]
+    },
+    "umitools_bc_pattern2": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "UMI pattern for read 2, string form.",
+      "change_when": [
+        {"value": "NNNNNNNN", "when": "with_umi is on and the UMI is the first bases of read 2 of paired-end libraries.", "evidence": "the protocol's read structure"}
+      ]
+    },
+    "umi_discard_read": {
+      "type": "enum", "allowed": [null, 1, 2], "default": null, "risk": "silent",
+      "does": "Drops read 1 or read 2 after its UMI is extracted (UMI-enabled samples only).",
+      "change_when": [
+        {"value": 2, "when": "Paired-end UMI libraries whose read 2 is UMI-only. Never on single-end data.", "evidence": "the protocol's read structure and the read layout"}
+      ]
+    },
+    "skip_umi_extract": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips UMI extraction because the UMI is already in the read names; deduplication still runs.",
+      "change_when": [
+        {"value": true, "when": "The UMI was moved into the read names at demultiplexing (BCL Convert with UMI settings). Never for a UMI that sits in the read sequence.", "evidence": "demultiplexing notes in the protocol"}
+      ]
+    },
+    "umitools_umi_separator": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "Character separating the UMI in the read name.",
+      "change_when": [
+        {"value": ":", "when": "skip_umi_extract is on for BCL Convert output.", "evidence": "as for skip_umi_extract"}
+      ]
+    },
+    "umi_dedup_tool": {
+      "type": "enum", "allowed": ["umitools", "umicollapse"], "default": "umitools", "risk": "output",
+      "does": "Tool that deduplicates by UMI.",
+      "change_when": [
+        {"value": "umicollapse", "when": "Very deep UMI libraries where umi_tools would be slow, or the user asks for it.", "evidence": "read depth or the question"}
+      ]
+    },
+    "umitools_grouping_method": {
+      "type": "enum", "allowed": ["unique", "percentile", "cluster", "adjacency", "directional"], "default": "directional", "risk": "silent",
+      "does": "How near-identical UMIs are grouped. directional is the most accurate and the slowest.",
+      "change_when": [
+        {"value": "percentile", "when": "Many UMI samples and the user wants a faster run (upstream suggests percentile or unique then).", "evidence": "the sample count, the question"}
+      ]
+    },
+    "umitools_dedup_stats": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Writes umi_tools deduplication statistics (slow).",
+      "change_when": [
+        {"value": true, "when": "with_umi is on and the user wants duplication statistics.", "evidence": "the question"}
+      ]
+    },
+    "umitools_dedup_primary_only": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "Keeps only primary alignments before UMI deduplication, so the dedup statistics match the rest of the QC.",
+      "change_when": [
+        {"value": false, "when": "The user wants secondary and supplementary alignments kept through deduplication.", "evidence": "the question"}
+      ]
+    },
+    "save_umi_intermeds": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the intermediate FASTQ and BAM files from UMI processing.",
+      "change_when": [
+        {"value": true, "when": "The user wants the UMI-tagged reads.", "evidence": "the question"}
+      ]
+    },
+    "skip_markduplicates": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips Picard MarkDuplicates (it marks, never removes, duplicates).",
+      "change_when": [
+        {"value": true, "when": "with_umi is on: UMI deduplication replaces it.", "evidence": "with_umi"}
+      ]
+    },
+    "aligner": {
+      "type": "enum", "allowed": ["star"], "default": "star", "risk": "fails",
+      "does": "Genome aligner; STAR is the only one at this revision.",
+      "change_when": []
+    },
+    "extra_star_align_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for STAR alignment (shared by the Ribo-seq and RNA-seq libraries of the run).",
+      "change_when": [
+        {"value": "--outFilterMismatchNmax 1 --outFilterMismatchNoverLmax 0.04 --outFilterType BySJout --winAnchorMultimapNmax 100 --seedSearchStartLmaxOverLread 0.5", "when": "run_rpbp is on and the user wants Rp-Bp output comparable to a standalone Rp-Bp run (its Ribo-seq-tuned STAR settings, from upstream's usage notes).", "evidence": "the question"}
+      ]
+    },
+    "salmon_quant_libtype": {
+      "type": "enum", "allowed": [null, "A", "IS", "ISF", "ISR", "IU", "MS", "MSF", "MSR", "MU", "OS", "OSF", "OSR", "OU", "SF", "SR", "U"], "default": null, "risk": "silent",
+      "does": "Overrides the Salmon library type, otherwise taken from each sample's strandedness.",
+      "change_when": [
+        {"value": "SF", "when": "Only when the protocol states a read orientation the samplesheet's strandedness column cannot express (footprint reads are usually sense-strand, single-end). Set strandedness in the samplesheet whenever it can.", "evidence": "the protocol's library orientation"}
+      ]
+    },
+    "extra_salmon_quant_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for Salmon quant.",
+      "change_when": []
+    },
+    "extra_kallisto_quant_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for kallisto quant (pseudo TE route only).",
+      "change_when": []
+    },
+    "stranded_threshold": {
+      "type": "number", "default": 0.8, "risk": "silent",
+      "does": "With strandedness auto: the fraction of reads in one orientation needed to call a sample stranded.",
+      "change_when": [
+        {"value": 0.7, "when": "The user reports that an earlier run left a stranded protocol's samples undetermined.", "evidence": "the question"}
+      ]
+    },
+    "unstranded_threshold": {
+      "type": "number", "default": 0.1, "risk": "silent",
+      "does": "With strandedness auto: the largest forward-reverse difference still called unstranded.",
+      "change_when": [
+        {"value": 0.15, "when": "As for stranded_threshold, for an unstranded protocol.", "evidence": "the question"}
+      ]
+    },
+    "bam_csi_index": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Writes CSI instead of BAI indexes.",
+      "change_when": [
+        {"value": true, "when": "The genome has chromosomes longer than 512 Mb (wheat, barley, axolotl, some amphibians and conifers): a BAI index cannot address them.", "evidence": "the species"}
+      ]
+    },
+    "seq_center": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Sequencing centre written into the BAM read groups.",
+      "change_when": [
+        {"value": "MIT BioMicro Center", "when": "The metadata names the sequencing centre. Use its name as recorded, without quotes or brackets.", "evidence": "sequencing centre in the metadata"}
+      ]
+    },
+    "plastid_min_length": {
+      "type": "integer", "default": 15, "risk": "silent",
+      "does": "Shortest read plastid uses for P-site calling and in-frame counting.",
+      "change_when": [
+        {"value": 26, "when": "The protocol states a footprint size selection (for example 26 to 34 nt gel excision): use its lower bound so degraded RNA and rRNA fragments outside the window do not blur the frame.", "evidence": "size selection in the protocol"}
+      ]
+    },
+    "plastid_max_length": {
+      "type": "integer", "default": 50, "risk": "silent",
+      "does": "Longest read plastid uses.",
+      "change_when": [
+        {"value": 34, "when": "As for plastid_min_length: use the upper bound of the stated size selection.", "evidence": "size selection in the protocol"},
+        {"value": 70, "when": "Disome or collided-ribosome profiling, whose footprints are about 60 nt.", "evidence": "disome or collided ribosomes in the protocol"}
+      ]
+    },
+    "plastid_default_psite_offset": {
+      "type": "integer", "default": 12, "risk": "silent",
+      "does": "P-site offset from the 5' end used for read lengths whose offset cannot be estimated from the data. 12 fits typical 28 to 30 nt eukaryotic 80S footprints.",
+      "change_when": [
+        {"value": 15, "when": "Footprints that are not standard cytosolic 80S ones (mitoribosome profiling, bacterial MNase footprints) and the user or protocol gives the offset; use that number.", "evidence": "the protocol, the species"}
+      ]
+    },
+    "extra_plastid_metagene_generate_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for plastid metagene_generate.",
+      "change_when": []
+    },
+    "extra_plastid_psite_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for plastid psite.",
+      "change_when": []
+    },
+    "extra_plastid_make_wiggle_args": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Extra flags for plastid make_wiggle.",
+      "change_when": []
+    },
+    "skip_plastid": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips plastid. Also disables per-ORF P-site counts, and with te_quantification_method plastid_psite makes gene-level TE fall back to the Salmon counts.",
+      "change_when": [
+        {"value": true, "when": "The user explicitly does not want P-site tracks or counts.", "evidence": "the question"}
+      ]
+    },
+    "skip_ribowaltz": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips riboWaltz P-site and periodicity diagnostics.",
+      "change_when": [
+        {"value": true, "when": "The user does not want riboWaltz QC.", "evidence": "the question"}
+      ]
+    },
+    "extra_ribowaltz_args": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Extra flags for riboWaltz (QC and P-site calibration).",
+      "change_when": [
+        {"value": "--length_range 26:34", "when": "The protocol states a footprint size selection: restrict riboWaltz to it (use the stated range).", "evidence": "size selection in the protocol"}
+      ]
+    },
+    "skip_ribotish": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips Ribo-TISH quality and ORF prediction (one of the two default ORF callers).",
+      "change_when": [
+        {"value": true, "when": "The user does not want ORF calls from Ribo-TISH.", "evidence": "the question"}
+      ]
+    },
+    "extra_ribotish_quality_args": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Extra flags for ribotish quality.",
+      "change_when": []
+    },
+    "extra_ribotish_predict_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for ribotish predict.",
+      "change_when": [
+        {"value": "--alt", "when": "The question includes ORFs that start at near-cognate codons (CTG, GTG, TTG), such as many uORFs: Ribo-TISH's alternative start codon option.", "evidence": "the question"}
+      ]
+    },
+    "skip_ribocode": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips RiboCode (the other default ORF caller).",
+      "change_when": [
+        {"value": true, "when": "The user does not want ORF calls from RiboCode.", "evidence": "the question"}
+      ]
+    },
+    "extra_ribocode_gtfupdate_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for RiboCode GTFupdate.",
+      "change_when": []
+    },
+    "extra_ribocode_prepare_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for RiboCode prepare_transcripts.",
+      "change_when": []
+    },
+    "extra_ribocode_metaplots_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for RiboCode metaplots (which chooses the read lengths and P-site offsets RiboCode uses).",
+      "change_when": []
+    },
+    "extra_ribocode_ribocode_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for the RiboCode ORF caller.",
+      "change_when": [
+        {"value": "-A CTG,GTG,TTG", "when": "The question includes ORFs that start at near-cognate codons: RiboCode's alternative start codon option.", "evidence": "the question"}
+      ]
+    },
+    "run_ribotricer": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Adds Ribotricer as a third ORF caller; agreement then becomes 2 of 3. Its ORF score is unstable across replicates and is left out of ranking.",
+      "change_when": [
+        {"value": true, "when": "The user wants broader ORF recall than the Ribo-TISH and RiboCode intersection.", "evidence": "the question"}
+      ]
+    },
+    "extra_ribotricer_prepareorfs_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for ribotricer prepare-orfs.",
+      "change_when": [
+        {"value": "--start_codons ATG,CTG,GTG,TTG", "when": "run_ribotricer is on and the question includes near-cognate start codons.", "evidence": "the question"}
+      ]
+    },
+    "extra_ribotricer_detectorfs_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for ribotricer detect-orfs.",
+      "change_when": []
+    },
+    "run_rpbp": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Adds Rp-Bp, a strict Bayesian ORF caller whose scores join the ranking. About 20 to 24 hours per replicate at genome scale.",
+      "change_when": [
+        {"value": true, "when": "The user asks for Rp-Bp or for statistically strict ORF calls and accepts an overnight-per-replicate run.", "evidence": "the question"}
+      ]
+    },
+    "extra_rpbp_preparegenome_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for prepare-rpbp-genome.",
+      "change_when": []
+    },
+    "extra_rpbp_predictorfs_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for Rp-Bp select-final-prediction-set.",
+      "change_when": []
+    },
+    "run_price": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Adds PRICE, a Bayesian ORF caller fitted once across the cohort (slow; fails on very small inputs).",
+      "change_when": [
+        {"value": true, "when": "The user asks for PRICE, and the libraries have realistic depth.", "evidence": "the question, read counts"}
+      ]
+    },
+    "extra_price_indexgenome_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for gedi IndexGenome.",
+      "change_when": []
+    },
+    "extra_price_price_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for gedi Price.",
+      "change_when": []
+    },
+    "extended_orf_analysis": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Builds the cross-caller, cross-sample ORF catalogue, per-ORF P-site counts and ORF-level differential translation, and routes novel transcripts (skip_stringtie false or novel_gtf) into the ORF callers.",
+      "change_when": [
+        {"value": true, "when": "The question is about non-canonical ORFs: uORFs, smORFs, microproteins, ORFs on lncRNAs or novel transcripts, or differential translation of individual ORFs.", "evidence": "the question"}
+      ]
+    },
+    "skip_stringtie": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "Skips StringTie assembly of novel transcripts from the RNA-seq libraries. Skipped by default.",
+      "change_when": [
+        {"value": false, "when": "The question is about translation of unannotated transcripts and the samplesheet has rnaseq libraries (StringTie needs them). Usually with extended_orf_analysis true.", "evidence": "the question, rnaseq libraries in the cohort"}
+      ]
+    },
+    "novel_gtf": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "User-supplied GTF of novel transcripts (long-read assembly, published ORF catalogue); replaces StringTie.",
+      "change_when": [
+        {"value": "ask", "when": "Novel transcripts matter but the cohort has no rnaseq libraries, or the user has a curated annotation: ask for the GTF.", "evidence": "the question"}
+      ]
+    },
+    "extra_stringtie_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for per-sample StringTie.",
+      "change_when": []
+    },
+    "extra_stringtie_merge_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for stringtie --merge.",
+      "change_when": [
+        {"value": "-T 1 -f 0.1", "when": "The user wants a stricter merged annotation (TPM and isoform-fraction cut-offs from upstream's example).", "evidence": "the question"}
+      ]
+    },
+    "gffcompare_class_codes": {
+      "type": "string", "default": "u", "risk": "silent",
+      "does": "gffcompare classes kept as novel transcripts (u = intergenic only).",
+      "change_when": [
+        {"value": "u,x", "when": "Both the Ribo-seq and RNA-seq libraries are stranded and the question includes translated antisense transcripts. Never for unstranded or partly stranded libraries.", "evidence": "strandedness in the metadata, the question"}
+      ]
+    },
+    "rrna_blacklist": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "BED of rRNA and repeat regions; novel transcripts overlapping them on the same strand are dropped.",
+      "change_when": [
+        {"value": "ask", "when": "Novel transcript discovery runs: ask whether the user has a blacklist BED for the genome (UCSC publishes ones for hg38 and mm10).", "evidence": "skip_stringtie false or novel_gtf set"}
+      ]
+    },
+    "skip_orf_collapse": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Publishes the catalogue without folding near-identical small-ORF peptides to one representative.",
+      "change_when": [
+        {"value": true, "when": "The user wants every small-ORF locus kept separately rather than collapsed by peptide sequence.", "evidence": "the question"}
+      ]
+    },
+    "orf_min_callers": {
+      "type": "integer", "default": 1, "risk": "output",
+      "does": "Callers that must agree for an ORF to enter the consensus catalogue view (the full catalogue is always published).",
+      "change_when": [
+        {"value": 2, "when": "The user wants a high-confidence ORF set, with at least two callers enabled.", "evidence": "the question"}
+      ]
+    },
+    "orf_min_samples": {
+      "type": "integer", "default": 1, "risk": "output",
+      "does": "Samples an ORF must recur in to enter the consensus view.",
+      "change_when": [
+        {"value": 2, "when": "The user wants ORFs reproduced across replicates and the cohort has replicate riboseq libraries.", "evidence": "the question, replicates in the metadata"}
+      ]
+    },
+    "smorf_max_aa": {
+      "type": "integer", "default": 100, "risk": "output",
+      "does": "Largest ORF, in amino acids, flagged as a small ORF (and eligible for peptide collapse).",
+      "change_when": [
+        {"value": 150, "when": "The user's definition of a microprotein or smORF is wider than 100 aa.", "evidence": "the question"}
+      ]
+    },
+    "extra_anota2seq_run_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for anota2seq (for example --gene_id_col).",
+      "change_when": []
+    },
+    "extra_deltate_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for deltaTE (DESeq2).",
+      "change_when": []
+    },
+    "extra_orf_deltate_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for the ORF-level deltaTE call.",
+      "change_when": []
+    },
+    "extra_orf_anota2seq_run_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for the ORF-level anota2seq call.",
+      "change_when": []
+    },
+    "extra_dotseq_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for DOTSeq (ORF-level DTE and differential ORF usage), such as --min_count or --stringent.",
+      "change_when": [
+        {"value": "--stringent", "when": "translational_efficiency_method includes dotseq and the user wants DOTSeq's stringent mode.", "evidence": "the question"}
+      ]
+    },
+    "skip_gtf_filter": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips filtering the GTF to the genome's sequences and to rows with transcript ids.",
+      "change_when": [
+        {"value": true, "when": "Only when the user says the annotation is known to match the genome and filtering removes wanted rows.", "evidence": "the question"}
+      ]
+    },
+    "skip_gtf_transcript_filter": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips only the transcript_id check of the GTF filter.",
+      "change_when": [
+        {"value": true, "when": "A user-supplied annotation lacks transcript ids on rows that should be kept.", "evidence": "the user's annotation"}
+      ]
+    },
+    "skip_linting": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Skips the FASTQ format check.",
+      "change_when": [
+        {"value": true, "when": "The user reports the check rejects FASTQs known to be fine.", "evidence": "the question"}
+      ]
+    },
+    "skip_coverage_tracks": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips bigWig coverage tracks.",
+      "change_when": [
+        {"value": true, "when": "The user does not want genome-browser tracks.", "evidence": "the question"}
+      ]
+    },
+    "skip_fastqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips FastQC.",
+      "change_when": [
+        {"value": true, "when": "The user does not want FastQC reports.", "evidence": "the question"}
+      ]
+    },
+    "skip_qc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips every QC step except MultiQC.",
+      "change_when": [
+        {"value": true, "when": "The user explicitly wants results without QC.", "evidence": "the question"}
+      ]
+    },
+    "skip_multiqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the MultiQC summary report.",
+      "change_when": []
+    },
+    "save_merged_fastq": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps FASTQs merged from several runs of one sample.",
+      "change_when": [
+        {"value": true, "when": "Samples were sequenced over several runs or lanes and the user wants one FASTQ per sample.", "evidence": "repeated sample rows, the question"}
+      ]
+    },
+    "save_reference": {
+      "type": "boolean", "default": true, "upstream_default": false, "risk": "output",
+      "does": "Keeps the STAR and Salmon indexes the run builds, for reuse.",
+      "change_when": []
+    },
+    "save_trimmed": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the trimmed FASTQs.",
+      "change_when": [
+        {"value": true, "when": "The user wants the trimmed footprint reads, for example for their own P-site or periodicity tools.", "evidence": "the question"}
+      ]
+    },
+    "save_align_intermeds": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "Keeps the intermediate BAMs from alignment (the final filtered BAMs are always kept).",
+      "change_when": [
+        {"value": false, "when": "The user wants to save storage and needs only the final BAMs.", "evidence": "the question"}
+      ]
+    },
+    "save_unaligned": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the reads that did not align to the genome.",
+      "change_when": [
+        {"value": true, "when": "The question is about footprints outside the host genome: viral, microbial, transgene or reporter sequences.", "evidence": "the question"}
+      ]
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU Ribo-seq", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

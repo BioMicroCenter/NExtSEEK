@@ -26,9 +26,12 @@ def _upstream_default(spec: dict):
 MENUS = pm.menu_pipelines()
 
 
-def test_rnaseq_is_the_first_pipeline_with_a_menu():
-    assert "rnaseq" in MENUS
-    assert pm.has_menu("rnaseq") and not pm.has_menu("sarek")
+def test_menus_cover_the_launchable_atlas_pipelines():
+    """Every pipeline the selection atlas can choose and Nessie can launch has a menu."""
+    from chat_nextseek.seqera.nfcore_atlas import load_atlas
+    launchable = set(load_atlas()["pipelines"]) & set(NFCORE_PIPELINE_CATALOG)
+    assert launchable - set(MENUS) == set()
+    assert pm.has_menu("rnaseq") and not pm.has_menu("ampliseq")
 
 
 @pytest.mark.parametrize("key", MENUS)

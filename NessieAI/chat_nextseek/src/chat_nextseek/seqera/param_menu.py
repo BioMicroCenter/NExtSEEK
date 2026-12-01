@@ -49,6 +49,27 @@ def _check(pipeline_key: str, menu: dict[str, Any]) -> None:
         for reason in spec.get("change_when") or []:
             if not (isinstance(reason, dict) and "value" in reason and str(reason.get("when") or "").strip()):
                 raise ParamMenuError(f"{where}: each change_when entry needs a value and a when")
+        must = spec.get("must_choose")
+        if must is not None:
+            if not (isinstance(must, dict) and str(must.get("why") or "").strip()):
+                raise ParamMenuError(f"{where}: must_choose needs a why")
+            unknown = [p for p in must.get("unless_set") or [] if p not in params]
+            if unknown:
+                raise ParamMenuError(f"{where}: must_choose.unless_set names params not in the menu: {unknown}")
+
+
+def unchosen(pipeline_key: str, params: dict[str, Any]) -> list[tuple[str, str]]:
+    """The menu's must_choose parameters ``params`` leaves unset, with why each matters: a value
+    nobody chose (the default) would stop the run or silently change its result."""
+    out = []
+    for name, spec in menu_params(pipeline_key).items():
+        must = spec.get("must_choose")
+        if must is None or params.get(name) not in (None, ""):
+            continue
+        if any(params.get(other) not in (None, "") for other in must.get("unless_set") or []):
+            continue
+        out.append((name, must["why"]))
+    return out
     excluded = {p for names in (menu.get("excluded") or {}).values() for p in names}
     both = sorted(excluded & set(params))
     if both:

@@ -3,6 +3,10 @@ import json
 from NessieAI.paths import CHAT_NEXTSEEK_DIR
 
 import chat_nextseek.pipeline.agent_tools as at
+import pytest
+
+# Their subject is another check; the parameter-choice gate is tested in test_param_choice.py.
+pytestmark = pytest.mark.usefixtures("params_already_chosen")
 
 
 class _Cfg:
@@ -142,50 +146,6 @@ def _configure_run_state(tmp_path, evidence):
     return {"artifacts": {"samplesheet": str(samplesheet), "base_dir": str(tmp_path)},
             "bundle_key": None,
             "data_driven_evidence": evidence}
-
-
-def test_configure_run_autofills_inferred_smrnaseq_adapter(tmp_path):
-    from chat_nextseek.pipeline import agent_tools as at
-    state = _configure_run_state(tmp_path, {
-        "D.SEQ-1": {"three_prime_adapter": {
-            "value": "AACTGTAGGCACCATCAAT", "verdict": "derived_uncorroborated", "evidence": "e"}}})
-    out = json.loads(at.tool_configure_run(
-        _Cfg(), state,
-        {"pipeline_key": "smrnaseq", "params": {"mirtrace_species": "hsa"}},
-        str(tmp_path)))
-    assert out["ok"] is True, out
-    assert out["resolved_params"]["three_prime_adapter"] == "AACTGTAGGCACCATCAAT"
-    assert out["resolved_params"]["three_prime_adapter"] != "AGATCGGAAGAGCACACGTCTGAACTCCAGTCA"
-
-
-def test_configure_run_autofills_inferred_scrnaseq_protocol(tmp_path):
-    from chat_nextseek.pipeline import agent_tools as at
-    state = _configure_run_state(tmp_path, {
-        "D.SEQ-1": {"protocol": {"value": "10XV3", "verdict": "derived_uncorroborated", "evidence": "e"}}})
-    out = json.loads(at.tool_configure_run(_Cfg(), state, {"pipeline_key": "scrnaseq"}, str(tmp_path)))
-    assert out["ok"] is True, out
-    assert out["resolved_params"]["protocol"] == "10XV3"
-    assert out["resolved_params"]["protocol"] != "auto"
-
-
-def test_configure_run_does_not_clobber_an_agent_supplied_value(tmp_path):
-    """setdefault must not overwrite an explicit agent value; a disagreeing explicit
-    value is still left for check_run_params to flag as a correction, not silently
-    replaced by the inferred one and not silently accepted either."""
-    from chat_nextseek.pipeline import agent_tools as at
-    state = _configure_run_state(tmp_path, {
-        "D.SEQ-1": {"three_prime_adapter": {
-            "value": "AACTGTAGGCACCATCAAT", "verdict": "derived_uncorroborated", "evidence": "e"}}})
-    out = json.loads(at.tool_configure_run(
-        _Cfg(), state,
-        {"pipeline_key": "smrnaseq",
-         "params": {"mirtrace_species": "hsa", "three_prime_adapter": "TGGAATTCTCGGGTGCCAAGG"}},
-        str(tmp_path)))
-    # check_run_params flags the mismatch as an error rather than accepting either
-    # value silently -- proving the agent's explicit value reached validation
-    # unmodified (setdefault did not overwrite it with the inferred one).
-    assert out["ok"] is False, out
-    assert any("AACTGTAGGCACCATCAAT" in e for e in out.get("errors", []))
 
 
 def test_resolve_injects_protocol_text_when_an_entry_needs_it(monkeypatch):

@@ -400,31 +400,6 @@ def test_use_default_without_default_raises(tmp_path):
         load_param_atlas(_write(tmp_path, _atlas(params={"seq_type": bad})))
 
 
-def test_scrnaseq_protocol_derives_10xv3_from_protocol_text():
-    spec = data_driven_params("scrnaseq")["protocol"]
-    out = evaluate_data_driven_param(spec, {"ExpressionKit": "", "__protocol_text__": "Chromium Single Cell 3' v3"})
-    assert out["value"] == "10XV3"
-
-
-def test_scrnaseq_protocol_asks_when_family_only():
-    spec = data_driven_params("scrnaseq")["protocol"]
-    out = evaluate_data_driven_param(spec, {"ExpressionKit": "10x Genomics", "__protocol_text__": ""})
-    assert out["verdict"] == "absent"          # family known, version not -> ask
-
-
-def test_smrnaseq_adapter_defaults_to_illumina_when_absent():
-    spec = data_driven_params("smrnaseq")["three_prime_adapter"]
-    out = evaluate_data_driven_param(spec, {"ExpressionKit": "", "__protocol_text__": ""})
-    assert out["verdict"] == "defaulted"
-    assert out["value"] == "AGATCGGAAGAGCACACGTCTGAACTCCAGTCA"
-
-
-def test_smrnaseq_adapter_overrides_for_qiaseq():
-    spec = data_driven_params("smrnaseq")["three_prime_adapter"]
-    out = evaluate_data_driven_param(spec, {"ExpressionKit": "QIAseq miRNA", "__protocol_text__": ""})
-    assert out["value"] == "AACTGTAGGCACCATCAAT"
-
-
 def test_shipped_param_atlas_still_loads_clean_with_new_entries(recwarn):
     load_param_atlas()
     assert not [w for w in recwarn.list if issubclass(w.category, UserWarning)]
@@ -572,14 +547,6 @@ def test_shipped_sarek_status(signals, verdict, value):
     assert out["verdict"] == verdict
     if verdict != "conflict":
         assert out["value"] == value
-
-
-@pytest.mark.parametrize("strategy,verdict", [
-    ("WXS", "needs_value"), ("Targeted Capture", "needs_value"), ("WGS", "not_detected"),
-])
-def test_shipped_sarek_intervals(strategy, verdict):
-    out = evaluate_data_driven_param(_sarek("intervals"), {"LibraryStrategy": strategy})
-    assert out["verdict"] == verdict
 
 
 # --- confirm_in: a row_column spec whose unclear verdicts the pairing table confirms ---------
@@ -775,12 +742,12 @@ def test_abstain_when_is_only_for_a_run_param_with_markers(tmp_path):
         _load_one(tmp_path, _spec(abstain_when={"signal": "Name", "markers": ["input"]}))
 
 
-def test_a_pipeline_with_a_parameter_menu_has_no_settings_rules():
-    """rnaseq's parameters are chosen by the parameter-choice call from its menu
-    (seqera/param_menus/); a rule here would decide the same parameter a second way."""
+def test_a_pipeline_with_a_parameter_menu_has_no_run_param_rules():
+    """A menu pipeline's run parameters are chosen by the parameter-choice call from its menu
+    (seqera/param_menus/); a run_param rule here would decide the same parameter a second way.
+    Its samplesheet-column (row_column) rules stay: the choice call sets run parameters only."""
     from chat_nextseek.seqera.param_menu import menu_pipelines
-    atlas = load_param_atlas()
     assert "rnaseq" in menu_pipelines()
     for key in menu_pipelines():
-        assert data_driven_params(key) == {}, key
-        assert key not in atlas["pipelines"], key
+        targets = {name: spec.get("target") for name, spec in data_driven_params(key).items()}
+        assert all(t == "row_column" for t in targets.values()), (key, targets)

@@ -176,7 +176,7 @@ def test_choose_params_needs_the_question_and_a_samplesheet(tmp_path):
 
 
 def test_choose_params_refuses_a_pipeline_without_a_menu(tmp_path):
-    state = _state(tmp_path, pipeline_key="sarek")
+    state = _state(tmp_path, pipeline_key="ampliseq")
     out = json.loads(at.tool_choose_params(_Cfg({}), state, {"question": "q"}))
     assert out["ok"] is False and "no parameter menu" in out["error"]
 
@@ -251,3 +251,63 @@ def test_resolve_samples_points_a_menu_pipeline_at_choose_params(monkeypatch):
     out = json.loads(at.tool_resolve_samples(SimpleNamespace(LOG_DIR="/tmp"), {}, {},
                                              {"kind": "explicit_uids", "uids": ["D.SEQ-1"]}, "rnaseq"))
     assert out["parameter_choice"] == "choose_params"
+
+
+# --- every pipeline: must_choose, the template's narrower options, kept answers, typed values ---
+
+from chat_nextseek.seqera import param_menu as pm  # noqa: E402
+
+
+def test_a_must_choose_param_left_unset_is_named():
+    assert [n for n, _ in pm.unchosen("chipseq", {})] == ["read_length"]
+    assert pm.unchosen("chipseq", {"read_length": 75}) == []
+    assert pm.unchosen("chipseq", {"macs_gsize": 2.7e9}) == []          # the other way to a genome size
+    assert [n for n, _ in pm.unchosen("scrnaseq", {})] == ["protocol"]   # 'auto' stops a simpleaf run
+    assert pm.unchosen("rnaseq", {}) == []
+
+
+def test_a_value_the_template_does_not_offer_is_dropped():
+    """methylseq's schema lists four aligners; the launcher offers only the template's two."""
+    choice = pc.check_proposals("methylseq", {"changes": [
+        {"param": "aligner", "value": "bismark_hisat", "reason": "splice-aware"}], "asks": []})
+    assert choice.changes == {} and "not offered here" in choice.dropped[0]
+
+
+def _menu_state(tmp_path, key, header, rows, **choice):
+    sheet = tmp_path / "samplesheet.csv"
+    sheet.write_text(header + "\n" + "".join(r + "\n" for r in rows))
+    return {"pipeline_key": key, "bundle_key": "GRCh38", "messages": [{"role": "user", "content": "go"}],
+            "artifacts": {"samplesheet": str(sheet), "base_dir": str(tmp_path)},
+            "param_choice": {"pipeline_key": key, "samplesheet": str(sheet), "ok": True,
+                             "changes": {}, "asks": [], **choice}}
+
+
+def test_configure_run_asks_for_an_unchosen_must_choose_param(tmp_path, hermetic_schema):
+    state = _menu_state(tmp_path, "chipseq", "sample,fastq_1,fastq_2,replicate,antibody,control,control_replicate",
+                        ["S1,,,1,H3K27ac,,"])
+    out = json.loads(at.tool_configure_run(_Cfg({}), state, {"pipeline_key": "chipseq"}, str(tmp_path)))
+    assert out["ok"] is False and out["needs_user_input"] == ["read_length"]
+
+
+def test_chosen_numbers_and_booleans_reach_params_yml_typed(tmp_path, hermetic_schema):
+    """A model's "75" or "true" must not reach nf-schema as a string."""
+    state = _menu_state(tmp_path, "methylseq", "sample,fastq_1,fastq_2,genome", ["S1,,,"],
+                        changes={"rrbs": {"value": True, "reason": "MspI RRBS", "evidence": "SequencingType"}})
+    out = json.loads(at.tool_configure_run(_Cfg({}), state, {"pipeline_key": "methylseq",
+                                                             "params": {"min_depth": "3"}}, str(tmp_path)))
+    assert out["ok"] is True, out
+    assert out["resolved_params"]["rrbs"] is True
+    if "min_depth" in pm.menu_params("methylseq") and "min_depth" not in at.load_pipeline_context("methylseq")["params"]:
+        assert out["resolved_params"]["min_depth"] == 3
+
+
+def test_an_answer_the_agent_sent_is_kept_for_later_calls(tmp_path, hermetic_schema):
+    state = _menu_state(tmp_path, "chipseq", "sample,fastq_1,fastq_2,replicate,antibody,control,control_replicate",
+                        ["S1,,,1,H3K27ac,,"])
+    first = json.loads(at.tool_configure_run(_Cfg({}), state, {
+        "pipeline_key": "chipseq", "params": {"read_length": 75}}, str(tmp_path)))
+    assert first["ok"] is True, first
+    again = json.loads(at.tool_configure_run(_Cfg({}), state, {
+        "pipeline_key": "chipseq", "params": {"narrow_peak": True}}, str(tmp_path)))
+    assert again["ok"] is True, again
+    assert again["resolved_params"]["read_length"] == 75 and again["resolved_params"]["narrow_peak"] is True

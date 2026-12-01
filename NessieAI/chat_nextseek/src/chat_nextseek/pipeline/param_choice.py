@@ -22,6 +22,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from ..seqera.param_menu import coerce_value, load_menu, render_menu
+from ..seqera.pipeline_params import load_pipeline_context
 from .selection_context import render_digest
 
 #: More changes than this is not a choice, it is a model rewriting the run.
@@ -54,7 +55,8 @@ selection, and the instrument are often stated only there.
 Risk matters. A "silent" parameter set wrongly does not fail the run: it gives a confident
 wrong result. When the evidence for a silent parameter is ambiguous, conflicting or missing,
 do not choose: ask. A parameter marked ask_only is a file path nobody can derive: never give it
-a value; when the evidence says it is needed, ask for it.
+a value; when the evidence says it is needed, ask for it. A parameter marked must_choose must
+end with a value: set it from the evidence, or ask; never leave it to its default.
 
 Respond with ONLY a single JSON object, no markdown fence, no text around it:
 
@@ -150,6 +152,7 @@ def check_proposals(pipeline_key: str, parsed: dict[str, Any], raw: str = "") ->
     if menu is None:
         return failed(f"{pipeline_key} has no parameter menu", raw)
     params = menu["params"]
+    template = load_pipeline_context(pipeline_key).get("params") or {}
     changes_in = parsed.get("changes")
     asks_in = parsed.get("asks")
     if not isinstance(changes_in, list) or not isinstance(asks_in, list):
@@ -180,6 +183,11 @@ def check_proposals(pipeline_key: str, parsed: dict[str, Any], raw: str = "") ->
         value, why = coerce_value(spec, item.get("value"))
         if why:
             choice.dropped.append(f"{name}: {item.get('value')!r} {why}")
+            continue
+        narrowed = template.get(name) or {}
+        if narrowed.get("type") == "enum" and value not in (narrowed.get("allowed") or []):
+            # The schema allows it, but the launcher only offers the template's subset.
+            choice.dropped.append(f"{name}: {value!r} is not offered here (choose from {narrowed.get('allowed')})")
             continue
         if value == spec.get("default"):
             continue

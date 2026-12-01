@@ -1,0 +1,123 @@
+{
+  "pipeline": "fastquorum",
+  "revision": "2.0.0",
+  "source": "nf-core/fastquorum 2.0.0 nextflow_schema.json, README.md (verified vendors and kits table) and docs/usage.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "Where the UMI sits in each read is the samplesheet's read_structure column (fgbio grammar, one segment per FASTQ, the same on every row of a sample), not a parameter here. The launcher refuses rows without one, so take it from the protocol or ask; never guess it. It is also evidence for duplex_seq: a duplex library carries a UMI on both reads of the pair.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them."
+  ],
+  "excluded": {
+    "reference genome and index files (Nessie sets these from the samples' species)": [
+      "genome", "fasta", "dict", "fasta_fai", "bwa", "igenomes_ignore", "igenomes_base"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "version", "publish_dir_mode", "validate_params",
+      "pipelines_testdata_base_path", "multiqc_config", "multiqc_logo", "multiqc_methods_description",
+      "multiqc_replace_names", "multiqc_sample_names",
+      "custom_config_version", "custom_config_base", "config_profile_name", "config_profile_description",
+      "config_profile_contact", "config_profile_url", "trace_report_suffix", "help", "help_full", "show_hidden"
+    ]
+  },
+  "params": {
+    "duplex_seq": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "Duplex sequencing: reads from both strands of one source molecule are grouped together (fgbio GroupReadsByUmi strategy Paired) and called with CallDuplexConsensusReads, plus duplex metrics. false treats each strand as its own molecule: Adjacency grouping and CallMolecularConsensusReads. fastquorum's own default is true, which is wrong for single-strand UMI kits.",
+      "change_when": [
+        {"value": false, "when": "Single-strand UMI libraries: the metadata or protocol says non-duplex, simplex or single-strand, or names a single-strand kit from the pipeline's kit table (Agilent SureSelect XT HS, IDT xGen dual index UMI adapters, NEBNext UMI adaptors; the last two put the UMI in the i7 index read).", "evidence": "LibraryDesign, SequencingType, Protocol, ExpressionKit, Name, protocol text"},
+        {"value": false, "when": "The read structure carries only one UMI per molecule (one M segment, for example 12M+T +T, or a UMI only in the index read): the Paired strategy needs a UMI on each strand's read.", "evidence": "the protocol's read structure"}
+      ],
+      "keep_default_when": "Duplex libraries: LibraryDesign names duplex, corroborated by SequencingType, the Protocol field, ExpressionKit, the sample Name (duplex) or protocol text such as 'duplex sequencing', 'Duplex-Seq' or 'duplex consensus', or a dual-strand kit from the pipeline's table (TwinStrand Duplex Sequencing assays, Agilent SureSelect XT HS2 with molecular barcodes, Illumina TruSight Oncology UMI, IDT xGen Prism, Twist UMI Adapter System, read structure 5M2S+T 5M2S+T). If the fields read both ways (one names duplex, another single-strand or simplex) or the libraries differ, ask whether they are duplex. If nothing says either way, ask too: do not rely on the default."
+    },
+    "groupreadsbyumi_strategy": {
+      "type": "enum", "allowed": [null, "Identity", "Edit", "Adjacency", "Paired"], "default": null, "risk": "silent",
+      "does": "fgbio GroupReadsByUmi strategy. Unset, the pipeline uses Paired with duplex_seq and Adjacency without. It must match the library: Paired for duplex, Identity, Edit or Adjacency otherwise.",
+      "change_when": [
+        {"value": "Identity", "when": "Single-strand libraries whose rows carry a umi_file (a fixed UMI set corrected to exact sequences first): nf-core advises exact grouping then.", "evidence": "a nonrandom-UMI kit in the protocol and a umi_file on the rows"},
+        {"value": "Edit", "when": "Single-strand libraries and the user asks for edit-distance grouping without Adjacency's count-based merging.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Almost always: the unset default follows duplex_seq. Never Paired without duplex_seq, nor a non-Paired strategy with it."
+    },
+    "groupreadsbyumi_edits": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "Maximum UMI mismatches allowed when grouping reads into one source molecule.",
+      "change_when": [
+        {"value": 0, "when": "Duplex libraries whose rows carry a umi_file: the UMIs are already corrected to the known set, and nf-core advises Paired with 0 edits.", "evidence": "a nonrandom-UMI kit in the protocol and a umi_file on the rows"}
+      ]
+    },
+    "correct_umis_max_mismatches": {
+      "type": "integer", "default": 2, "risk": "silent",
+      "does": "Only for rows with a umi_file (nonrandom UMIs from a fixed set, such as the pipeline's table lists for TruSight Oncology UMI, IDT xGen Prism and the Twist UMI Adapter System): mismatches allowed when matching an observed UMI to the known set. Reads that cannot be corrected go to a reject BAM.",
+      "change_when": [],
+      "keep_default_when": "Unless the kit's documentation or the user gives a different tolerance."
+    },
+    "correct_umis_min_distance": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "Only for rows with a umi_file: minimum mismatch difference between the best and next-best known UMI for a correction to be accepted.",
+      "change_when": [],
+      "keep_default_when": "Unless the kit's documentation or the user gives a different value."
+    },
+    "mode": {
+      "type": "enum", "allowed": ["rd", "ht"], "default": "rd", "risk": "output",
+      "does": "rd (research and development) keeps the steps separate so consensus calling and filtering settings can be revisited; ht (high throughput) favours speed for production runs, where call_min_reads and call_min_baseq are normally set to the same values as their filter_ counterparts.",
+      "change_when": [
+        {"value": "ht", "when": "The user wants a production or high-throughput run with fixed consensus thresholds. Set call_min_reads and call_min_baseq to match filter_min_reads and filter_min_baseq.", "evidence": "the question"}
+      ]
+    },
+    "call_min_reads": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Minimum reads in a UMI family to call a consensus (fgbio --min-reads). Unset, the pipeline and fgbio decide. For duplex, up to three space-separated values: total reads, then the minimum on the better-covered strand, then on the other strand.",
+      "change_when": [
+        {"value": "3 1 1", "when": "mode ht with duplex libraries: use the same value as filter_min_reads.", "evidence": "mode and the question"},
+        {"value": "3", "when": "mode ht with single-strand libraries: use the same value as filter_min_reads.", "evidence": "mode and the question"}
+      ]
+    },
+    "call_min_baseq": {
+      "type": "integer", "default": 10, "risk": "silent",
+      "does": "Input bases below this quality are not used when calling a consensus.",
+      "change_when": [
+        {"value": 20, "when": "The question is about very low-frequency variants (ctDNA, minimal residual disease, mutagenesis) and the user wants stricter input bases. Two-colour instruments bin qualities (NovaSeq: 2, 12, 23, 37), so 20 drops the 12 bin.", "evidence": "the question, instrument model in the metadata"}
+      ]
+    },
+    "filter_min_reads": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Minimum reads behind a consensus read for it to be kept (fgbio FilterConsensusReads --min-reads). For duplex, up to three values as for call_min_reads; a minimum of 1 on both strands keeps only molecules seen on both strands.",
+      "change_when": [
+        {"value": "3 1 1", "when": "Duplex libraries and a question about very low-frequency variants, where only consensus reads supported by both strands should count.", "evidence": "duplex in the metadata, the question"},
+        {"value": "3", "when": "Single-strand libraries sequenced deep enough for families of several reads, and the user wants errors suppressed rather than every molecule kept.", "evidence": "read depth, the question"}
+      ]
+    },
+    "filter_min_baseq": {
+      "type": "integer", "default": 10, "risk": "silent",
+      "does": "Consensus bases below this quality are masked.",
+      "change_when": [
+        {"value": 30, "when": "The user wants stricter consensus bases for very low-frequency variant calling.", "evidence": "the question"}
+      ]
+    },
+    "filter_max_base_error_rate": {
+      "type": "number", "default": 0.1, "risk": "silent",
+      "does": "Consensus bases whose reads disagree more than this fraction are masked.",
+      "change_when": [
+        {"value": 0.05, "when": "The user wants stricter consensus bases for very low-frequency variant calling.", "evidence": "the question"}
+      ]
+    },
+    "save_reference": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the BWA index and other reference files the pipeline builds from the FASTA.",
+      "change_when": [
+        {"value": true, "when": "The user wants the built index kept for reuse.", "evidence": "the question"}
+      ]
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU duplex consensus", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

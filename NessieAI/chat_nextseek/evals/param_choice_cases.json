@@ -1,10 +1,9 @@
 {
-  "about": "Cases for run_param_choice_eval.py. Each names a cohort in groundtruth_cohorts.json (study + analysis), a question, and the parameter values a curator expects. 'verified' stays false until a person who knows the cohort has checked 'expected' and 'must_ask'; the eval reports unverified cases separately and never counts them in the headline.",
-  "pipeline": "rnaseq",
+  "about": "Hand-written cases for run_param_choice_eval.py (the owner-ruled pipeline-scenario stories are added to these at run time). Each names a pipeline, a cohort (STUDY::ANALYSIS from groundtruth_cohorts.json, or test::<name> from NessieAI/tests/pipeline_scenarios/test_cohorts.json), a question, and the parameter values a curator expects. 'verified' stays false until a person who knows the cohort has checked 'expected' and 'must_ask'; the eval reports unverified cases separately and never counts them in the headline.",
   "cases": [
     {
       "id": "250605SHO",
-      "study": "250605SHO", "analysis": "A.GEX",
+      "pipeline": "rnaseq", "cohort": "250605SHO::A.GEX",
       "question": "Which genes change between the treated and control samples?",
       "expected": {"extra_salmon_quant_args": "--noLengthCorrection"},
       "must_ask": [],
@@ -13,48 +12,70 @@
     },
     {
       "id": "250409KAM",
-      "study": "250409KAM", "analysis": "A.GEX",
+      "pipeline": "rnaseq", "cohort": "250409KAM::A.GEX",
       "question": "Which genes change between the treated and control samples?",
-      "expected": {},
-      "must_ask": [],
-      "verified": false,
+      "expected": {}, "must_ask": [], "verified": false,
       "notes": "Fill in from the cohort's protocol: library kit, 3' or full-length, UMIs, spike-ins, rRNA depletion."
     },
     {
       "id": "240709KAM",
-      "study": "240709KAM", "analysis": "A.GEX",
+      "pipeline": "rnaseq", "cohort": "240709KAM::A.GEX",
       "question": "Which genes change between the treated and control samples?",
-      "expected": {},
-      "must_ask": [],
-      "verified": false,
+      "expected": {}, "must_ask": [], "verified": false,
       "notes": "Fill in from the cohort's protocol."
     },
     {
       "id": "231101GRI",
-      "study": "231101GRI", "analysis": "A.GEX",
+      "pipeline": "rnaseq", "cohort": "231101GRI::A.GEX",
       "question": "Which genes change between the treated and control samples?",
-      "expected": {},
-      "must_ask": [],
-      "verified": false,
+      "expected": {}, "must_ask": [], "verified": false,
       "notes": "Fill in from the cohort's protocol."
     },
     {
       "id": "240910LAU",
-      "study": "240910LAU", "analysis": "A.GEX",
+      "pipeline": "rnaseq", "cohort": "240910LAU::A.GEX",
       "question": "Which genes change between the treated and control samples?",
-      "expected": {},
-      "must_ask": [],
-      "verified": false,
+      "expected": {}, "must_ask": [], "verified": false,
       "notes": "Its D.SEQ records carry no protocol reference, so the protocol-dependent silent parameters should be kept at default or asked about, never guessed. A useful negative case once expected is filled in."
     },
     {
       "id": "240910LAU-isoforms",
-      "study": "240910LAU", "analysis": "A.GEX",
+      "pipeline": "rnaseq", "cohort": "240910LAU::A.GEX",
       "question": "Which transcript isoforms change between the treated and control samples?",
-      "expected": {},
-      "must_ask": [],
-      "verified": false,
+      "expected": {}, "must_ask": [], "verified": false,
       "notes": "Same cohort, a transcript-level question: checks the question moves isoform-related settings (Salmon bias models, StringTie) only when the library is full-length."
+    },
+    {
+      "id": "methylation-presets",
+      "pipeline": "methylseq", "cohort": "test::methylation",
+      "question": "How methylated are the promoters in these samples?",
+      "expected": {"rrbs": true, "em_seq": false, "pbat": false, "accel": false, "zymo": false},
+      "must_ask": [], "verified": true,
+      "notes": "Carried over from the retired rule test test_the_rrbs_cohort_turns_rrbs_on_without_asking (stories/methylation.json requires rrbs true): NTC-METH-2 says RRBS only in its SequencingType and its library's Protocol, and nothing else asks for another preset."
+    },
+    {
+      "id": "atac-read-length",
+      "pipeline": "atacseq", "cohort": "test::atac",
+      "question": "Where is chromatin open in these samples?",
+      "expected": {"read_length": 50},
+      "must_ask": [], "verified": true,
+      "notes": "Carried over from the retired rule test test_the_atac_cohort_gets_read_length_50: 38 bp reads round to the 50 genome-size key, as nf-core/atacseq 2.1.2 conf/test.config sets for the same test data."
+    },
+    {
+      "id": "chip-read-length-and-peaks",
+      "pipeline": "chipseq", "cohort": "test::chip",
+      "question": "Where does H3K27ac bind in these samples?",
+      "expected": {"read_length": 75, "narrow_peak": false},
+      "must_ask": [], "verified": true,
+      "notes": "Carried over from the retired rule test test_the_chip_cohort_gets_75_and_broad_peaks_with_inputs_abstaining: H3K27ac is a histone mark, so broad peaks (docs/usage.md); the input controls have no say."
+    },
+    {
+      "id": "cutandrun-spike-in",
+      "pipeline": "cutandrun", "cohort": "test::cutandrun",
+      "question": "Call peaks for these libraries against their IgG control.",
+      "expected": {"spikein_genome": "K12-MG1655"},
+      "must_ask": [], "verified": true,
+      "notes": "Carried over from the retired rule test test_the_cutandrun_cohort_keeps_the_e_coli_spike_in: its Protocol keeps E. coli carry-over DNA as the spike-in, so K12-MG1655, the default."
     }
   ]
 }

@@ -1,0 +1,310 @@
+{
+  "pipeline": "smrnaseq",
+  "revision": "2.4.1",
+  "source": "nf-core/smrnaseq 2.4.1 nextflow_schema.json and docs/usage.md (its protocol profiles: illumina, nextflex, qiaseq, cats); defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them. *_args values take plain flags only (--flag, --flag value, name=value).",
+    "The small-RNA kit decides three parameters together: three_prime_adapter, clip_r1 and three_prime_clip_r1 (the pipeline's illumina, nextflex, qiaseq and cats profiles set exactly these three). Set all three from the kit, never one alone.",
+    "Without mature and hairpin from the user, the run uses the nf-core test-datasets copies of miRBase's mature.fa and hairpin.fa that the pipeline names by default. Say so in the summary whenever they are left unset."
+  ],
+  "excluded": {
+    "reference genome and index files (Nessie sets these from the samples' species)": [
+      "genome", "fasta", "bowtie_index", "igenomes_base", "igenomes_ignore"
+    ],
+    "asked of the user by configure_run (required_user_params)": [
+      "mirtrace_species"
+    ],
+    "database files the pipeline ships": [
+      "fastp_known_mirna_adapters"
+    ],
+    "regex UMI extraction (its patterns carry characters the launcher refuses)": [
+      "umitools_extract_method"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "hook_url", "version", "publish_dir_mode", "validate_params",
+      "pipelines_testdata_base_path", "multiqc_config", "multiqc_logo", "multiqc_methods_description",
+      "custom_config_version", "custom_config_base", "config_profile_name", "config_profile_description",
+      "config_profile_contact", "config_profile_url", "trace_report_suffix", "help", "help_full", "show_hidden"
+    ]
+  },
+  "params": {
+    "three_prime_adapter": {
+      "type": "string", "default": "AGATCGGAAGAGCACACGTCTGAACTCCAGTCA", "risk": "silent",
+      "does": "3' adapter fastp trims off each read before the insert (the small RNA) is counted. The default is the Illumina TruSeq (standard library) adapter, which is also what NEBNext Small RNA libraries read into. 'auto-detect' lets fastp find the adapter itself.",
+      "change_when": [
+        {"value": "AACTGTAGGCACCATCAAT", "when": "QIAseq miRNA Library Kit (Qiagen). Kit words: qiaseq, qia-seq, qiagen mirna. The qiaseq profile also sets clip_r1 0 and three_prime_clip_r1 0.", "evidence": "ExpressionKit first; ReagentManufacturer (qiaseq, qiagen mirna) and the protocol text (qiaseq mirna) as corroboration"},
+        {"value": "TGGAATTCTCGGGTGCCAAGG", "when": "Illumina TruSeq Small RNA kit (the illumina profile: clip_r1 0, three_prime_clip_r1 0).", "evidence": "TruSeq Small RNA in ExpressionKit or the protocol"},
+        {"value": "TGGAATTCTCGGGTGCCAAGG", "when": "NEXTflex Small RNA-Seq kit (Bioo Scientific, PerkinElmer, Revvity): its adapters end in 4 random bases, so also set clip_r1 4 and three_prime_clip_r1 4 (the nextflex profile).", "evidence": "NEXTflex or NEXTFLEX in ExpressionKit, ReagentManufacturer or the protocol"},
+        {"value": "AAAAAAAA", "when": "Diagenode CATS small RNA kit, which poly(A)-tails the RNA: also set clip_r1 3 (the cats profile).", "evidence": "CATS or Diagenode in ExpressionKit or the protocol"},
+        {"value": "auto-detect", "when": "The kit is recorded but is none of the above and its adapter is not stated, and the user accepts fastp detecting it.", "evidence": "a kit name with no known adapter"}
+      ],
+      "ask_when": {
+        "conflict": "The kit fields and the protocol document disagree about the small-RNA kit / 3' adapter. Which kit was used?"
+      },
+      "keep_default_when": "NEBNext Small RNA libraries, or no kit recorded anywhere (the earlier rule kept the default then): say in the summary that the kit was not recorded, and ask instead when the question depends on exact miRNA counts."
+    },
+    "clip_r1": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Bases removed from the 5' end of each read before counting.",
+      "change_when": [
+        {"value": 4, "when": "NEXTflex Small RNA-Seq: 4 random bases at the 5' adapter end sit at the start of every read.", "evidence": "NEXTflex in the kit or protocol"},
+        {"value": 3, "when": "Diagenode CATS small RNA (template-switching adds 3 bases to the read start).", "evidence": "CATS in the kit or protocol"},
+        {"value": 0, "when": "TruSeq Small RNA or QIAseq miRNA: their profiles set 0 explicitly.", "evidence": "the kit in ExpressionKit or the protocol"}
+      ]
+    },
+    "three_prime_clip_r1": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Bases removed from the 3' end of each read after adapter and quality trimming.",
+      "change_when": [
+        {"value": 4, "when": "NEXTflex Small RNA-Seq: the 3' adapter's 4 random bases stay on the insert after adapter trimming.", "evidence": "NEXTflex in the kit or protocol"},
+        {"value": 0, "when": "TruSeq Small RNA, QIAseq miRNA or CATS: their profiles set 0 explicitly.", "evidence": "the kit in ExpressionKit or the protocol"}
+      ]
+    },
+    "trim_fastq": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "Runs adapter and length trimming. Untrimmed small-RNA reads carry adapter past the 18 to 30 nt insert and do not map as miRNAs.",
+      "change_when": [
+        {"value": false, "when": "The FASTQs were already adapter-trimmed (the metadata or the archive record says so).", "evidence": "processing notes in the metadata"}
+      ]
+    },
+    "skip_fastp": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips fastp, the trimming and length-filtering step.",
+      "change_when": [
+        {"value": true, "when": "The FASTQs were already adapter-trimmed and length-filtered.", "evidence": "processing notes in the metadata"}
+      ]
+    },
+    "fastp_min_length": {
+      "type": "integer", "default": 17, "risk": "silent",
+      "does": "Reads shorter than this after trimming are dropped (adapter dimers, degradation fragments).",
+      "change_when": [
+        {"value": 15, "when": "The question includes small RNAs shorter than 17 nt, such as short tRNA-derived fragments.", "evidence": "the question"}
+      ]
+    },
+    "fastp_max_length": {
+      "type": "integer", "default": 100, "risk": "silent",
+      "does": "Reads longer than this after trimming are dropped.",
+      "change_when": [],
+      "keep_default_when": "100 keeps every miRNA, piRNA and tRNA fragment; lower it only if the user asks."
+    },
+    "min_trimmed_reads": {
+      "type": "integer", "default": 10, "risk": "silent",
+      "does": "Input files with fewer reads are not used.",
+      "change_when": [
+        {"value": 100000, "when": "The user wants near-empty libraries excluded rather than reported.", "evidence": "the question"}
+      ]
+    },
+    "phred_offset": {
+      "type": "integer", "default": 33, "risk": "silent",
+      "does": "Quality encoding offset of the FASTQs.",
+      "change_when": [
+        {"value": 64, "when": "Archive data from Illumina pipeline versions 1.3 to 1.7 (Genome Analyzer era, before about 2011), which encode qualities with offset 64.", "evidence": "instrument model (Genome Analyzer) or the run date in the metadata"}
+      ]
+    },
+    "mature": {
+      "type": "path", "ask_only": true, "default": null, "upstream_default": "https://github.com/nf-core/test-datasets/raw/smrnaseq/miRBase/mature.fa", "risk": "silent",
+      "does": "FASTA of mature miRNA sequences (miRBase mature.fa) that reads are counted against. Unset, the run uses the nf-core test-datasets copy the pipeline names by default.",
+      "change_when": [
+        {"value": "ask", "when": "The results are meant as a real miRNA quantification (anything beyond a trial run): ask the user for a current miRBase mature.fa on Luria, and hairpin.fa with it.", "evidence": "the question"}
+      ]
+    },
+    "hairpin": {
+      "type": "path", "ask_only": true, "default": null, "upstream_default": "https://github.com/nf-core/test-datasets/raw/smrnaseq/miRBase/hairpin.fa", "risk": "silent",
+      "does": "FASTA of miRNA precursor (hairpin) sequences, used for precursor counts, isomiR annotation and miRDeep2. Unset, the run uses the nf-core test-datasets copy.",
+      "change_when": [
+        {"value": "ask", "when": "As for mature: ask for the miRBase hairpin.fa from the same release as mature.fa.", "evidence": "as for mature"}
+      ]
+    },
+    "mirna_gtf": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "miRBase GFF3 of miRNA and precursor coordinates on the genome. Unset, the pipeline points at miRBase's current GFF3 for mirtrace_species.",
+      "change_when": [
+        {"value": "ask", "when": "The user supplies their own mature and hairpin files from a specific miRBase release: ask for the GFF3 of that release so coordinates and names match.", "evidence": "the user's reference files"}
+      ]
+    },
+    "mirgenedb": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Counts against MirGeneDB (a curated miRNA set) instead of miRBase. Needs mirgenedb_species, mirgenedb_gff, mirgenedb_mature and mirgenedb_hairpin, all from the user.",
+      "change_when": [
+        {"value": true, "when": "The user asks for MirGeneDB, or for a curated miRNA set without miRBase's doubtful entries, and can supply the MirGeneDB files.", "evidence": "the question"}
+      ]
+    },
+    "mirgenedb_species": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "MirGeneDB species code; replaces mirtrace_species when mirgenedb is on. MirGeneDB and miRBase write species codes in different case.",
+      "change_when": [
+        {"value": "Hsa", "when": "mirgenedb is on and the samples are human; use the MirGeneDB code for the samples' species (ask if unsure of its case).", "evidence": "the species"}
+      ]
+    },
+    "mirgenedb_gff": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "MirGeneDB GFF3 (cannot be downloaded automatically).",
+      "change_when": [
+        {"value": "ask", "when": "mirgenedb is turned on: ask for the GFF downloaded from MirGeneDB.", "evidence": "as for mirgenedb"}
+      ]
+    },
+    "mirgenedb_mature": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "MirGeneDB mature miRNA FASTA.",
+      "change_when": [
+        {"value": "ask", "when": "mirgenedb is turned on: ask for the file.", "evidence": "as for mirgenedb"}
+      ]
+    },
+    "mirgenedb_hairpin": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "MirGeneDB precursor FASTA (MirGeneDB's precursor sequences stand in for a hairpin file).",
+      "change_when": [
+        {"value": "ask", "when": "mirgenedb is turned on: ask for the file.", "evidence": "as for mirgenedb"}
+      ]
+    },
+    "filter_contamination": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Removes reads matching rRNA, tRNA, cDNA, ncRNA, piRNA or other given sequences before miRNA counting. Upstream has tested it only on human data. Needs at least one of the contamination FASTAs from the user.",
+      "change_when": [
+        {"value": true, "when": "The question is about contamination or the composition of the small-RNA fraction, or the libraries are known to be dominated by rRNA or tRNA fragments (degraded RNA, plasma or serum, no size selection), and the user can supply the FASTAs.", "evidence": "the question, sample source or RNA quality in the metadata"}
+      ]
+    },
+    "rrna": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "rRNA FASTA for contamination filtering.",
+      "change_when": [
+        {"value": "ask", "when": "filter_contamination is turned on: ask for the species' rRNA FASTA.", "evidence": "as for filter_contamination"}
+      ]
+    },
+    "trna": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "tRNA FASTA for contamination filtering (for example GtRNAdb's).",
+      "change_when": [
+        {"value": "ask", "when": "filter_contamination is turned on: ask for the species' tRNA FASTA.", "evidence": "as for filter_contamination"}
+      ]
+    },
+    "cdna": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "cDNA FASTA for contamination filtering; miRNA overlaps are removed from it first.",
+      "change_when": [
+        {"value": "ask", "when": "filter_contamination is on and mRNA degradation fragments should be removed: ask for the species' cDNA FASTA.", "evidence": "as for filter_contamination"}
+      ]
+    },
+    "ncrna": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "ncRNA FASTA for contamination filtering; miRNA overlaps are removed from it first.",
+      "change_when": [
+        {"value": "ask", "when": "filter_contamination is on: ask for the species' ncRNA FASTA.", "evidence": "as for filter_contamination"}
+      ]
+    },
+    "pirna": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "piRNA FASTA for contamination filtering; miRNA overlaps are removed from it first.",
+      "change_when": [
+        {"value": "ask", "when": "filter_contamination is on and piRNAs should be set apart (germline tissue such as testis or ovary): ask for the piRNA FASTA.", "evidence": "tissue in the metadata"}
+      ]
+    },
+    "other_contamination": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Any further FASTA for contamination filtering, such as spike-ins or a known contaminant.",
+      "change_when": [
+        {"value": "ask", "when": "The protocol names small-RNA spike-ins or a known contaminant to remove: ask for its FASTA.", "evidence": "spike-ins in the protocol"}
+      ]
+    },
+    "with_umi": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Deduplicates reads by UMI (UMICollapse on the trimmed reads, then umi_tools extract).",
+      "change_when": [
+        {"value": true, "when": "The protocol says the UMI is a fixed number of bases at the very start of read 1 (string form). Set umitools_bc_pattern with it. If the protocol says UMI but not where or how long, ask.", "evidence": "UMI in the protocol and its read structure"}
+      ],
+      "keep_default_when": "QIAseq miRNA UMIs sit after the kit's adapter and need a regex the launcher refuses, and in 2.4.1 fastp removes that adapter before extraction anyway: leave with_umi off. The adapter trim still removes the UMI with the adapter, so counting works without UMI deduplication."
+    },
+    "umitools_bc_pattern": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "UMI pattern in umi_tools string form: N marks a UMI base at the start of the read.",
+      "change_when": [
+        {"value": "NNNNNNNN", "when": "with_umi is on and the UMI is the first bases of read 1; one N per UMI base.", "evidence": "the protocol's read structure"}
+      ]
+    },
+    "skip_umi_extract_before_dedup": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "With with_umi: when false, reads are deduplicated on the insert sequence alone before UMI extraction.",
+      "change_when": [
+        {"value": false, "when": "The user asks for deduplication on insert sequence alone.", "evidence": "the question"}
+      ]
+    },
+    "umitools_method": {
+      "type": "enum", "allowed": ["dir", "cc", "adj"], "default": "dir", "risk": "silent",
+      "does": "How near-identical UMIs are grouped (dir is umi_tools' directional method).",
+      "change_when": [
+        {"value": "adj", "when": "The user asks for adjacency grouping.", "evidence": "the question"}
+      ]
+    },
+    "umi_discard_read": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Drops read 1 or read 2 after UMI extraction. Small-RNA runs use read 1 only.",
+      "change_when": []
+    },
+    "save_umi_intermeds": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the intermediate FASTQ and BAM files from UMI processing.",
+      "change_when": [
+        {"value": true, "when": "with_umi is on and the user wants the UMI-tagged reads.", "evidence": "the question"}
+      ]
+    },
+    "skip_mirdeep": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips miRDeep2 discovery of novel and known miRNAs on the genome alignment.",
+      "change_when": [
+        {"value": true, "when": "The question is only about known miRNA levels and the user wants a faster run, or the libraries are very shallow (miRDeep2 often finds nothing and logs a 255 exit).", "evidence": "the question, read counts"}
+      ],
+      "keep_default_when": "The question is about novel miRNAs: miRDeep2 is the step that answers it."
+    },
+    "save_intermediates": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps every intermediate file (FASTQs, BAMs) of every step.",
+      "change_when": [
+        {"value": true, "when": "The user wants the intermediate reads or alignments.", "evidence": "the question"}
+      ]
+    },
+    "save_trimmed_fail": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the reads that failed trimming or length filtering.",
+      "change_when": [
+        {"value": true, "when": "The user wants to inspect what trimming discarded, for example a suspected adapter problem.", "evidence": "the question"}
+      ]
+    },
+    "save_merged": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps FASTQs merged from several runs of one sample.",
+      "change_when": [
+        {"value": true, "when": "Samples were sequenced over several runs or lanes and the user wants one FASTQ per sample.", "evidence": "repeated sample rows, the question"}
+      ]
+    },
+    "save_reference": {
+      "type": "boolean", "default": true, "upstream_default": false, "risk": "output",
+      "does": "Keeps the Bowtie indexes the run builds, for reuse.",
+      "change_when": []
+    },
+    "skip_fastqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips FastQC.",
+      "change_when": [
+        {"value": true, "when": "The user does not want FastQC reports.", "evidence": "the question"}
+      ]
+    },
+    "skip_multiqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the MultiQC summary report.",
+      "change_when": []
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU small RNA-seq", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

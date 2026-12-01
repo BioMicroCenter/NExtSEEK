@@ -1,0 +1,365 @@
+{
+  "pipeline": "atacseq",
+  "revision": "2.1.2",
+  "source": "nf-core/atacseq 2.1.2 nextflow_schema.json, docs/usage.md, docs/output.md and README.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them.",
+    "On Luria's local references (GRCh38, GRCm39, Mfas6.0, Mmul_10) the run passes --igenomes_ignore, so the per-genome values iGenomes would supply (macs_gsize, blacklist, mito_name) are NOT loaded: read_length and mito_name matter more there than the upstream docs suggest."
+  ],
+  "excluded": {
+    "reference genome and index files (Nessie sets these from the samples' species)": [
+      "genome", "fasta", "gtf", "gff", "bwa_index", "bowtie2_index", "chromap_index", "star_index",
+      "gene_bed", "tss_bed", "igenomes_base", "igenomes_ignore"
+    ],
+    "alignment filter files the pipeline ships (defaults point inside the pipeline; the launcher refuses the $projectDir form)": [
+      "bamtools_filter_pe_config", "bamtools_filter_se_config"
+    ],
+    "job resource caps the Luria run configuration sets": [
+      "max_cpus", "max_memory", "max_time"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "hook_url", "version", "help", "publish_dir_mode", "validate_params",
+      "validationShowHiddenParams", "validationFailUnrecognisedParams", "validationLenientMode",
+      "multiqc_config", "multiqc_logo", "multiqc_methods_description",
+      "custom_config_version", "custom_config_base", "config_profile_name", "config_profile_description",
+      "config_profile_contact", "config_profile_url"
+    ]
+  },
+  "params": {
+    "read_length": {
+      "must_choose": {"unless_set": ["macs_gsize"], "why": "On Luria iGenomes is off, so with neither read_length nor macs_gsize there is no effective genome size and MACS2 peak calling is silently skipped."},
+      "type": "enum", "allowed": [50, 75, 100, 150, 200, null], "default": null, "risk": "silent",
+      "does": "Read length used with the genome FASTA to look up or compute (khmer) the MACS2 effective genome size when macs_gsize is not given. Per the schema, with neither set MACS2 peak calling and everything after it (consensus peaks, counts, DESeq2 QC) is skipped, which on Luria's local references (no iGenomes values) is the case whenever this stays unset. Only 50, 75, 100, 150 or 200 are accepted.",
+      "change_when": [
+        {"value": 150, "when": "Set it from the recorded forward read length, rounded DOWN to the nearest allowed value (2x151 reads: 150; 2x76: 75; 2x101: 100). Reads shorter than 50 take 50, as nf-core's own test config does for its 38 bp reads. The reverse read length must agree. When the forward and reverse lengths differ, the libraries differ from each other, or no read length is recorded, ask which is closest without going over: 50, 75, 100, 150 or 200.", "evidence": "F_bp, corroborated by R_bp, in the metadata"}
+      ],
+      "keep_default_when": "Only when macs_gsize is set explicitly."
+    },
+    "macs_gsize": {
+      "type": "number", "default": null, "risk": "silent",
+      "does": "MACS2 effective genome size. Unset, the pipeline computes it from the FASTA and read_length; iGenomes would supply it for its genomes, but Luria's local references do not load iGenomes.",
+      "change_when": [
+        {"value": 2700000000, "when": "The user wants MACS's standard human figure (hs, 2.7e9), for example to match an earlier analysis that used it.", "evidence": "the question, a human species"},
+        {"value": 1870000000, "when": "The user wants MACS's standard mouse figure (mm, 1.87e9), for example to match an earlier analysis.", "evidence": "the question, a mouse species"}
+      ],
+      "keep_default_when": "Usually: with read_length set, the computed value fits the actual reference and read length."
+    },
+    "mito_name": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Name of the mitochondrial contig; reads on it are filtered from the alignments (unless keep_mito) and ataqv reports the mitochondrial fraction. Unset, the filter is skipped. iGenomes would set it, but Luria's local references do not load iGenomes, so on Luria it is unset unless given here. ATAC libraries commonly carry a large mitochondrial fraction, which then inflates coverage, peaks and FRiP.",
+      "change_when": [
+        {"value": "chrM", "when": "Human or mouse samples on Luria's GENCODE references (GRCh38, GRCm39), whose FASTA names the mitochondrial contig chrM.", "evidence": "the species (and the genome Nessie resolved from it)"},
+        {"value": "MT", "when": "Cynomolgus or rhesus macaque samples on Luria's Ensembl references (Mfas6.0, Mmul_10), whose FASTA names it MT.", "evidence": "the species"}
+      ],
+      "keep_default_when": "The reference's mitochondrial contig name is not known: a wrong name filters nothing. Ask rather than guess for other species."
+    },
+    "keep_mito": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Keeps reads on the mitochondrial contig instead of filtering them (only matters when mito_name is set).",
+      "change_when": [
+        {"value": true, "when": "The question is about mitochondrial DNA itself (mtDNA accessibility, copy number, heteroplasmy from ATAC reads).", "evidence": "the question"}
+      ]
+    },
+    "ataqv_mito_reference": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Mitochondrial contig name passed to ataqv; defaults to mito_name. Upstream uses it when mito_name lists several contigs joined by |, which the launcher refuses anyway.",
+      "change_when": []
+    },
+    "blacklist": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "BED of problem regions (ENCODE blacklist); alignments overlapping them are filtered out. iGenomes runs on GRCh37, GRCh38, GRCm38, hg19, hg38 or mm10 get the bundled blacklist automatically, but Luria's local references do not load iGenomes, so no blacklist is applied there unless given.",
+      "change_when": [
+        {"value": "ask", "when": "The user wants blacklist filtering (ENCODE-style processing, clean peak sets for differential or motif analysis) on a human or mouse genome: ask for a blacklist BED on Luria in the same coordinates and contig names as the reference (for example hg38 chr-named for GRCh38).", "evidence": "the question, the species"}
+      ]
+    },
+    "with_control": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Calls peaks against input controls named in the samplesheet's control and control_replicate columns. configure_run refuses it out of step with the samplesheet in either direction: true needs some row to name a control that is itself a sample and replicate of the sheet; rows naming a control need true.",
+      "change_when": [
+        {"value": true, "when": "The cohort holds input control libraries (for example Tn5-tagmented naked genomic DNA) as rows of their own, and the ATAC rows name them in control and control_replicate.", "evidence": "control libraries in the metadata or protocol, the samplesheet's control column"}
+      ],
+      "keep_default_when": "Almost all ATAC-seq: it has no input control, and MACS2 calls peaks against the local background."
+    },
+    "fragment_size": {
+      "type": "integer", "default": 200, "risk": "silent",
+      "does": "Estimated fragment size used to extend single-end reads for coverage and peak calling (paired-end data measures its own).",
+      "change_when": [
+        {"value": 150, "when": "Single-end libraries and the protocol states the mean fragment or insert size (use that number, without adapters).", "evidence": "read layout, fragment or library size in the protocol"}
+      ]
+    },
+    "narrow_peak": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Calls MACS2 narrowPeaks; the default is the --broad mode.",
+      "change_when": [
+        {"value": true, "when": "The question is about discrete accessible sites: transcription-factor binding, motif or footprint analysis, nucleosome-free regions, or comparison with ENCODE ATAC-seq peak sets (which are narrow peaks).", "evidence": "the question"}
+      ],
+      "keep_default_when": "The question is about broad accessible domains or the user wants nf-core's default."
+    },
+    "broad_cutoff": {
+      "type": "number", "default": 0.1, "risk": "silent",
+      "does": "MACS2 broad-region cutoff; used only in broad mode (narrow_peak false).",
+      "change_when": [
+        {"value": 0.05, "when": "Broad mode and the user wants stricter broad regions.", "evidence": "the question"}
+      ]
+    },
+    "macs_fdr": {
+      "type": "number", "default": null, "risk": "silent",
+      "does": "MACS2 q-value cutoff. Mutually exclusive with macs_pvalue.",
+      "change_when": [
+        {"value": 0.01, "when": "The user wants a stricter peak set than MACS2's default q-value of 0.05. Never set together with macs_pvalue.", "evidence": "the question"}
+      ]
+    },
+    "macs_pvalue": {
+      "type": "number", "default": null, "risk": "silent",
+      "does": "MACS2 p-value cutoff; when set, q-values are not calculated. Mutually exclusive with macs_fdr.",
+      "change_when": [
+        {"value": 0.01, "when": "The user wants a permissive p-value-thresholded peak set, as ENCODE's ATAC pipeline calls before replicate filtering. Never set together with macs_fdr.", "evidence": "the question"}
+      ]
+    },
+    "min_reps_consensus": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "Number of biological replicates of one condition a peak must be called in to enter the consensus peak set.",
+      "change_when": [
+        {"value": 2, "when": "Each condition has at least two biological replicates and the question needs reproducible peaks (differential accessibility, a high-confidence peak list). Never above the smallest replicate count of a condition.", "evidence": "replicates per condition in the samplesheet, the question"}
+      ]
+    },
+    "aligner": {
+      "type": "enum", "allowed": ["bwa", "bowtie2", "chromap", "star"], "default": "bwa", "risk": "silent",
+      "does": "Read aligner. Results go under a folder named after it.",
+      "change_when": [
+        {"value": "bowtie2", "when": "The user asks for Bowtie 2, or the peaks must match an earlier Bowtie 2-based analysis (ENCODE's ATAC-seq pipeline aligns with Bowtie 2).", "evidence": "the question"},
+        {"value": "chromap", "when": "Single-end data only, and the user asks for Chromap's speed. The README says Chromap with paired-end reads works only up to the mapping steps.", "evidence": "the question and the read layout"}
+      ],
+      "keep_default_when": "Almost always. Never chromap for paired-end reads; star only when the user asks for it."
+    },
+    "keep_dups": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Keeps duplicate reads instead of filtering them; nf-core recommends removing them.",
+      "change_when": [
+        {"value": true, "when": "The user asks to keep duplicates, for example to match an earlier analysis that kept them.", "evidence": "the question"}
+      ]
+    },
+    "keep_multi_map": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Keeps reads mapping to several locations instead of filtering them.",
+      "change_when": [
+        {"value": true, "when": "The question is about repeats (transposable-element or satellite accessibility), where unique-only reads miss most of the signal.", "evidence": "the question"}
+      ]
+    },
+    "bwa_min_score": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Minimum BWA-MEM alignment score to output (BWA's own default applies when unset). Only with aligner bwa.",
+      "change_when": []
+    },
+    "skip_merge_replicates": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips merging replicates of one condition and the analyses on the merged alignments (merged bigWigs, peaks and consensus); resequenced libraries are still merged.",
+      "change_when": [
+        {"value": true, "when": "The user wants per-replicate results only, or replicates of one sample name are not truly one condition.", "evidence": "the question, the samplesheet design"}
+      ]
+    },
+    "clip_r1": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Bases Trim Galore removes from the 5' end of read 1 (or single-end reads).",
+      "change_when": [
+        {"value": 3, "when": "The protocol says a fixed number of bases at the start of read 1 must be removed (use its number).", "evidence": "the protocol's read structure"}
+      ]
+    },
+    "clip_r2": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Bases Trim Galore removes from the 5' end of read 2.",
+      "change_when": [
+        {"value": 3, "when": "Paired-end, and the protocol says a fixed number of bases at the start of read 2 must be removed (use its number).", "evidence": "the protocol's read structure"}
+      ]
+    },
+    "three_prime_clip_r1": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Bases removed from the 3' end of read 1 after adapter and quality trimming.",
+      "change_when": [
+        {"value": 1, "when": "Reads carry one extra base beyond the planned length (2x151, 2x76) and the user wants it dropped, or the protocol names bases to remove from the 3' end.", "evidence": "F_bp, the protocol"}
+      ]
+    },
+    "three_prime_clip_r2": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Bases removed from the 3' end of read 2 after adapter and quality trimming.",
+      "change_when": [
+        {"value": 1, "when": "As for three_prime_clip_r1, for read 2.", "evidence": "R_bp, the protocol"}
+      ]
+    },
+    "trim_nextseq": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Trim Galore's --nextseq quality cutoff, which ignores the quality of G bases so the poly-G tails of two-colour chemistry are trimmed.",
+      "change_when": [
+        {"value": 20, "when": "The run came off a two-colour instrument (NextSeq, NovaSeq, NovaSeq X), where no-signal basecalls read as high-quality G.", "evidence": "instrument model in the metadata"}
+      ]
+    },
+    "min_trimmed_reads": {
+      "type": "integer", "default": 10000, "risk": "silent",
+      "does": "Samples with fewer reads left after trimming are dropped (some later steps fail below this).",
+      "change_when": [
+        {"value": 1000, "when": "The libraries are deliberately shallow (a pilot or sequencing test) and the user wants every sample kept.", "evidence": "read counts or the protocol's sequencing depth"}
+      ]
+    },
+    "skip_trimming": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips adapter trimming. ATAC fragments are often shorter than the read, so untrimmed Nextera adapters read through and hurt alignment.",
+      "change_when": [
+        {"value": true, "when": "The FASTQs were already adapter-trimmed (the metadata or the archive record says so).", "evidence": "processing notes in the metadata"}
+      ]
+    },
+    "save_trimmed": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the trimmed FASTQs.",
+      "change_when": [
+        {"value": true, "when": "The user wants the trimmed reads.", "evidence": "the question"}
+      ]
+    },
+    "save_reference": {
+      "type": "boolean", "default": true, "upstream_default": false, "risk": "output",
+      "does": "Keeps the aligner index the pipeline builds, for reuse.",
+      "change_when": []
+    },
+    "save_align_intermeds": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the intermediate BAMs (duplicate-marked unfiltered, and pre-orphan-removal for paired-end); the final filtered BAMs are always kept.",
+      "change_when": [
+        {"value": true, "when": "The user wants the unfiltered alignments, for example with duplicates or mitochondrial reads still in.", "evidence": "the question"}
+      ]
+    },
+    "save_unaligned": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the reads that did not align, where the aligner supports it.",
+      "change_when": [
+        {"value": true, "when": "The question is about reads outside the host genome (viral, microbial or construct sequences).", "evidence": "the question"}
+      ]
+    },
+    "save_macs_pileup": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Writes MACS2 bedGraph pileups normalised to signal per million reads.",
+      "change_when": [
+        {"value": true, "when": "The user wants MACS2's pileup tracks for their own downstream tools.", "evidence": "the question"}
+      ]
+    },
+    "skip_peak_qc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the MACS2 peak QC plots.",
+      "change_when": [
+        {"value": true, "when": "The user does not want peak QC plots.", "evidence": "the question"}
+      ]
+    },
+    "skip_peak_annotation": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips HOMER annotation of peaks relative to genes.",
+      "change_when": [
+        {"value": true, "when": "The annotation is missing or not gene-based for this species, or the user does not want gene annotation.", "evidence": "the species, the question"}
+      ]
+    },
+    "skip_consensus_peaks": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the consensus peak set, its annotation and the read counts in it (and so the DESeq2 QC on them).",
+      "change_when": [
+        {"value": true, "when": "The user wants per-sample peaks only.", "evidence": "the question"}
+      ]
+    },
+    "deseq2_vst": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "QC only: variance-stabilising transform for the DESeq2 PCA and heatmap on consensus-peak counts (false uses rlog).",
+      "change_when": [
+        {"value": false, "when": "Few samples (fewer than about 10), where rlog behaves better, and the user cares about the QC PCA.", "evidence": "the sample count"}
+      ]
+    },
+    "skip_deseq2_qc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the DESeq2 PCA and sample-distance heatmap.",
+      "change_when": [
+        {"value": true, "when": "Fewer than three samples, where the PCA says nothing.", "evidence": "the sample count"}
+      ]
+    },
+    "skip_fastqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips FastQC.",
+      "change_when": [
+        {"value": true, "when": "The user does not want FastQC reports.", "evidence": "the question"}
+      ]
+    },
+    "skip_picard_metrics": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips Picard CollectMultipleMetrics (including the insert-size plot that shows ATAC's nucleosome ladder).",
+      "change_when": [
+        {"value": true, "when": "The user does not want Picard metrics.", "evidence": "the question"}
+      ]
+    },
+    "skip_preseq": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "Skips Preseq library-complexity curves.",
+      "change_when": [
+        {"value": false, "when": "Low-input libraries (few cells, sorted populations, Omni-ATAC on small samples), or the question is whether deeper sequencing would pay off.", "evidence": "cell number or low-input in the protocol, the question"}
+      ]
+    },
+    "skip_plot_profile": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the deepTools gene-body and TSS meta-profiles.",
+      "change_when": [
+        {"value": true, "when": "The user does not want meta-profile plots.", "evidence": "the question"}
+      ]
+    },
+    "skip_plot_fingerprint": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the deepTools fingerprint (enrichment) plot.",
+      "change_when": [
+        {"value": true, "when": "The user does not want fingerprint plots.", "evidence": "the question"}
+      ]
+    },
+    "fingerprint_bins": {
+      "type": "integer", "default": 500000, "risk": "output",
+      "does": "Number of genomic bins sampled for the deepTools fingerprint plot.",
+      "change_when": []
+    },
+    "skip_ataqv": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the ataqv ATAC-specific QC report (TSS enrichment, fragment lengths, mitochondrial fraction).",
+      "change_when": [
+        {"value": true, "when": "The user does not want the ataqv report.", "evidence": "the question"}
+      ]
+    },
+    "skip_igv": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the IGV session file.",
+      "change_when": [
+        {"value": true, "when": "The user does not want an IGV session.", "evidence": "the question"}
+      ]
+    },
+    "skip_multiqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the MultiQC summary report.",
+      "change_when": []
+    },
+    "skip_qc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips every QC step except MultiQC.",
+      "change_when": [
+        {"value": true, "when": "The user explicitly wants peaks only, without QC.", "evidence": "the question"}
+      ]
+    },
+    "seq_center": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Sequencing centre written into the BAM read groups.",
+      "change_when": [
+        {"value": "MIT BioMicro Center", "when": "The metadata names the sequencing centre. Use its name as recorded, without quotes or brackets.", "evidence": "sequencing centre in the metadata"}
+      ]
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU ATAC-seq", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

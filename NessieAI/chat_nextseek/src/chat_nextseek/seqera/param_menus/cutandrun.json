@@ -1,0 +1,493 @@
+{
+  "pipeline": "cutandrun",
+  "revision": "3.2.2",
+  "source": "nf-core/cutandrun 3.2.2 nextflow_schema.json, docs/usage.md, docs/output.md and README.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them.",
+    "The pipeline runs paired-end reads only, and the IgG control is wired in the samplesheet's control column; configure_run refuses a single-end row or a sheet out of step with use_control.",
+    "On Luria's local references (GRCh38, GRCm39, Mfas6.0, Mmul_10) the run passes --igenomes_ignore, so the per-genome values iGenomes would supply (macs_gsize, blacklist, mito_name) are NOT loaded."
+  ],
+  "excluded": {
+    "reference genome and index files (Nessie sets these from the samples' species; the spike-in index is built from its genome)": [
+      "genome", "fasta", "gtf", "gene_bed", "bowtie2", "spikein_bowtie2", "igenomes_ignore"
+    ],
+    "aligner (hidden; Bowtie 2 is the only aligner the pipeline's docs describe, for target and spike-in alike)": [
+      "aligner"
+    ],
+    "job resource caps the Luria run configuration sets": [
+      "max_cpus", "max_memory", "max_time"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "hook_url", "version", "help", "publish_dir_mode", "validate_params",
+      "validationShowHiddenParams", "validationFailUnrecognisedParams", "validationLenientMode",
+      "singularity_pull_docker_container", "multiqc_config", "multiqc_logo", "multiqc_methods_description",
+      "custom_config_version", "custom_config_base", "config_profile_name", "config_profile_description",
+      "config_profile_contact", "config_profile_url"
+    ]
+  },
+  "params": {
+    "normalisation_mode": {
+      "type": "enum", "allowed": ["Spikein", "RPKM", "CPM", "BPM", "None"], "default": "Spikein", "risk": "silent",
+      "does": "How target signal is normalised before peak calling. Spikein scales each library by its reads on the spike-in genome (spikein_genome: E. coli carry-over DNA by default), which assumes a constant cell number across samples. The others are deepTools read-count normalisations over normalisation_binsize bins and ignore epitope abundance. The docs expect targets below about 1% spike-in reads (but above 1000 reads) and IgG at 2 to 5%; very low spike-in in every sample means no usable spike-in.",
+      "change_when": [
+        {"value": "CPM", "when": "The libraries carry no usable spike-in: the protocol uses a commercial enzyme low in E. coli DNA (the docs say many kits now are) and added no spike-in DNA of its own, or it uses barcoded spike-in nucleosomes (SNAP-CUTANA), which this pipeline does not count. The docs recommend CPM (with bin size 1) when spike-in cannot be used. If the protocol does not say whether spike-in DNA is present, ask.", "evidence": "the enzyme source (pA-MNase, pAG-MNase, pA-Tn5, pAG-Tn5 and its supplier) and any spike-in step in the protocol"},
+        {"value": "CPM", "when": "Cell numbers differ between samples or cannot be kept equal (primary tissue), which the docs say breaks spike-in normalisation.", "evidence": "sample source and cell counts in the metadata or protocol"},
+        {"value": "CPM", "when": "The user reports an earlier run's MultiQC spike-in plot showed very low or implausible spike-in levels.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The enzyme was made in-house or is known to carry E. coli DNA (the original Henikoff-lab pA-MNase or pA-Tn5 preps), or the protocol added yeast or fruit-fly spike-in DNA."
+    },
+    "spikein_genome": {
+      "type": "enum", "allowed": ["K12-MG1655", "R64-1-1", "BDGP6"], "default": "K12-MG1655", "risk": "silent",
+      "does": "iGenomes key of the spike-in genome whose reads spike-in normalisation counts: K12-MG1655 (E. coli, carried over from the enzyme prep), R64-1-1 (yeast) or BDGP6 (fruit fly) when the protocol added its own DNA. Read only with normalisation_mode Spikein.",
+      "change_when": [
+        {"value": "R64-1-1", "when": "The protocol says yeast DNA was spiked in (yeast spike-in, yeast DNA spike-in, S. cerevisiae or Saccharomyces cerevisiae spike-in, as in the Henikoff CUT&RUN protocol).", "evidence": "the protocol text, corroborated by the Protocol or Notes field"},
+        {"value": "BDGP6", "when": "The protocol says Drosophila DNA was spiked in (Drosophila spike-in, fly spike-in, Drosophila DNA spike-in, D. melanogaster spike-in).", "evidence": "the protocol text, corroborated by the Protocol or Notes field"}
+      ],
+      "keep_default_when": "No added spike-in is named: normalisation counts the E. coli DNA carried over from the enzyme prep. If the protocol and the notes name different spike-in DNA, ask which was added: yeast, fruit fly, or none (E. coli carry-over)."
+    },
+    "spikein_fasta": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "FASTA of the spike-in genome, used in place of the iGenomes genome spikein_genome names.",
+      "change_when": [
+        {"value": "ask", "when": "Spike-in normalisation is wanted and the protocol's spike-in DNA is not E. coli, yeast or fruit fly, or the user reports the spike-in genome could not be resolved: ask for the spike-in FASTA on Luria.", "evidence": "the spike-in organism in the protocol, the question"}
+      ]
+    },
+    "normalisation_c": {
+      "type": "integer", "default": 10000, "risk": "output",
+      "does": "Constant the spike-in scale factor is computed with; it sets the scale of the normalised tracks for every sample alike.",
+      "change_when": []
+    },
+    "normalisation_binsize": {
+      "type": "integer", "default": 50, "risk": "output",
+      "does": "Bin size for the read-count normalisations (RPKM, CPM, BPM).",
+      "change_when": [
+        {"value": 1, "when": "normalisation_mode is CPM: the docs recommend CPM with a bin size of 1.", "evidence": "normalisation_mode"}
+      ]
+    },
+    "dump_scale_factors": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Writes the calculated normalisation scale factors.",
+      "change_when": [
+        {"value": true, "when": "The user wants to check or reuse the spike-in scale factors.", "evidence": "the question"}
+      ]
+    },
+    "use_control": {
+      "type": "boolean", "default": true, "risk": "fails",
+      "does": "Normalises peak calls against the IgG control group named in the samplesheet's control column. configure_run refuses true when no row names a control (the pipeline's own samplesheet check exits on it).",
+      "change_when": [
+        {"value": false, "when": "The cohort has no IgG or other background control libraries, so no row names a control. SEACR then keeps the top seacr_peak_threshold fraction of regions.", "evidence": "absence of IgG or no-antibody libraries in the metadata, the samplesheet's control column"}
+      ]
+    },
+    "igg_scale_factor": {
+      "type": "number", "default": 0.5, "risk": "silent",
+      "does": "Scale (0 to 1) applied to the IgG control before it is used as background for peak calling.",
+      "change_when": [
+        {"value": 1, "when": "The user wants the control used unscaled, for example to match an earlier analysis.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Usually. The docs note scaling the control matters most after read-count normalisation; change it only on a stated reason."
+    },
+    "peakcaller": {
+      "type": "enum", "allowed": ["seacr", "macs2", "seacr,macs2", "macs2,seacr"], "default": "seacr", "risk": "silent",
+      "does": "Peak caller or callers. SEACR suits CUT&RUN and CUT&Tag's low background. With two, the first is primary: only its peaks get the consensus, FRiP and peak count; the second only writes its peaks.",
+      "change_when": [
+        {"value": "macs2", "when": "The user reports SEACR found few peaks or the QC showed high background: the docs recommend switching to MACS2 then. Also when peaks must be comparable to MACS-called ChIP-seq.", "evidence": "the question"},
+        {"value": "seacr,macs2", "when": "The user wants both callers' peaks, keeping SEACR as primary.", "evidence": "the question"}
+      ]
+    },
+    "seacr_peak_threshold": {
+      "type": "number", "default": 0.05, "risk": "silent",
+      "does": "With no control (use_control false), SEACR keeps this top fraction (0 to 1) of regions by total signal.",
+      "change_when": [
+        {"value": 0.01, "when": "No control, and the user wants a stricter peak set.", "evidence": "the question"}
+      ]
+    },
+    "seacr_norm": {
+      "type": "enum", "allowed": ["non", "norm"], "default": "non", "risk": "silent",
+      "does": "SEACR's own normalisation of the control to the target: non when the signal is already normalised by the pipeline, norm otherwise.",
+      "change_when": [
+        {"value": "norm", "when": "normalisation_mode is None, so the bedGraphs reach SEACR un-normalised.", "evidence": "normalisation_mode"}
+      ]
+    },
+    "seacr_stringent": {
+      "type": "enum", "allowed": ["stringent", "relaxed"], "default": "stringent", "risk": "silent",
+      "does": "SEACR threshold mode: stringent takes the peak of the signal curve, relaxed a lower threshold that calls more regions.",
+      "change_when": [
+        {"value": "relaxed", "when": "The user wants more sensitive calls and accepts more false positives, for example broad histone domains (H3K27me3, H3K9me3) that stringent mode fragments.", "evidence": "the antibody target, the question"}
+      ]
+    },
+    "macs2_narrow_peak": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "MACS2 narrow-peak mode; false calls broad peaks. Read only when macs2 is a peak caller.",
+      "change_when": [
+        {"value": false, "when": "macs2 runs and the target is a broad histone mark (H3K27me3, H3K9me3, H3K36me3, H3K79me2): the group names, protocol or antibody say so. If the cohort mixes broad marks and transcription factors, ask or suggest separate runs.", "evidence": "the antibody target in group or sample names, Protocol, Notes or AntibodyParent"}
+      ]
+    },
+    "macs2_qvalue": {
+      "type": "number", "default": 0.01, "risk": "silent",
+      "does": "MACS2 q-value threshold (ignored when macs2_pvalue is set).",
+      "change_when": [
+        {"value": 0.05, "when": "macs2 runs and the user wants a more permissive peak set (MACS's own default q-value).", "evidence": "the question"}
+      ]
+    },
+    "macs2_pvalue": {
+      "type": "number", "default": null, "risk": "silent",
+      "does": "MACS2 p-value threshold; when set it overrides macs2_qvalue.",
+      "change_when": [
+        {"value": 0.01, "when": "macs2 runs and the user wants p-value-thresholded peaks (for example for IDR).", "evidence": "the question"}
+      ]
+    },
+    "macs2_broad_cutoff": {
+      "type": "number", "default": 0.1, "risk": "silent",
+      "does": "MACS2 broad cutoff; used only when macs2_narrow_peak is false.",
+      "change_when": [
+        {"value": 0.05, "when": "MACS2 broad mode and the user wants stricter broad domains.", "evidence": "the question"}
+      ]
+    },
+    "macs_gsize": {
+      "type": "number", "default": 2700000000, "risk": "silent",
+      "does": "MACS2 effective genome size; the default is the human figure. iGenomes would set it per genome, but Luria's local references do not load iGenomes, so a mouse run keeps the human figure unless changed. Read only when macs2 is a peak caller.",
+      "change_when": [
+        {"value": 1870000000, "when": "Mouse samples and macs2 runs: MACS's standard mouse figure (mm, 1.87e9).", "evidence": "the species"},
+        {"value": 120000000, "when": "Fruit-fly samples and macs2 runs: MACS's standard Drosophila figure (dm, 1.2e8).", "evidence": "the species"}
+      ],
+      "keep_default_when": "Human or macaque samples (macaque genomes are close to the human size), or SEACR is the only peak caller."
+    },
+    "consensus_peak_mode": {
+      "type": "enum", "allowed": ["group", "all"], "default": "group", "risk": "silent",
+      "does": "Builds consensus peaks per group (the default) or one set over every target sample.",
+      "change_when": [
+        {"value": "all", "when": "All target groups are the same antibody split by condition (h3k27me3_wt and h3k27me3_ko) and the question needs one shared peak set to compare them. Never with different targets in the run.", "evidence": "group names and targets, the question"}
+      ]
+    },
+    "replicate_threshold": {
+      "type": "number", "default": 1, "risk": "silent",
+      "does": "Minimum number of replicates a consensus peak must appear in.",
+      "change_when": [
+        {"value": 2, "when": "Each group has at least two replicates and the question needs reproducible peaks. Never above the smallest replicate count of a group.", "evidence": "replicates per group in the samplesheet, the question"}
+      ]
+    },
+    "dedup_target_reads": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Removes duplicates from the target libraries too (controls are always deduplicated). Off by default because CUT&RUN and CUT&Tag cut at fixed accessible positions, so many identical fragments at strong sites are real.",
+      "change_when": [
+        {"value": true, "when": "A heavy PCR-duplicate fraction is expected or seen: very low input or many PCR cycles in the protocol, or the user reports high duplication in an earlier run's QC.", "evidence": "cell number and PCR cycles in the protocol, the question"}
+      ]
+    },
+    "remove_linear_duplicates": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Removes linear-amplification duplicates, keeping one read 1 per 5' start position.",
+      "change_when": [
+        {"value": true, "when": "The library has a linear amplification step before PCR: TIP-seq or another protocol using T7 in vitro transcription after Tn5 insertion, where the docs call this removal essential.", "evidence": "TIP-seq, T7 promoter or in vitro transcription in the protocol"}
+      ]
+    },
+    "remove_mitochondrial_reads": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Drops reads on the mitochondrial contig before peak calling. Needs mito_name on references without iGenomes values, which includes Luria's local references.",
+      "change_when": [
+        {"value": true, "when": "The protocol or an earlier run shows a large mitochondrial fraction (common in CUT&Tag, where Tn5 tags accessible mtDNA), or the user wants mitochondrial reads removed. Set mito_name too.", "evidence": "the protocol (CUT&Tag), the question"}
+      ],
+      "requires": "mito_name when on, on Luria's local references"
+    },
+    "mito_name": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Name of the mitochondrial contig, for remove_mitochondrial_reads. Only necessary on references whose iGenomes values are not loaded, which includes Luria's local references. A wrong name filters nothing.",
+      "change_when": [
+        {"value": "chrM", "when": "remove_mitochondrial_reads is on and the samples are human or mouse on Luria's GENCODE references (GRCh38, GRCm39), whose FASTA names the contig chrM.", "evidence": "the species"},
+        {"value": "MT", "when": "remove_mitochondrial_reads is on and the samples are cynomolgus or rhesus macaque on Luria's Ensembl references (Mfas6.0, Mmul_10), whose FASTA names it MT.", "evidence": "the species"}
+      ]
+    },
+    "minimum_alignment_q_score": {
+      "type": "integer", "default": 20, "risk": "silent",
+      "does": "Alignments below this mapping quality are dropped.",
+      "change_when": [
+        {"value": 0, "when": "The target binds repeats (H3K9me3 or HP1 at satellites and transposable elements, centromeric proteins) and the question is about those regions, where multi-mapped reads carry most of the signal.", "evidence": "the antibody target, the question"},
+        {"value": 30, "when": "The user wants only confidently placed reads.", "evidence": "the question"}
+      ]
+    },
+    "end_to_end": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "Bowtie 2 end-to-end mode; false uses local mode, which soft-clips read ends that do not match.",
+      "change_when": [
+        {"value": false, "when": "skip_trimming is on (untrimmed reads, where short CUT&RUN fragments read into the adapter), or the user wants local alignment to match an earlier analysis.", "evidence": "skip_trimming, the question"}
+      ]
+    },
+    "extend_fragments": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "Extends paired-end fragments between the mates when computing coverage tracks.",
+      "change_when": [
+        {"value": false, "when": "The user wants read-level coverage tracks rather than fragment coverage.", "evidence": "the question"}
+      ]
+    },
+    "blacklist": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "BED of problem regions (genome blacklist). The pipeline bundles blacklists for major genomes via iGenomes, which Luria's local references do not load, so none is applied there unless given.",
+      "change_when": [
+        {"value": "ask", "when": "The user wants blacklist filtering on a human or mouse genome: ask for a blacklist BED on Luria in the same coordinates and contig names as the reference.", "evidence": "the question, the species"}
+      ]
+    },
+    "clip_r1": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases Trim Galore removes from the 5' end of read 1.",
+      "change_when": [
+        {"value": 3, "when": "The protocol says a fixed number of bases at the start of read 1 must be removed (use its number).", "evidence": "the protocol's read structure"}
+      ]
+    },
+    "clip_r2": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases Trim Galore removes from the 5' end of read 2.",
+      "change_when": [
+        {"value": 3, "when": "The protocol says a fixed number of bases at the start of read 2 must be removed (use its number).", "evidence": "the protocol's read structure"}
+      ]
+    },
+    "three_prime_clip_r1": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases removed from the 3' end of read 1 after adapter and quality trimming.",
+      "change_when": [
+        {"value": 1, "when": "Reads carry one extra base beyond the planned length (2x151, 2x26) and the user wants it dropped, or the protocol names bases to remove from the 3' end.", "evidence": "F_bp, the protocol"}
+      ]
+    },
+    "three_prime_clip_r2": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases removed from the 3' end of read 2 after adapter and quality trimming.",
+      "change_when": [
+        {"value": 1, "when": "As for three_prime_clip_r1, for read 2.", "evidence": "R_bp, the protocol"}
+      ]
+    },
+    "trim_nextseq": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Trim Galore's --nextseq quality cutoff (0 is off), which ignores the quality of G bases so the poly-G tails of two-colour chemistry are trimmed.",
+      "change_when": [
+        {"value": 20, "when": "The run came off a two-colour instrument (NextSeq, NovaSeq, NovaSeq X), where no-signal basecalls read as high-quality G; short CUT&RUN fragments make poly-G read-through common.", "evidence": "instrument model in the metadata"}
+      ]
+    },
+    "skip_trimming": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips adapter trimming.",
+      "change_when": [
+        {"value": true, "when": "The FASTQs were already adapter-trimmed (the metadata or the archive record says so).", "evidence": "processing notes in the metadata"}
+      ]
+    },
+    "skip_removeduplicates": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips de-duplication entirely, including of the controls.",
+      "change_when": [
+        {"value": true, "when": "The user asks that no reads be removed as duplicates, controls included.", "evidence": "the question"}
+      ]
+    },
+    "only_input": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Runs the pipeline up to input checking and stops.",
+      "change_when": []
+    },
+    "only_genome": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Runs the pipeline up to reference preparation and stops.",
+      "change_when": []
+    },
+    "only_preqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Runs the pipeline up to pre-alignment and stops.",
+      "change_when": [
+        {"value": true, "when": "The user wants only read QC before deciding on a full run.", "evidence": "the question"}
+      ]
+    },
+    "only_alignment": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Runs the pipeline up to alignment and stops.",
+      "change_when": [
+        {"value": true, "when": "The user wants only the alignments (for example, to check spike-in levels before choosing normalisation).", "evidence": "the question"}
+      ]
+    },
+    "only_filtering": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Runs the pipeline up to quality filtering and stops.",
+      "change_when": [
+        {"value": true, "when": "The user wants filtered alignments only.", "evidence": "the question"}
+      ]
+    },
+    "only_peak_calling": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Runs the pipeline up to peak calling and stops.",
+      "change_when": [
+        {"value": true, "when": "The user wants peaks without the reporting stage.", "evidence": "the question"}
+      ]
+    },
+    "save_reference": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the reference data the pipeline builds (Bowtie 2 indexes for target and spike-in).",
+      "change_when": [
+        {"value": true, "when": "The user wants the built indexes for reuse.", "evidence": "the question"}
+      ]
+    },
+    "save_merged_fastq": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps FASTQs merged from several runs of one library.",
+      "change_when": [
+        {"value": true, "when": "Libraries were sequenced over several runs or lanes and the user wants one FASTQ per library.", "evidence": "repeated group and replicate rows, the question"}
+      ]
+    },
+    "save_trimmed": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the trimmed FASTQs.",
+      "change_when": [
+        {"value": true, "when": "The user wants the trimmed reads.", "evidence": "the question"}
+      ]
+    },
+    "save_spikein_aligned": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the BAMs aligned to the spike-in genome.",
+      "change_when": [
+        {"value": true, "when": "The user wants to inspect the spike-in alignments themselves.", "evidence": "the question"}
+      ]
+    },
+    "save_unaligned": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the reads that did not align.",
+      "change_when": [
+        {"value": true, "when": "The question is about reads outside the target and spike-in genomes.", "evidence": "the question"}
+      ]
+    },
+    "save_align_intermed": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps alignment intermediates (can be very large).",
+      "change_when": [
+        {"value": true, "when": "The user wants the unfiltered alignments.", "evidence": "the question"}
+      ]
+    },
+    "skip_fastqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips FastQC.",
+      "change_when": [
+        {"value": true, "when": "The user does not want FastQC reports.", "evidence": "the question"}
+      ]
+    },
+    "skip_reporting": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the reporting stage.",
+      "change_when": [
+        {"value": true, "when": "The user explicitly wants peaks only, without reports.", "evidence": "the question"}
+      ]
+    },
+    "skip_preseq": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips Preseq library-complexity curves.",
+      "change_when": [
+        {"value": true, "when": "The user does not want library-complexity estimates.", "evidence": "the question"}
+      ]
+    },
+    "skip_igv": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the IGV session file.",
+      "change_when": [
+        {"value": true, "when": "The user does not want an IGV session.", "evidence": "the question"}
+      ]
+    },
+    "skip_dt_qc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the deepTools QC reports (such as the sample-correlation plot).",
+      "change_when": [
+        {"value": true, "when": "The user does not want deepTools QC.", "evidence": "the question"}
+      ]
+    },
+    "skip_heatmaps": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the deepTools gene and peak heatmaps.",
+      "change_when": [
+        {"value": true, "when": "The user does not want heatmaps, or the annotation lacks genes.", "evidence": "the question"}
+      ]
+    },
+    "skip_peak_qc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the peak QC reports.",
+      "change_when": [
+        {"value": true, "when": "The user does not want peak QC.", "evidence": "the question"}
+      ]
+    },
+    "skip_multiqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the MultiQC summary report (which holds the spike-in alignment plot used to judge normalisation).",
+      "change_when": []
+    },
+    "dt_qc_bam_binsize": {
+      "type": "integer", "default": 500, "risk": "output",
+      "does": "Bin size for deepTools multiBamSummary in the sample-correlation QC.",
+      "change_when": []
+    },
+    "dt_qc_corr_method": {
+      "type": "enum", "allowed": ["pearson", "spearman"], "default": "pearson", "risk": "output",
+      "does": "Correlation statistic for the deepTools sample-correlation plot.",
+      "change_when": [
+        {"value": "spearman", "when": "The user wants a rank correlation, less driven by a few very strong regions.", "evidence": "the question"}
+      ]
+    },
+    "dt_heatmap_gene_beforelen": {
+      "type": "integer", "default": 3000, "risk": "output",
+      "does": "Bases before the gene start shown in the gene heatmap.",
+      "change_when": []
+    },
+    "dt_heatmap_gene_bodylen": {
+      "type": "integer", "default": 5000, "risk": "output",
+      "does": "Length the gene bodies are scaled to in the gene heatmap.",
+      "change_when": []
+    },
+    "dt_heatmap_gene_afterlen": {
+      "type": "integer", "default": 3000, "risk": "output",
+      "does": "Bases after the gene end shown in the gene heatmap.",
+      "change_when": []
+    },
+    "dt_heatmap_peak_beforelen": {
+      "type": "integer", "default": 3000, "risk": "output",
+      "does": "Bases before each peak shown in the peak heatmap.",
+      "change_when": [
+        {"value": 10000, "when": "Broad histone domains (H3K27me3, H3K9me3), where 3 kb windows cut the domains off.", "evidence": "the antibody target"}
+      ]
+    },
+    "dt_heatmap_peak_afterlen": {
+      "type": "integer", "default": 3000, "risk": "output",
+      "does": "Bases after each peak shown in the peak heatmap.",
+      "change_when": [
+        {"value": 10000, "when": "As for dt_heatmap_peak_beforelen.", "evidence": "the antibody target"}
+      ]
+    },
+    "dt_calc_all_matrix": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "Also builds one heatmap over all samples together.",
+      "change_when": [
+        {"value": false, "when": "Many samples, where the combined heatmap is slow and unreadable, and the user does not need it.", "evidence": "the sample count"}
+      ]
+    },
+    "min_frip_overlap": {
+      "type": "number", "default": 0.2, "risk": "output",
+      "does": "Minimum fraction of a fragment that must overlap a peak to count toward FRiP.",
+      "change_when": []
+    },
+    "min_peak_overlap": {
+      "type": "number", "default": 0.2, "risk": "output",
+      "does": "Minimum peak overlap for the peak reproducibility plot.",
+      "change_when": []
+    },
+    "igv_show_gene_names": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "Shows gene names instead of symbols in the IGV session.",
+      "change_when": []
+    },
+    "igv_sort_by_groups": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "Sorts the IGV tracks by group.",
+      "change_when": []
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU CUT and RUN", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

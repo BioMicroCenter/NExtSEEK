@@ -1,0 +1,102 @@
+{
+  "pipeline": "createpanelrefs",
+  "revision": "1.1.0",
+  "source": "nf-core/createpanelrefs 1.1.0 nextflow_schema.json and docs/usage.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's). configure_run (_createpanelrefs_run_errors) offers only the mutect2 and cnvkit tools.",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them.",
+    "A panel of normals must be built the way the tumours it will serve are sequenced: whole-genome normals for whole-genome tumours, the same capture kit and its target BED for exomes and panels. Read how the normals were sequenced (LibraryStrategy, SequencingType, LibrarySelection, the protocol's kit) before anything else, and ask when the normals disagree among themselves."
+  ],
+  "excluded": {
+    "reference genome files (Nessie sets these from the samples' species: the staged GATK GRCh38 bundle with its fai and dict)": [
+      "genome", "fasta", "dict", "fai", "igenomes_ignore", "igenomes_base"
+    ],
+    "settings of tools this launch does not offer (configure_run refuses germlinecnvcaller, whose gcnv_ploidy_priors table is not staged, and gens, a reference for the GENS viewer NExtSEEK does not use)": [
+      "gens_interval_list", "gens_analysis_type", "gens_bin_length", "gens_maximum_chunk_size",
+      "gens_min_interval_median_percentile", "gens_mosdepth_fast_mode", "gens_pon_name", "gens_readcount_format",
+      "gcnv_exclude_bed", "gcnv_exclude_interval_list", "gcnv_mappable_regions", "gcnv_ploidy_priors",
+      "gcnv_segmental_duplications", "gcnv_target_bed", "gcnv_target_interval_list", "gcnv_analysis_type",
+      "gcnv_bin_length", "gcnv_padding", "gcnv_model_name", "gcnv_readcount_format", "gcnv_scatter_content"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "version", "publish_dir_mode", "validate_params", "modules_testdata_base_path",
+      "pipelines_testdata_base_path", "multiqc_config", "multiqc_logo", "multiqc_methods_description",
+      "custom_config_version", "custom_config_base", "config_profile_name", "config_profile_description",
+      "config_profile_contact", "config_profile_url", "trace_report_suffix", "help", "help_full", "show_hidden"
+    ]
+  },
+  "params": {
+    "tools": {
+      "type": "string", "default": "mutect2", "upstream_default": null, "risk": "fails",
+      "does": "Comma-separated list of panels to build. Offered here: mutect2 (a GATK Mutect2 somatic panel of normals VCF, the kind sarek's Mutect2 takes as pon) and cnvkit (a CNVkit pooled copy-number reference, .cnn). Required by the pipeline. germlinecnvcaller and gens exist upstream but configure_run refuses them (germlinecnvcaller needs gcnv_ploidy_priors, which is not staged; gens builds a reference for the GENS viewer, which NExtSEEK does not use).",
+      "change_when": [
+        {"value": "mutect2,cnvkit", "when": "The question also wants a copy-number reference: CNV calling of tumours with no matched normal, or a CNVkit reference for tumours sequenced like these normals. Set cnvkit_method to match how the normals were sequenced.", "evidence": "the question (copy number, CNV, CNVkit)"},
+        {"value": "cnvkit", "when": "The user wants only the CNVkit copy-number reference, not a Mutect2 panel of normals.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The question asks for a panel of normals for somatic SNV and indel calling, or does not mention copy number. Never germlinecnvcaller or gens: configure_run refuses both."
+    },
+    "mutect2_target_bed": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "The capture kit's target BED. Mutect2 calls each normal only inside it, as the panel's capture tumours will be called. Unset, every normal is called genome-wide.",
+      "change_when": [
+        {"value": "ask", "when": "The normals are exome, targeted-capture, panel or amplicon libraries and mutect2 is among the tools: ask the user for the kit's target BED on Luria (the one the tumours will be called with). Ask: \"These look like exome or targeted-capture normals. Which BED file of the kit's target regions should the panel of normals use? Give its path on the cluster.\"", "evidence": "LibraryStrategy WXS, WES, exome, Targeted-Capture, Targeted Capture, capture, panel or AMPLICON; corroborated by SequencingType WES, exome, capture, panel or amplicon, or the kit named in the protocol"}
+      ],
+      "keep_default_when": "Whole-genome normals (LibraryStrategy WGS): leave it unset."
+    },
+    "mutect2_intervals_num": {
+      "type": "integer", "default": 20, "risk": "output",
+      "does": "How many interval chunks Mutect2 and GenomicsDBImport are scattered over (GATK SplitIntervals). Only parallelism: it does not change the panel.",
+      "change_when": [],
+      "keep_default_when": "Always, unless the user asks for a different scatter for their cluster allocation."
+    },
+    "mutect2_pon_name": {
+      "type": "string", "default": "mutect2", "risk": "output",
+      "does": "File name stem of the panel of normals VCF (gatk4/createsomaticpanelofnormals/<name>.vcf.gz) and its GenomicsDB workspace.",
+      "change_when": [
+        {"value": "pon_wes_agilent_v7", "when": "Name the panel after what it is for (capture kit or whole genome, study, reference), so panels built for different kits are not confused later. Letters, digits, underscores and hyphens only.", "evidence": "the capture kit or LibraryStrategy, the study in the metadata, or the user's wording"}
+      ]
+    },
+    "cnvkit_method": {
+      "type": "enum", "allowed": ["hybrid", "amplicon", "wgs"], "default": "wgs", "risk": "silent",
+      "does": "Sequencing method CNVkit batch assumes: wgs for whole-genome sequencing, hybrid for hybrid capture (exomes and panels), amplicon for targeted amplicon sequencing. hybrid and amplicon need cnvkit_targets (configure_run refuses them without it). The reference must match how the tumours to be compared were sequenced.",
+      "change_when": [
+        {"value": "hybrid", "when": "cnvkit is among the tools and the normals are exome or hybrid-capture panel libraries. Needs cnvkit_targets from the user.", "evidence": "LibraryStrategy WXS, WES, Targeted-Capture or Targeted Capture; corroborated by SequencingType exome, WES, WXS or capture, or LibrarySelection hybrid selection, or a capture kit (Agilent SureSelect, Twist, IDT xGen, Roche KAPA HyperCap) in the protocol"},
+        {"value": "amplicon", "when": "cnvkit is among the tools and the normals are targeted amplicon libraries. Needs cnvkit_targets from the user.", "evidence": "LibraryStrategy AMPLICON; corroborated by SequencingType amplicon, or an amplicon kit (AmpliSeq, QIAseq targeted panels) in the protocol"}
+      ],
+      "keep_default_when": "Whole-genome normals: LibraryStrategy WGS, SequencingType whole genome or WGS, LibrarySelection RANDOM. When the normals disagree among themselves about whole genome versus capture (or the libraries differ), ask: \"These normals' metadata disagree about whole genome versus capture (or the libraries differ). Which are they: whole genome, hybrid capture or amplicon?\" When nothing says how they were sequenced, ask: \"Nothing in these normals' metadata says whether they are whole genome, hybrid capture (exome or panel) or amplicon. Which are they?\""
+    },
+    "cnvkit_targets": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "The kit's target-region BED for CNVkit. Required with cnvkit_method hybrid or amplicon; optional with wgs.",
+      "change_when": [
+        {"value": "ask", "when": "cnvkit runs with cnvkit_method hybrid or amplicon: ask the user for the capture or amplicon kit's target BED on Luria, the same one the tumours will be analysed with. The run cannot start without it.", "evidence": "as for cnvkit_method"}
+      ]
+    },
+    "cnvkit_annotate": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "Gene annotation (UCSC refFlat.txt or ensFlat.txt preferred; BED, interval list or GFF/GTF also accepted) whose gene names label the CNVkit target regions (cnvkit.py target --annotate). Requires cnvkit_targets. Nothing is staged for it.",
+      "change_when": [
+        {"value": "ask", "when": "cnvkit runs with a target BED and the user wants gene names on the target bins (for gene-level copy-number reports downstream): ask for the annotation file on Luria, on the same genome build as the run.", "evidence": "the question (gene-level CNV, gene labels)"}
+      ]
+    },
+    "cnvkit_pon_name": {
+      "type": "string", "default": "cnvkit", "risk": "output",
+      "does": "File name stem of the CNVkit reference (cnvkit/<name>.cnn).",
+      "change_when": [
+        {"value": "cnvkit_wes_agilent_v7", "when": "Name the reference after the kit or method it was built for, so references for different kits are not confused later. Letters, digits, underscores and hyphens only.", "evidence": "the capture kit or LibraryStrategy, the study in the metadata"}
+      ]
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU panel of normals", "when": "Name the report after the study or project the normals belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

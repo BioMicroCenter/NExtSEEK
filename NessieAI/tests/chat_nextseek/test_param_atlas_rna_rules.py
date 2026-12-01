@@ -1,4 +1,4 @@
-"""The shipped param-atlas rules for rnafusion, rnasplice, riboseq and rnavar, on realistic leaves.
+"""The shipped param-atlas rules for rnafusion, rnasplice and riboseq, on realistic leaves.
 
 Each rule is read off the pipeline's pinned files (NessieAI/tests/chat_nextseek/fixtures/nfcore/):
 the docstring of each test names the file. The D.SEQ Strandedness field holds forward, reverse or
@@ -9,7 +9,6 @@ import warnings
 
 import pytest
 
-import chat_nextseek.pipeline.agent_tools as at
 from chat_nextseek.seqera.param_atlas import (
     check_row_column_params,
     evaluate_data_driven_param,
@@ -104,40 +103,6 @@ def test_riboseq_type_follows_each_libraries_own_metadata(atlas, signals, value,
     assert out["verdict"] == verdict, out
     if verdict != "conflict":
         assert out["value"] == value
-
-
-# --- rnavar read_length ---------------------------------------------------------------
-
-@pytest.mark.parametrize("signals, value, verdict", [
-    ({"F_bp": "151", "R_bp": "151"}, "151", "corroborated"),
-    ({"F_bp": 101}, "101", "derived_uncorroborated"),
-    ({}, "150", "defaulted"),
-])
-def test_rnavar_read_length_is_the_reads_length(atlas, signals, value, verdict):
-    """rnavar 1.3.0 docs/usage.md "Alignment options": read_length "has to be changed according to
-    the input reads ... if the input read length is 2x151bp, then you use --read_length 151"; it
-    is STAR's genomeGenerate overhang plus one. nextflow_schema.json: default 150."""
-    out = evaluate_data_driven_param(_spec(atlas, "rnavar", "read_length"), signals)
-    assert (out["value"], out["verdict"]) == (value, verdict)
-
-
-class _Cfg:
-    PROVIDER = "test"
-    TOWER_ENV = {}
-
-
-def test_configure_run_writes_rnavar_read_length_as_a_number(tmp_path):
-    """The derived "151" reaches params.yml as 151: nextflow_schema.json types read_length as a
-    number, and nf-schema refuses a string there."""
-    samplesheet = tmp_path / "s.csv"
-    samplesheet.write_text("sample,fastq_1,fastq_2\n")
-    state = {"artifacts": {"samplesheet": str(samplesheet), "base_dir": str(tmp_path)},
-             "bundle_key": None,
-             "data_driven_evidence": {"D.SEQ-1": {"read_length": {
-                 "value": "151", "verdict": "corroborated", "evidence": "F_bp=151; R_bp=151"}}}}
-    out = json.loads(at.tool_configure_run(_Cfg(), state, {"pipeline_key": "rnavar"}, str(tmp_path)))
-    assert out["ok"] is True, out
-    assert out["resolved_params"]["read_length"] == 151
 
 
 # --- the library kit as a second strandedness signal (owner's choice, 2026-11-17) ------------
