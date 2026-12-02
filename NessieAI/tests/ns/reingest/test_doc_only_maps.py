@@ -5,7 +5,7 @@ fixture waived by the owner, as nf-core/atacseq 2.1.2 and nf-core/chipseq 2.1.0 
 its file rules then come from the pinned output docs (committed beside the other
 nf-core docs under NessieAI/tests/chat_nextseek/fixtures/nfcore/), and stay
 unverified until a real run. Those two now have test-run fixtures for every rule;
-nf-core/hic 2.1.0 is the map written this way today. test_fixture_runs.py cannot catch a typo'd folder in such a map, and a
+nf-core/hic 2.1.0, pangenome 1.1.3 and scdownstream (at a commit) are the maps written this way today. test_fixture_runs.py cannot catch a typo'd folder in such a map, and a
 rule whose folder is wrong matches nothing on a real run, silently. This file is
 the check that is left: every folder a rule's patterns name is a folder the
 release's output.md documents.
@@ -29,10 +29,17 @@ DOCS = Path(__file__).resolve().parents[2] / "chat_nextseek" / "fixtures" / "nfc
 README = maps.MAPS_DIR / "README.md"
 
 #: pipeline -> its pinned output docs. Remove an entry when run fixtures cover every rule's
-#: folder. atacseq 2.1.2 and chipseq 2.1.0 left it on 2026-10-30, when their -profile test runs
-#: matched every pattern of every rule. hic 2.1.0 has no nf-test snapshot, and nf-core's AWS
-#: test_full results for it stop after the mapping (README "Maps written from the docs").
-DOC_ONLY: dict[str, str] = {"hic": "hic.output.md"}
+#: folder. atacseq 2.1.2 and chipseq 2.1.0 left it on 2026-10-30, when their broad- and
+#: narrow-peak -profile test runs matched every pattern of every rule (README "Maps written
+#: from the docs").
+DOC_ONLY: dict[str, str] = {
+    # 2.1.0 has no nf-test snapshot, and nf-core's AWS test_full results stop after the mapping.
+    "hic": "hic.output.md",
+    # 1.1.3 has no pipeline-level nf-test snapshot (README "Maps written from the docs").
+    "pangenome": "pangenome.output.md",
+    # no release: the pinned commit's docs (README "Maps written from the docs").
+    "scdownstream": "scdownstream.output.md",
+}
 
 #: Folders a pinned output.md names by another name than the release's conf/modules.config
 #: publishes them under, as {pipeline: {published folder: (the folder the docs name for the same
@@ -60,7 +67,9 @@ RENAMED: dict[str, dict[str, tuple[str, str, str]]] = {"hic": {
 #: analysis" section lists no files of its own.
 TWINS: dict[str, dict[str, tuple[str, str, tuple[str, ...]]]] = {}
 
-_PLACEHOLDER = re.compile(r"<[A-Z_]+>")
+#: A documented placeholder segment: `<ALIGNER>`, or a lower-case one such as `<group_id>` or
+#: `<tumor_dna_id|tumor_rna_id>`.
+_PLACEHOLDER = re.compile(r"<[A-Za-z_|]+>")
 
 
 def documented_folders(text: str) -> list[list[str]]:

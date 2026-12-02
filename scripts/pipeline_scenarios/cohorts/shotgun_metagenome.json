@@ -1,27 +1,48 @@
 {
   "name": "shotgun_metagenome",
-  "description": "Shotgun metagenomes of human stool, two time points of one donor, paired-end (nf-core mag test data)",
+  "description": "Mouse gut shotgun metagenomes: stool DNA from a vancomycin-treated and an untreated mouse, untargeted tagmentation libraries (nf-core taxprofiler test data)",
   "levels": [
+    {
+      "sample_type": "MUS",
+      "rows": [
+        {
+          "Name": "NTC-MG-mouse-untreated",
+          "Scientist": "Nessie Test",
+          "Strain": "C57BL/6J",
+          "Sex": "F",
+          "Study": "Gut microbiome after antibiotics",
+          "Treatment1": "none"
+        },
+        {
+          "Name": "NTC-MG-mouse-vanco",
+          "Scientist": "Nessie Test",
+          "Strain": "C57BL/6J",
+          "Sex": "F",
+          "Study": "Gut microbiome after antibiotics",
+          "Treatment1": "Vancomycin in drinking water, 7 days"
+        }
+      ]
+    },
     {
       "sample_type": "TIS",
       "rows": [
         {
-          "Name": "NTC-MG-stool1",
+          "Name": "NTC-MG-untreated-stool",
+          "Parent": "NTC-MG-mouse-untreated",
           "Scientist": "Nessie Test",
-          "Species": "Homo sapiens",
-          "Tissue": "Feces",
           "Type": "Stool",
-          "Timepoint": "Day 0"
+          "Organ": "Colon",
+          "OrganDetail": "fresh fecal pellet",
+          "StorageType": "-80C"
         },
         {
-          "Name": "NTC-MG-stool2",
+          "Name": "NTC-MG-vanco-stool",
+          "Parent": "NTC-MG-mouse-vanco",
           "Scientist": "Nessie Test",
-          "Species": "Homo sapiens",
-          "Tissue": "Feces",
           "Type": "Stool",
-          "Timepoint": "Day 14",
-          "Treatment1": "Antibiotic course",
-          "TreatmentType": "Chemical"
+          "Organ": "Colon",
+          "OrganDetail": "fresh fecal pellet",
+          "StorageType": "-80C"
         }
       ]
     },
@@ -29,24 +50,20 @@
       "sample_type": "DNA",
       "rows": [
         {
-          "Name": "NTC-MG-lib1",
-          "Parent": "NTC-MG-stool1",
+          "Name": "NTC-MG-untreated-lib",
+          "Parent": "NTC-MG-untreated-stool",
           "Scientist": "Nessie Test",
-          "Type": "Illumina Library",
-          "LibraryType": "shotgun metagenomic",
-          "Protocol": "DNeasy PowerFecal Pro extraction; shotgun metagenomic library, Illumina DNA Prep (tagmentation, no amplicon PCR), 2x150 bp",
+          "Protocol": "QIAamp PowerFecal Pro DNA extraction; Nextera XT shotgun library, no amplicon PCR",
           "Lab": "Test Lab",
-          "Barcode": "CGTACTAG"
+          "Barcode": "ATGCATGC"
         },
         {
-          "Name": "NTC-MG-lib2",
-          "Parent": "NTC-MG-stool2",
+          "Name": "NTC-MG-vanco-lib",
+          "Parent": "NTC-MG-vanco-stool",
           "Scientist": "Nessie Test",
-          "Type": "Illumina Library",
-          "LibraryType": "shotgun metagenomic",
-          "Protocol": "DNeasy PowerFecal Pro extraction; shotgun metagenomic library, Illumina DNA Prep (tagmentation, no amplicon PCR), 2x150 bp",
+          "Protocol": "QIAamp PowerFecal Pro DNA extraction; Nextera XT shotgun library, no amplicon PCR",
           "Lab": "Test Lab",
-          "Barcode": "AGGCAGAA"
+          "Barcode": "CGTACGTA"
         }
       ]
     },
@@ -54,13 +71,12 @@
       "sample_type": "D.SEQ",
       "rows": [
         {
-          "Name": "NTC-MG-1",
-          "Parent": "NTC-MG-lib1",
+          "Name": "NTC-MG-untreated-shotgun",
+          "Parent": "NTC-MG-untreated-lib",
           "Scientist": "Nessie Test",
           "DataType": "FASTQ",
-          "File_PrimaryData": "test_minigut_R1.fastq.gz",
-          "File_SecondaryData": "test_minigut_R2.fastq.gz",
-          "Link_PrimaryData": "https://raw.githubusercontent.com/nf-core/test-datasets/mag/test_data/",
+          "File_PrimaryData": "NTC-MG-untreated_R1.fastq.gz, NTC-MG-untreated_R2.fastq.gz",
+          "Link_PrimaryData": "https://raw.githubusercontent.com/nf-core/test-datasets/taxprofiler/data/fastq/",
           "SequencingType": "shotgun metagenomics",
           "LibraryStrategy": "WGS",
           "LibrarySource": "METAGENOMIC",
@@ -72,20 +88,19 @@
           "R_bp": 150
         },
         {
-          "Name": "NTC-MG-2",
-          "Parent": "NTC-MG-lib2",
+          "Name": "NTC-MG-vanco-shotgun",
+          "Parent": "NTC-MG-vanco-lib",
           "Scientist": "Nessie Test",
           "DataType": "FASTQ",
-          "File_PrimaryData": "test_minigut_sample2_R1.fastq.gz",
-          "File_SecondaryData": "test_minigut_sample2_R2.fastq.gz",
-          "Link_PrimaryData": "https://raw.githubusercontent.com/nf-core/test-datasets/mag/test_data/",
-          "SequencingType": "metagenome",
+          "File_PrimaryData": "NTC-MG-vanco_R1.fastq.gz, NTC-MG-vanco_R2.fastq.gz",
+          "Link_PrimaryData": "https://raw.githubusercontent.com/nf-core/test-datasets/taxprofiler/data/fastq/",
+          "SequencingType": "Metagenome",
           "LibraryStrategy": "WGS",
-          "LibrarySource": "Metagenomic",
-          "LibrarySelection": "random",
-          "LibraryDesign": "PAIRED",
+          "LibrarySource": "METAGENOMIC",
+          "LibrarySelection": "RANDOM",
+          "LibraryDesign": "Paired",
           "ExtractedMolecule": "genomic DNA",
-          "Sequencer": "NovaSeq 6000",
+          "Sequencer": "Illumina NovaSeq 6000",
           "F_bp": 150,
           "R_bp": 150
         }

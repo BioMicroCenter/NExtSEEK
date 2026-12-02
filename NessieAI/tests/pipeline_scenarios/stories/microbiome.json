@@ -154,7 +154,7 @@
     {
       "id": "metagenome-plain",
       "question": "Recover the bacterial genomes present in these gut metagenomes.",
-      "cohort": "test::shotgun_metagenome",
+      "cohort": "test::human_stool_metagenome",
       "route": "nextseek_query",
       "acceptable": [
         [
@@ -185,7 +185,7 @@
     {
       "id": "metagenome-named",
       "question": "Run nf-core mag on these stool metagenomes.",
-      "cohort": "test::shotgun_metagenome",
+      "cohort": "test::human_stool_metagenome",
       "route": "nextseek_query",
       "acceptable": [
         [
@@ -215,7 +215,7 @@
     {
       "id": "metagenome-outcome",
       "question": "I want metagenome-assembled genomes and their predicted genes from these two stool time points.",
-      "cohort": "test::shotgun_metagenome",
+      "cohort": "test::human_stool_metagenome",
       "route": "nextseek_query",
       "acceptable": [
         [
@@ -246,7 +246,7 @@
     {
       "id": "metagenome-coassembly",
       "question": "Assemble these two time points of the same donor together and bin the genomes from the combined assembly.",
-      "cohort": "test::shotgun_metagenome",
+      "cohort": "test::human_stool_metagenome",
       "route": "nextseek_query",
       "acceptable": [
         [

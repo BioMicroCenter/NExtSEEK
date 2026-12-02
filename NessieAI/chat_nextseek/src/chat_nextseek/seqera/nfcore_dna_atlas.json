@@ -82,6 +82,14 @@
         "viralrecon": {
           "differs_by": "sarek calls variants of a diploid host genome (human on Luria) from DNA libraries. viralrecon aligns a virus's reads to a viral reference and calls its haploid, often low-frequency variants, consensus genome and lineage. Reads from an infected sample are sarek's only when the question is about the host's own DNA.",
           "ask_user": "Are the variants you want in the virus's genome, or in the host's (the patient's or animal's) DNA?"
+        },
+        "eager": {
+          "differs_by": "sarek is for modern DNA: long, undamaged molecules from fresh or frozen tissue, blood or cells. eager is for ancient or degraded DNA (bone, teeth, museum or archaeological material): short molecules with post-mortem C-to-T damage at the read ends, which sarek would call as mutations and its aligner settings would lose. eager also measures the damage, authenticates the reads, estimates contamination and screens for microbes; sarek does none of that.",
+          "ask_user": "Is this ancient or degraded DNA (archaeological, museum or historical material), or modern DNA?"
+        },
+        "raredisease": {
+          "differs_by": "Both call germline variants from human genome or exome DNA. raredisease is built for families with a rare disease: it calls a family (case) together and needs each sample's sex, affected status and parents, and it adds mitochondrial variants, CNVs and a family check (its annotation and ranking need references not staged on Luria). sarek calls each sample alone with the callers you choose, germline or somatic, and needs no pedigree.",
+          "ask_user": "Are these samples a family (or patients) studied for a rare inherited disease, with affected status and parents known, or do you want variant calls per sample?"
         }
       }
     },
@@ -503,80 +511,6 @@
         }
       }
     },
-    "mag": {
-      "revision": "5.5.0",
-      "answers": "Which microbial genomes make up each metagenome: shotgun reads are assembled de novo into contigs (MEGAHIT, SPAdes), the contigs are grouped into metagenome-assembled genomes (bins) by coverage and sequence composition (MetaBAT2, MaxBin2, CONCOCT), and genes are predicted and annotated (Prodigal, Prokka), with assembly quality from QUAST. It recovers the genomes of community members, unknown ones included, rather than a list of known taxa with their abundances. Bin completeness (BUSCO, CheckM2) and bin taxonomy (GTDB-Tk) need databases NExtSEEK does not host, so the launch leaves them off and the reply must say so.",
-      "assumes_prep": "Shotgun sequencing of the DNA of a microbial community (stool, soil, water, swabs, bioreactor biomass): all DNA fragmented at random, no PCR of a marker gene. Short-read Illumina, paired-end preferred (single-end runs need single_end), optionally with Nanopore or PacBio long reads of the same samples for hybrid assembly. Not amplicon libraries: PCR products of one marker gene (16S, ITS) cannot be assembled into genomes, and are ampliseq's. Not a single organism's genome either: a human or mouse WGS library is sarek's even when it carries some microbial reads.",
-      "input_you_must_have": "Gzipped FASTQ per library, with its sequencing platform (ILLUMINA for short reads; mag 5.5.0 refuses short reads without it). Each sample's group: one group per sample assembles each sample alone; a shared group with coassemble_group co-assembles those samples, a scientific choice the user should confirm. For host-associated samples (human or mouse stool, tissue, swabs) the host genome whose reads should be removed before assembly (host_genome or host_fasta).",
-      "data_signals": {
-        "library_strategy": [
-          "WGS",
-          "OTHER"
-        ],
-        "library_source": [
-          "METAGENOMIC"
-        ],
-        "prep_kit_hints": [
-          "shotgun metagenomic",
-          "shotgun metagenome",
-          "metagenomic library",
-          "Nextera XT",
-          "Nextera DNA Flex",
-          "Illumina DNA Prep",
-          "PowerSoil",
-          "PowerFecal",
-          "ZymoBIOMICS"
-        ]
-      },
-      "species_constraint": "A metagenome is a community, not one species, so there is no reference genome to choose and any environment works. The host species matters only for removing host reads (host_genome GRCh38 for human samples, GRCm39 for mouse); nothing restricts the microbes.",
-      "versus": {
-        "ampliseq": {
-          "differs_by": "ampliseq reads PCR amplicons of one marker gene (16S, ITS, 18S, COI) and gives amplicon sequence variants with their taxonomy and relative abundance per sample. mag reads shotgun metagenomes and assembles them into contigs and genomes (bins). Amplicon reads cannot be assembled into genomes, and a shotgun library has no primer to trim or amplicon to denoise.",
-          "ask_user": "Were these libraries made by PCR of a marker gene such as 16S or ITS (amplicon sequencing), or by fragmenting all the DNA in each sample (shotgun metagenomics)?"
-        },
-        "sarek": {
-          "differs_by": "sarek calls variants in one organism's genome against its reference. mag assembles the many unknown genomes of a microbial community de novo, with no reference. A human or mouse WGS library is sarek's even when some reads are microbial; a stool, soil or swab metagenome is mag's.",
-          "ask_user": "Is this DNA from one organism whose variants you want, or from a microbial community whose genomes you want assembled?"
-        }
-      }
-    },
-    "ampliseq": {
-      "revision": "2.10.0",
-      "answers": "Which microbes are in each sample, and in what relative proportions, from amplicon sequencing of a marker gene (16S rRNA for bacteria and archaea, ITS for fungi, 18S for other eukaryotes, COI for animals): reads are primer-trimmed (Cutadapt) and denoised into amplicon sequence variants (DADA2), each variant is given a taxonomy from a reference database (SILVA by default), and the run writes count and relative-abundance tables per taxonomic level, alpha and beta diversity and, with a metadata sheet of sample groups, diversity and differential-abundance comparisons (QIIME2, ANCOM-BC).",
-      "assumes_prep": "PCR amplification of one marker-gene region with known primers (515F/806R for the 16S V4 region, 341F/785R for V3-V4, ITS1F/ITS2 for fungi), then Illumina paired-end sequencing; single-end Illumina, PacBio and Ion Torrent reads run with their own flag. Not shotgun metagenomes, which have no primer and are assembled by mag; not an isolate genome.",
-      "input_you_must_have": "Gzipped FASTQ per sample (sample names must start with a letter; the launch rewrites NExtSEEK UIDs to fit and keeps the link). The forward and reverse PCR primer sequences, a bench fact NExtSEEK does not record, unless the reads are already primer-trimmed (then skip_cutadapt). Which marker gene was amplified, since it sets the taxonomy database (dada_ref_taxonomy) and, for paired-end ITS, illumina_pe_its. Optionally a metadata sheet of sample groups for the diversity and differential-abundance tests.",
-      "data_signals": {
-        "library_strategy": [
-          "AMPLICON",
-          "Amplicon"
-        ],
-        "library_source": [
-          "METAGENOMIC",
-          "GENOMIC"
-        ],
-        "prep_kit_hints": [
-          "16S rRNA",
-          "16S V4",
-          "V3-V4",
-          "515F",
-          "806R",
-          "341F",
-          "785R",
-          "ITS1F",
-          "ITS2",
-          "18S rRNA",
-          "amplicon library",
-          "Earth Microbiome Project"
-        ]
-      },
-      "species_constraint": "The sample is a community, so no reference genome is needed, but the marker gene must have a taxonomy database: 16S (bacteria and archaea: SILVA, GTDB, RDP), ITS (fungi: UNITE), 18S (PR2) or COI (COIDB, MIDORI2). An amplicon of another gene is denoised but cannot be classified.",
-      "versus": {
-        "mag": {
-          "differs_by": "mag assembles shotgun metagenomes into contigs and genomes (bins); ampliseq denoises PCR amplicons of one marker gene into sequence variants and gives their taxonomy and relative abundance. A question about which taxa are present and how their proportions differ between groups fits ampliseq on amplicon data; it fits mag only when the libraries are shotgun.",
-          "ask_user": "Were these libraries made by PCR of a marker gene such as 16S or ITS (amplicon sequencing), or by fragmenting all the DNA in each sample (shotgun metagenomics)?"
-        }
-      }
-    },
     "viralrecon": {
       "revision": "3.0.0",
       "answers": "What is the genome of the virus in each sample: its reads aligned to a named viral reference, the variants it carries against that reference down to low-frequency (intrahost) ones, a consensus genome built from the high-frequency variants, its lineage or clade where a Pangolin or Nextclade dataset exists (SARS-CoV-2 above all), and optionally a de novo assembly. It says nothing about the host.",
@@ -617,6 +551,76 @@
         "rnaseq": {
           "differs_by": "Same RNA can feed both. rnaseq measures the host's gene expression against the host genome (an infected tissue's response, for example). viralrecon ignores the host and reconstructs the virus: its alignment to the viral reference, variants, consensus genome and lineage. A tiled viral amplicon library is viralrecon only; a total-RNA library of infected tissue can be either, depending on the question.",
           "ask_user": "Do you want the host's gene expression, or the virus's genome (its variants, consensus sequence or lineage)?"
+        }
+      }
+    },
+    "eager": {
+      "revision": "2.5.3",
+      "answers": "For ancient or degraded DNA: how much of each library is endogenous DNA of the target organism, how damaged is it (C-to-T misincorporation at read ends, fragment length) and so is it authentically ancient, how contaminated is it (nuclear contamination of human males, mitochondrial-to-nuclear ratio), what is each individual's genetic sex, what are its genotypes for population genetics or a pathogen genome, and, with a classifier database, which microbes a metagenomic screen finds?",
+      "assumes_prep": "Short-read Illumina libraries (shotgun or capture, single- or paired-end) of ancient, historical or otherwise degraded DNA: bone, teeth, dental calculus, sediment, museum or archaeological specimens. Double- or single-stranded builds, with full, half or no UDG (USER) treatment.",
+      "input_you_must_have": "FASTQ per library on the cluster (a TSV sheet cannot be filled by the archive download). Each library's UDG treatment (none, half or full) and whether it is single- or double-stranded, from its metadata or asked, because damage handling depends on them. For a metagenomic screen, a MALT or Kraken2 database, which is not staged on Luria, so the screen is not offered yet.",
+      "data_signals": {
+        "library_strategy": [
+          "WGS",
+          "Targeted-Capture",
+          "OTHER"
+        ],
+        "library_source": [
+          "GENOMIC",
+          "METAGENOMIC"
+        ],
+        "prep_kit_hints": [
+          "ancient",
+          "aDNA",
+          "UDG",
+          "USER",
+          "single-stranded library",
+          "bone",
+          "tooth",
+          "petrous",
+          "calculus",
+          "museum",
+          "archaeological",
+          "1240K"
+        ]
+      },
+      "species_constraint": "Any species with a reference FASTA staged on Luria (today GRCh38, GRCm39, and two macaque assemblies); a pathogen or an extinct species needs its reference staged first. Sex determination and nuclear contamination are human-only steps.",
+      "versus": {
+        "sarek": {
+          "differs_by": "eager is for ancient or degraded DNA: it maps short, damaged reads with settings tuned for them, measures post-mortem damage to authenticate the reads, estimates contamination and genetic sex, and can genotype with damage-aware trimming. sarek is for modern DNA and would call damage as mutations; it has no damage, authentication or contamination step.",
+          "ask_user": "Is this ancient or degraded DNA (archaeological, museum or historical material), or modern DNA?"
+        }
+      }
+    },
+    "raredisease": {
+      "revision": "3.1.2",
+      "answers": "For a human family (trio or larger) or a single patient with a suspected rare inherited disease: which germline SNVs and indels, structural variants, copy-number variants and mitochondrial variants does each family carry, called jointly across the family, and do the samples' sex and relatedness match the pedigree?",
+      "assumes_prep": "Short-read paired-end Illumina human DNA: whole genome (PCR-free or not) or whole exome / targeted capture, from blood, saliva or tissue of patients and their relatives.",
+      "input_you_must_have": "Paired-end FASTQ per sample, each sample's sex and affected status (from its metadata, or asked), the family (case) it belongs to, and which samples are its father and mother when they are sequenced. For exome or capture, the kit's target BED on the cluster. Variant annotation and ranking (VEP cache, gnomAD, vcfanno resources, rank models), repeat expansions (a variant catalog) and the genome interval lists it requires are not staged on Luria, so a run cannot start until intervals_wgs and intervals_y are staged, and it never annotates or ranks variants until the rest are.",
+      "data_signals": {
+        "library_strategy": [
+          "WGS",
+          "WXS",
+          "Targeted-Capture"
+        ],
+        "library_source": [
+          "GENOMIC"
+        ],
+        "prep_kit_hints": [
+          "trio",
+          "proband",
+          "affected",
+          "rare disease",
+          "exome",
+          "PCR-free",
+          "whole genome"
+        ]
+      },
+      "species_constraint": "HUMAN ONLY. 3.1.2 takes genome GRCh37 or GRCh38 and its annotation, ranking and repeat resources are human; on Luria only the GRCh38 FASTA is staged, and the interval lists the schema requires are not.",
+      "versus": {
+        "sarek": {
+          "differs_by": "raredisease calls a family together and needs a pedigree (sex, affected status, parents, case); it adds mitochondrial variants, CNVs and a sex and relatedness check, for germline rare-disease questions in humans. sarek calls each sample alone, germline or somatic, with the callers you choose, and needs no pedigree; it is the route for tumour/normal pairs and for germline calls without family structure.",
+          "ask_user": "Are these samples a family (or patients) studied for a rare inherited disease, with affected status and parents known, or do you want variant calls per sample?"
         }
       }
     }
