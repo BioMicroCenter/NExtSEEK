@@ -129,6 +129,7 @@ fixture that holds a run's MultiQC data), all under `NessieAI/tests/ns/reingest/
   methylseq folds `_1_val_1`: MultiQC 1.32's default name cleaning cuts a Bismark report's name at `_bismark`, so a paired-end sample's Bismark rows are named after Trim Galore's read-1 file, `<sample>_1_val_1` (single-end rows are `<sample>`). With `--skip_trimming` they are named after the input FASTQ instead (for example `<sample>_R1`), which no fixed suffix catches, so those rows are not folded. Checked on a real run: `4.2.0-local-test` names the paired sample's Bismark row `Ecoli_10K_methylated_1_val_1`, and its single-end rows `<sample>` (`test_methylseq_map.py`); the full-size AWS run of 4.2.0 names its Bismark files the same way (`<sample>_1_val_1_bismark_bt2_pe.*`).
 - `replicate_samples` — when true, a samplesheet `replicate` column splits each `sample` into one sample per biological replicate, `<sample>_REP<replicate>`, the id nf-core/atacseq and nf-core/chipseq give each replicate's files, each with its own D.SEQ parent (and its own QC backfill). Rows sharing both `sample` and `replicate` are lanes of one library and stay one multi-run sample. The samplesheet's `sample` becomes the replicate group (`RunManifest.replicate_groups`): a file named after the group (atacseq's merged replicates, `<sample>.mRp.*`) gets one row for the group, parented by every replicate, when its candidate comes no later than any replicate's, and the replicates' files for that rule become its losing candidates. Off by default: a `replicate` column in another pipeline's samplesheet is sample metadata. The launch record is matched per replicate by the samplesheet `sample` and `fastq_1`.
 - `samplesheet_sample_column` — the samplesheet column that names a sample, `sample` by default. nf-core/cutandrun calls it `group`; the harvest copies it into `sample` on every row and keeps the original column for `$samplesheet` refs and `parents_by_samplesheet`. It also decides which top-level CSV is the samplesheet.
+- `samplesheet_read_columns` — samplesheet columns that hold the reads under another name, as `{"fastq_1": <column>, "fastq_2": <column>}`: nf-core/ampliseq's `forwardReads` and `reverseReads`, nf-core/mag's `short_reads_1` and `short_reads_2`. The harvest copies each into `fastq_1`/`fastq_2` on every row, the names the launch record (`nfcore_sample` and `fastq_1`) and the parent lookup match a row by; without it no sample of such a run finds its D.SEQ. Empty by default.
 - `replicate_name` — with `replicate_samples`, how a replicate's files are named: `{sample}_REP{replicate}` by default (atacseq, chipseq), `{sample}_R{replicate}` for cutandrun. It must use exactly those two fields.
 - `multiqc_data_dirs` — MultiQC data folders below the run root, as run-relative globs ending in `/`, for a release that does not publish MultiQC in a top-level `multiqc*/` folder (cutandrun: `04_reporting/multiqc/multiqc_data/`). Their `multiqc_*.txt` tables are staged, and general stats and `module_tables` are looked for there as well as in the generic folder.
 - `claims_every_file` — when true, the fixture contract test requires every file of a run to be a rule's candidate or companion, or to match `unmapped_files`.
@@ -265,6 +266,8 @@ What blocks each row:
   the recurring cases: a derived file is a companion of the row it derives from
   (G-3), and several variants of one output are candidates, most-processed first
   (G-4).
+- **evidence**: the path is read off the release's `conf/modules.config`, but no
+  committed fixture at the pinned release exercises it yet (G-7).
 
 | Pipeline | Output | Type | Blocked by |
 |---|---|---|---|
@@ -306,6 +309,10 @@ What blocks each row:
 | variantprioritization | `pcgr/<patient>.<sample>/<patient>.<sample>.pcgr.<assembly>.pass.vcf.gz` (+ `.tbi`), with `.pass.tsv.gz`, `.html`, `.xlsx`, `.maf`, `.snv_indel_ann.tsv.gz`, `.tmb.tsv`, `.msigs.tsv.gz`, `.cna_gene*.tsv.gz`, `.cna_segment.tsv.gz`, `.conf.yaml` as companions | A.VCF? | parent: files are named `<patient>.<sample>`, which `harvest._sample_for_output_path` cannot attribute to a samplesheet sample; choice: whether PCGR's merged, annotated VCF is a new call set beside its input caller VCFs |
 | variantprioritization | `cpsr/<patient>.<sample>/<patient>.<sample>.cpsr.<assembly>.pass.vcf.gz` (+ `.tbi`), with `.classification.tsv.gz`, `.pass.tsv.gz`, `.html`, `.xlsx`, `.conf.yaml` | A.VCF? | parent (as for PCGR); choice: a predisposition-gene subset of a germline call set |
 | variantprioritization | TMB (`*.pcgr.<assembly>.tmb.tsv`), MSI status (in the PCGR report) and signature exposures (`*.msigs.tsv.gz`) | none (attributes) | type: A.VCF has no TMB, MSI or signature attribute |
+| nanoseq | `minimap2/<group>_R<n>.sorted.bam` (+ `.sorted.bam.bai`), or `graphmap2/` with `--aligner graphmap2` (`ext.prefix` `${meta.id}.sorted` in 3.1.0's `conf/modules.config`) | A.ALN | evidence: nf-core's AWS results for 3.1.0 keep only `pipeline_info/` and empty folders, and the release predates nf-test, so the rule waits for a `-profile test` run launched through Nessie |
+| nanoseq | `variant_calling/{medaka_variant,deepvariant,margin_pepper_deepvariant,sniffles,cutesv}/<sample>*.vcf.gz` (+ `.tbi`; deepvariant also writes `<sample>.g.vcf.gz`), with `--call_variants`, protocol DNA | A.VCF | evidence; the per-caller file names are not confirmed from the code |
+| nanoseq | `bambu/counts_{gene,transcript}.txt`, `bambu/extended_annotations.gtf`, or `stringtie2/` with featureCounts; `<method>/{deseq2,dexseq}/*.results.txt` (cDNA, directRNA) | A.GEX? | evidence; choice: run-level count tables, as rnaseq's |
+| nanoseq | `minimap2/bigwig/*.bigWig`, `minimap2/bigbed/*.bigBed` | none | type |
 | hlatyping | `hlahd/<sample>/<sample>_final.result.txt` (only with `--tools hlahd`) | A.HLA (its class II fields, `HLA_DRB1_1` to `HLA_DPB1_2`) | inventory; one row per locus, so the rule needs a reader for that layout |
 | hlatyping | `yara/<sample>/<sample>.mapped.bam`, or `<sample>_1`/`_2.mapped.bam` when paired | A.ALN? | choice: HLA-only reference, and two BAMs per paired sample |
 | methylseq | Bismark's per-read, per-context calls `<aligner>/methylation_calls/methylation_calls/{CpG,CHG,CHH}_{OT,OB}_*.txt.gz`, the targeted bedGraph `*.bedGraph.targeted.bedGraph` (with `--run_targeted_sequencing`), and `bismark/coverage2cytosine/{coverage,reports}/` (with `--cytosine_report` or `--nomeseq`). The CpG coverage and bedGraph have rules (A.MSEQ); their MeanCpGMethylationPercent reads the general-stats column `bismark-percent_cpg_meth`, checked on `4.2.0-local-test` | A.MSEQ | choice: whether to register the per-read calls (large; summarised by the coverage file) and the genome-wide cytosine report, which would need a slot or Notes on A.MSEQ |
@@ -607,6 +614,20 @@ PCGR's `pcgr/*/*.pcgr.*.pass.vcf.gz` as A.VCF (with its `.tbi`, `pass.tsv.gz`, `
 `cpsr/*/*.cpsr.*.pass.vcf.gz` likewise for a germline VCF. Whether PCGR's merged, annotated VCF is a call set of its own
 beside its inputs is the owner's choice: sarek's map rules out annotated copies, but PCGR's VCF merges several callers.
 TMB, MSI status and signature exposures have no A.VCF attribute.
+
+### nanoseq
+
+The 3.1.0 map (`applies_to_versions` `>=3.1,<3.2`) registers no output yet: nf-core's AWS results for the release
+commit hold only `pipeline_info/` and empty folders (the data files are gone), and 3.1.0 has no nf-test snapshot, so
+no fixture can exercise a rule (G-7); the candidates are in "Outputs with no rule yet". D.SEQ takes `Link_QC` (the
+MultiQC report, published under `multiqc/<aligner>/`, which the core inventory pattern reaches).
+
+The samplesheet is 3.1.0's positional one (`group,replicate,barcode,input_file,fasta,gtf`): samples are replicates,
+`<group>_R<n>` (`samplesheet_sample_column` `group`, `replicate_name`), and the reads are `input_file`
+(`samplesheet_read_columns`), copied into `fastq_1` for the launch record and the parent lookup. The release writes
+no params JSON, so `$params` reads Nessie's `params.yml` and `run.sh`; the reference is in the samplesheet's `fasta`
+column, a path the harvest does not keep, so no rule can name the genome yet. `test_nanoseq_map.py` checks the
+replicate keys, the read column and the launch record made from the emitter's `cohort.json`.
 
 ### methylseq's variant fixtures
 

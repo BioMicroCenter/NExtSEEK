@@ -5,7 +5,7 @@
 The pipeline-scenario stories (`NessieAI/tests/pipeline_scenarios/`) run against cohorts
 of samples. Real public cohorts cover most data kinds. For the kinds with none (human
 WGS and exome, tumour and matched normal, methylation, ATAC, ChIP, CUT&Tag, small RNA,
-riboseq, and a species with no reference bundle), `cohorts/<name>.json` ([cohorts/README.md](cohorts/README.md)) defines a small test
+riboseq, Oxford Nanopore cDNA and DNA, and a species with no reference bundle), `cohorts/<name>.json` ([cohorts/README.md](cohorts/README.md)) defines a small test
 cohort whose metadata the pipeline agent reads. The names are fixed by
 `NessieAI/tests/pipeline_scenarios/test_cohorts.json`.
 

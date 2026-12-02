@@ -74,6 +74,10 @@
             "differs_by": "sarek calls somatic mutations from tumour and normal DNA only. rnadnavar also takes the tumour's RNA-seq, calls it against the same DNA normal, and reports which mutations the RNA and the DNA share. With no tumour RNA it has nothing to add, and sarek is the pipeline.",
             "ask_user": "Do you also have RNA-seq of the tumour, and do you want to know which of its somatic mutations are expressed?"
           }
+        },
+        "nanoseq": {
+          "differs_by": "nanoseq if the DNA reads are Oxford Nanopore long reads: it calls small and structural variants with long-read callers (no tumour-normal mode). sarek is for short Illumina reads and is the only route for somatic tumour-normal calls.",
+          "ask_user": "Were these DNA libraries sequenced on Oxford Nanopore or on Illumina, and do you need tumour-versus-normal (somatic) calls?"
         }
       }
     },

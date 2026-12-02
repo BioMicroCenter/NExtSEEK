@@ -78,6 +78,10 @@
             "differs_by": "rnaseq produces each sample's gene counts from FASTQ. stableexpression ranks genes by how constant their expression is across many samples or datasets (candidate qPCR reference genes); it reads count tables or public datasets, and cannot be launched from here.",
             "ask_user": "Do you want each gene's expression level in these samples, or a ranking of the genes whose expression stays the most constant across them (reference genes for qPCR)?"
           }
+        },
+        "nanoseq": {
+          "differs_by": "nanoseq if the reads are Oxford Nanopore long reads (MinION, GridION, PromethION; cDNA or direct RNA), whatever the question: rnaseq's short-read aligners give wrong answers on them. rnaseq for Illumina reads.",
+          "ask_user": "Were these libraries sequenced on Oxford Nanopore (MinION, GridION, PromethION) or on Illumina?"
         }
       }
     },
@@ -455,6 +459,51 @@
         "differentialabundance": {
           "differs_by": "Both start from a count matrix. differentialabundance finds the genes that change between groups; stableexpression finds the genes that do not change across any of the samples or conditions.",
           "ask_user": "Are you looking for genes that differ between your groups, or for genes that stay the same across all samples?"
+        }
+      }
+    },
+    "nanoseq": {
+      "revision": "3.1.0",
+      "answers": "For Oxford Nanopore long reads, one FASTQ per sample: where each read aligns on the genome (minimap2), with read-length and quality QC; then, for cDNA or direct RNA, which transcripts (including new isoforms) each sample expresses and how much of each gene and transcript (bambu), and which genes and transcripts differ between conditions (DESeq2, DEXSeq); or, for genomic DNA, the small variants and structural variants each sample carries (medaka or DeepVariant, Sniffles or cuteSV).",
+      "assumes_prep": "Oxford Nanopore libraries (MinION, GridION or PromethION), already basecalled and demultiplexed into one gzipped FASTQ per sample: genomic DNA (ligation or rapid kits), cDNA (PCR-cDNA or direct cDNA kits) or direct RNA. Not for Illumina or PacBio reads: nanoseq aligns with Nanopore settings and an Illumina cohort yields nonsense rather than an error. A pooled, still-barcoded FASTQ cannot be launched from here. Direct-RNA modification calling (xPore, m6anet) needs the FAST5 signal files, which NExtSEEK does not register.",
+      "input_you_must_have": "A local FASTQ per sample on Luria (nanoseq cannot fetch reads from an archive here). From the user: the protocol (DNA, cDNA or directRNA), which NExtSEEK does not record reliably. For a comparison, each sample's condition (its group) with at least one condition replicated. A reference genome staged on Luria for the species, or a FASTA the user gives.",
+      "data_signals": {
+        "library_strategy": [
+          "RNA-Seq",
+          "WGS",
+          "OTHER"
+        ],
+        "library_source": [
+          "TRANSCRIPTOMIC",
+          "GENOMIC"
+        ],
+        "prep_kit_hints": [
+          "Oxford Nanopore",
+          "ONT",
+          "Nanopore",
+          "MinION",
+          "GridION",
+          "PromethION",
+          "Flongle",
+          "SQK-LSK",
+          "SQK-PCS",
+          "SQK-DCS",
+          "SQK-RNA",
+          "SQK-RAD",
+          "direct RNA",
+          "direct cDNA",
+          "PCR-cDNA"
+        ]
+      },
+      "species_constraint": "Needs a reference staged on Luria for the species (GRCh38, GRCm39, Mfas6.0, Mmul_10) or a FASTA the user gives per sample; the launch asks for a genome when the samples' species resolves to none. Fusion detection (JAFFAL) is HUMAN ONLY.",
+      "versus": {
+        "rnaseq": {
+          "differs_by": "The platform decides, not the molecule. rnaseq is built for short Illumina reads (STAR, Salmon) and counts known genes; nanoseq is for Oxford Nanopore long reads, aligned with minimap2's spliced long-read mode, and finds and counts whole isoforms with bambu. Nanopore reads in rnaseq, or Illumina reads in nanoseq, run but give wrong answers. Check the instrument or platform in the sample metadata.",
+          "ask_user": "Were these libraries sequenced on Oxford Nanopore (MinION, GridION, PromethION) or on Illumina?"
+        },
+        "sarek": {
+          "differs_by": "The platform decides. sarek calls germline and somatic variants from short Illumina DNA reads with GATK-style callers; nanoseq calls small and structural variants from Oxford Nanopore DNA reads with long-read callers (medaka or DeepVariant, Sniffles or cuteSV), and has no tumour-normal mode.",
+          "ask_user": "Were these DNA libraries sequenced on Oxford Nanopore or on Illumina, and do you need tumour-versus-normal (somatic) calls?"
         }
       }
     }

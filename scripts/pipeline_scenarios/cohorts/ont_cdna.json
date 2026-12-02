@@ -1,0 +1,149 @@
+{
+  "name": "ont_cdna",
+  "description": "Oxford Nanopore PCR-cDNA libraries of two human cell lines, two replicates each (nf-core nanoseq test data)",
+  "levels": [
+    {
+      "sample_type": "CEL",
+      "rows": [
+        {
+          "Name": "NTC-ONTC-k562a",
+          "Scientist": "Nessie Test",
+          "Species": "Homo sapiens",
+          "CellLine": "K562",
+          "Type": "Chronic myelogenous leukemia cell line",
+          "Tissue": "Blood"
+        },
+        {
+          "Name": "NTC-ONTC-k562b",
+          "Scientist": "Nessie Test",
+          "Species": "Homo sapiens",
+          "CellLine": "K562",
+          "Type": "chronic myelogenous leukemia cell line",
+          "Tissue": "blood"
+        },
+        {
+          "Name": "NTC-ONTC-mcf7a",
+          "Scientist": "Nessie Test",
+          "Species": "Homo sapiens",
+          "CellLine": "MCF7",
+          "Type": "Breast adenocarcinoma cell line",
+          "Tissue": "Breast"
+        },
+        {
+          "Name": "NTC-ONTC-mcf7b",
+          "Scientist": "Nessie Test",
+          "Species": "human",
+          "CellLine": "MCF-7",
+          "Type": "breast adenocarcinoma cell line",
+          "Tissue": "breast"
+        }
+      ]
+    },
+    {
+      "sample_type": "DNA",
+      "rows": [
+        {
+          "Name": "NTC-ONTC-lib1",
+          "Parent": "NTC-ONTC-k562a",
+          "Scientist": "Nessie Test",
+          "Type": "Nanopore Library",
+          "LibraryType": "cDNA",
+          "Lab": "Test Lab",
+          "Protocol": "Poly(A) RNA, Oxford Nanopore PCR-cDNA Sequencing Kit (SQK-PCS109), R9.4.1 flow cell, Guppy basecalling"
+        },
+        {
+          "Name": "NTC-ONTC-lib2",
+          "Parent": "NTC-ONTC-k562b",
+          "Scientist": "Nessie Test",
+          "Type": "Nanopore Library",
+          "LibraryType": "cDNA",
+          "Lab": "Test Lab",
+          "Protocol": "polyA RNA; ONT PCR-cDNA kit SQK-PCS109; R9.4.1; basecalled with Guppy"
+        },
+        {
+          "Name": "NTC-ONTC-lib3",
+          "Parent": "NTC-ONTC-mcf7a",
+          "Scientist": "Nessie Test",
+          "Type": "Nanopore Library",
+          "LibraryType": "cDNA",
+          "Lab": "Test Lab",
+          "Protocol": "Poly(A) RNA, Oxford Nanopore PCR-cDNA Sequencing Kit (SQK-PCS109), R9.4.1 flow cell, Guppy basecalling"
+        },
+        {
+          "Name": "NTC-ONTC-lib4",
+          "Parent": "NTC-ONTC-mcf7b",
+          "Scientist": "Nessie Test",
+          "Type": "Nanopore Library",
+          "LibraryType": "cDNA",
+          "Lab": "Test Lab",
+          "Protocol": "Poly(A) RNA, Oxford Nanopore PCR-cDNA Sequencing Kit (SQK-PCS109), R9.4.1 flow cell, Guppy basecalling"
+        }
+      ]
+    },
+    {
+      "sample_type": "D.SEQ",
+      "rows": [
+        {
+          "Name": "NTC-ONTC-1",
+          "Parent": "NTC-ONTC-lib1",
+          "Scientist": "Nessie Test",
+          "DataType": "FASTQ",
+          "File_PrimaryData": "NTC-ONTC-1_K562_cDNA_replicate1.fastq.gz",
+          "Link_PrimaryData": "https://raw.githubusercontent.com/nf-core/test-datasets/nanoseq/fastq/demultiplexed/",
+          "SequencingType": "Nanopore cDNA-seq",
+          "LibraryStrategy": "RNA-Seq",
+          "LibrarySource": "TRANSCRIPTOMIC",
+          "LibrarySelection": "cDNA",
+          "LibraryDesign": "Single",
+          "ExtractedMolecule": "polyA RNA",
+          "Sequencer": "Oxford Nanopore PromethION"
+        },
+        {
+          "Name": "NTC-ONTC-2",
+          "Parent": "NTC-ONTC-lib2",
+          "Scientist": "Nessie Test",
+          "DataType": "FASTQ",
+          "File_PrimaryData": "NTC-ONTC-2_K562_cDNA_replicate2.fastq.gz",
+          "Link_PrimaryData": "https://raw.githubusercontent.com/nf-core/test-datasets/nanoseq/fastq/demultiplexed/",
+          "SequencingType": "long-read RNA-seq",
+          "LibraryStrategy": "RNA-Seq",
+          "LibrarySource": "TRANSCRIPTOMIC",
+          "LibrarySelection": "cDNA",
+          "LibraryDesign": "Single",
+          "ExtractedMolecule": "polyA RNA",
+          "Sequencer": "PromethION"
+        },
+        {
+          "Name": "NTC-ONTC-3",
+          "Parent": "NTC-ONTC-lib3",
+          "Scientist": "Nessie Test",
+          "DataType": "FASTQ",
+          "File_PrimaryData": "NTC-ONTC-3_MCF7_cDNA_replicate1.fastq.gz",
+          "Link_PrimaryData": "https://raw.githubusercontent.com/nf-core/test-datasets/nanoseq/fastq/demultiplexed/",
+          "SequencingType": "Nanopore cDNA-seq",
+          "LibraryStrategy": "RNA-Seq",
+          "LibrarySource": "TRANSCRIPTOMIC",
+          "LibrarySelection": "cDNA",
+          "LibraryDesign": "Single",
+          "ExtractedMolecule": "polyA RNA",
+          "Sequencer": "Oxford Nanopore PromethION"
+        },
+        {
+          "Name": "NTC-ONTC-4",
+          "Parent": "NTC-ONTC-lib4",
+          "Scientist": "Nessie Test",
+          "DataType": "FASTQ",
+          "File_PrimaryData": "NTC-ONTC-4_MCF7_cDNA_replicate2.fastq.gz",
+          "Link_PrimaryData": "https://raw.githubusercontent.com/nf-core/test-datasets/nanoseq/fastq/demultiplexed/",
+          "SequencingType": "ONT cDNA",
+          "LibraryStrategy": "OTHER",
+          "LibrarySource": "TRANSCRIPTOMIC",
+          "LibrarySelection": "cDNA",
+          "LibraryDesign": "Single",
+          "ExtractedMolecule": "polyA RNA",
+          "Sequencer": "Oxford Nanopore GridION"
+        }
+      ]
+    }
+  ]
+}

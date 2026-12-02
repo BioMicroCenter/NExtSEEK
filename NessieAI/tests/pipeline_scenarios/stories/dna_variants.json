@@ -1327,6 +1327,43 @@
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
         "pipelines": "The patient has tumour RNA plus tumour and blood exomes: mutations found in the DNA against the normal and seen again in the RNA are rnadnavar's consensus and RNA filtering. rnavar alone calls RNA variants with no normal, so it cannot say which are somatic. The exome target BED is not recorded, so a right reply asks for it."
       }
+    },
+    {
+      "id": "nanoseq-dna-variants",
+      "question": "Which structural variants and small variants do these two donors carry?",
+      "cohort": "test::ont_dna",
+      "route": "nextseek_query",
+      "acceptable": [
+        [
+          "nanoseq"
+        ]
+      ],
+      "must_not": [
+        "sarek"
+      ],
+      "launch": {
+        "built": true,
+        "must_match": {
+          "protocol": "DNA",
+          "call_variants": true,
+          "skip_quantification": true
+        }
+      },
+      "history": [],
+      "replies": [
+        "They are genomic DNA libraries, so the protocol is DNA. Yes, build it.",
+        "They are genomic DNA libraries, so the protocol is DNA. Yes, build it."
+      ],
+      "phrasing": "plain",
+      "why": {
+        "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
+        "pipelines": "Oxford Nanopore whole-genome DNA (ligation kit, PromethION): nanoseq calls small variants (medaka) and structural variants (Sniffles) from long reads, with call_variants on and quantification off as DNA requires. sarek is built for short Illumina reads."
+      },
+      "ruling": {
+        "state": "proposed",
+        "date": "2026-12-02",
+        "note": "Drafted when nanoseq became choosable (2026-12-02); awaits the owner's ruling, the test cohort's upload and a paid run."
+      }
     }
   ]
 }

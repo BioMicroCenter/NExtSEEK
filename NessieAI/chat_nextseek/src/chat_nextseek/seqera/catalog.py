@@ -559,19 +559,25 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
         "default_revision": "3.1.0",
         "description": "Oxford Nanopore QC, demultiplexing and alignment.",
         "common_assays": ["Nanopore", "ONT", "long read", "long-read sequencing", "MinION", "PromethION"],
-        # Declares no genome/fasta/gtf at 3.1.0.
+        # Declares no genome/fasta/gtf param at 3.1.0: the reference goes in each samplesheet row,
+        # which the Luria submitter fills from the run genome (luria.run_script.fill_samplesheet_refs).
         "default_genome": None,
         "reference_cli_flags": [],
         "default_profile": "singularity",
-        "required_columns": ["sample", "fastq_1"],
+        # bin/check_samplesheet.py reads these six by position (docs/usage.md); the release's
+        # assets/schema_input.json (sample, fastq_1, fastq_2) is a stub nothing reads. The emitter's
+        # row transform (emitter._nanoseq_rows) writes them from the standard sample/fastq_1 rows.
+        "required_columns": ["group", "replicate", "barcode", "input_file", "fasta", "gtf"],
         "samplesheet_input_kind": "fastq",
         "accepted_leaf_sample_types": ["D.SEQ"],
         "accepted_assay_patterns": [
             r"^nanopore$", r"^ONT$", r"^long[-_ ]read.*$", r"^(min|prometh)ion$",
         ],
         "pipeline_kind_description": (
-            "Oxford Nanopore long-read QC and demultiplexing. Needs single-file FASTQ "
-            "plus a protocol (DNA / cDNA / directRNA) the user supplies. Verify the "
+            "Oxford Nanopore long-read alignment (minimap2) with QC, then by protocol: "
+            "transcript discovery and quantification (bambu) for cDNA and directRNA, or "
+            "small and structural variant calling for DNA. Needs one FASTQ per sample "
+            "plus the protocol (DNA / cDNA / directRNA) the user supplies. Verify the "
             "cohort really is Nanopore first — an Illumina cohort here yields nonsense, "
             "not an error."
         ),

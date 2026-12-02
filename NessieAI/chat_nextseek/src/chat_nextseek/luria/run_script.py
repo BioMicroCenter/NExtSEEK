@@ -281,9 +281,16 @@ def genome_ref_paths(genome: str, refs_root: str, *,
 # task, so nothing downstream ran and Nextflow still reported success (cause unknown). The
 # run that worked used the v2 parser; whether rnavar needs v2 is NOT established.
 _DEFAULT_LAUNCH = {"syntax_parser": "v1", "uncompressed_refs": False,
-                   "genome_alias": {}, "resource_params": {}, "refs_params": {}}
+                   "genome_alias": {}, "resource_params": {}, "refs_params": {},
+                   "samplesheet_refs": False}
 LURIA_PIPELINE_LAUNCH: dict[str, dict] = {
     "nf-core/rnavar": {"syntax_parser": "v2", "uncompressed_refs": True},
+    # nf-core/nanoseq 3.1.0 (NOT yet run on Luria) takes its reference per samplesheet row (fasta,
+    # gtf columns; bin/check_samplesheet.py) and declares no genome/fasta/gtf param, so the
+    # submitter writes the run genome's files into each row (fill_samplesheet_refs). Plain files:
+    # its GET_CHROM_SIZES and SAMTOOLS_FAIDX run `samtools faidx` on the FASTA, which refuses a
+    # plain-gzip .fa.gz such as GENCODE's, and GTF2BED reads the GTF as text.
+    "nf-core/nanoseq": {"uncompressed_refs": True, "samplesheet_refs": True},
     # nf-core/sarek 3.10.0 (NOT yet run on Luria). Its own key for GRCh38 is GATK.GRCh38,
     # and BQSR, Mutect2 and whole-genome intervals take the bundle files staged with it
     # (param names read from its nextflow_schema.json at 3.10.0). It declares no gtf.
@@ -329,6 +336,45 @@ LURIA_PIPELINE_LAUNCH: dict[str, dict] = {
         "resource_params": {"fasta_fai": "fai"},
     },
 }
+
+
+def fill_samplesheet_refs(sheet_text: str, pipeline: str | None, genome: str | None,
+                          refs_root: str) -> str:
+    """The samplesheet with each row's reference made an absolute file under `refs_root`, for a
+    pipeline whose launch profile sets `samplesheet_refs` (nf-core/nanoseq); unchanged otherwise.
+
+    A row's `fasta` that is blank takes the run genome; one that is a LURIA_GENOMES key takes that
+    genome. Either way the genome's FASTA replaces it, and its GTF fills a blank `gtf`. A row whose
+    `fasta` is anything else (a path the user gave) keeps both cells, and so does a row whose genome
+    has no local files: its blank `fasta` is left for configure_run to have refused already. Files
+    follow the profile's compressed-or-plain setting. Every other column and the row order stay."""
+    import csv
+    import io
+
+    profile = luria_launch_profile(pipeline)
+    if not profile["samplesheet_refs"]:
+        return sheet_text
+    if not refs_root or not _REFS_ROOT_RE.fullmatch(str(refs_root)):
+        raise ValueError(f"invalid refs_root {refs_root!r}")
+    reader = csv.DictReader(io.StringIO(sheet_text))
+    columns = list(reader.fieldnames or [])
+    rows = list(reader)
+    for row in rows:
+        given = str(row.get("fasta") or "").strip()
+        if given and given not in LURIA_GENOMES:
+            continue
+        files = dict(zip(("fasta", "gtf"), genome_ref_paths(
+            given or str(genome or ""), refs_root, uncompressed=profile["uncompressed_refs"])))
+        if not files["fasta"]:
+            continue
+        row["fasta"] = files["fasta"]
+        if files["gtf"] and not str(row.get("gtf") or "").strip():
+            row["gtf"] = files["gtf"]
+    out = io.StringIO()
+    writer = csv.DictWriter(out, fieldnames=columns, lineterminator="\n")
+    writer.writeheader()
+    writer.writerows(rows)
+    return out.getvalue()
 
 
 def luria_launch_profile(pipeline: str | None) -> dict:

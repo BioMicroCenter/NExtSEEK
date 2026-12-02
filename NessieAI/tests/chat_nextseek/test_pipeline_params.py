@@ -352,16 +352,14 @@ def test_declared_user_param_specs_are_well_formed():
     assert seen >= 6, "expected crisprseq (4) + smrnaseq (1) + hic (1)"
 
 
-def test_nanoseq_and_mag_match_their_authoritative_input_schemas():
-    """Both were rejected in the first pass on samplesheet shapes read off
-    assets/samplesheet.csv. assets/schema_input.json says otherwise, and these
-    assertions pin the corrected facts so the mistake cannot recur silently."""
+def test_nanoseq_and_mag_match_the_input_their_pinned_release_reads():
+    """nanoseq 3.1.0's assets/schema_input.json (sample/fastq_1) is a stub nothing reads: its
+    bin/check_samplesheet.py reads group,replicate,barcode,input_file,fasta,gtf by position, as
+    docs/usage.md says (test_nanoseq_launch.py runs that checker on an emitted sheet)."""
     from chat_nextseek.seqera.catalog import get_pipeline_entry
-    # nanoseq 3.1.0: a plain sample/fastq_1/fastq_2 sheet — NOT the old
-    # group/replicate/barcode/genome sheet the example CSV still shows.
     nano = get_pipeline_entry("nanoseq")
-    assert nano["required_columns"] == ["sample", "fastq_1"]
-    assert nano["reference_cli_flags"] == []          # declares no genome/fasta/gtf
+    assert nano["required_columns"] == ["group", "replicate", "barcode", "input_file", "fasta", "gtf"]
+    assert nano["reference_cli_flags"] == []          # declares no genome/fasta/gtf param
     # mag 5.5.0: NO required params. Its databases are optional and skipped by default.
     magd = _load("mag")
     assert get_pipeline_entry("mag")["required_columns"] == ["sample", "group"]
@@ -369,10 +367,11 @@ def test_nanoseq_and_mag_match_their_authoritative_input_schemas():
     assert magd["params"]["skip_gtdbtk"]["default"] is True
 
 
-def test_nanoseq_skips_alignment_because_it_has_no_reference_parameter():
-    """The 3.1.0 schema exposes no fasta/genome/gtf, so there is no verified way to
-    hand it a reference. Skipping alignment is honest; enabling it would be guessing."""
-    assert _load("nanoseq")["params"]["skip_alignment"]["default"] is True
+def test_nanoseq_aligns_because_its_reference_goes_in_each_row():
+    """3.1.0 takes the reference per samplesheet row (fasta, gtf), and with skip_demultiplexing its
+    reads reach QC only through alignment (workflows/nanoseq.nf), so alignment stays on."""
+    assert _load("nanoseq")["params"]["skip_alignment"]["default"] is False
+    assert _load("nanoseq")["params"]["skip_demultiplexing"]["default"] is True
 
 
 def test_mag_read_columns_are_renamed_by_the_existing_alias_hook():

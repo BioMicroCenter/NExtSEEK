@@ -1,0 +1,83 @@
+{
+  "name": "ont_dna",
+  "description": "Oxford Nanopore whole-genome DNA of two human donors (nf-core nanoseq test data)",
+  "levels": [
+    {
+      "sample_type": "CEL",
+      "rows": [
+        {
+          "Name": "NTC-ONTD-donor1",
+          "Scientist": "Nessie Test",
+          "Species": "Homo sapiens",
+          "Type": "Lymphoblastoid cell line",
+          "CellLine": "GM12878",
+          "Tissue": "Blood"
+        },
+        {
+          "Name": "NTC-ONTD-donor2",
+          "Scientist": "Nessie Test",
+          "Species": "human",
+          "Type": "lymphoblastoid cell line",
+          "CellLine": "GM24385",
+          "Tissue": "blood"
+        }
+      ]
+    },
+    {
+      "sample_type": "DNA",
+      "rows": [
+        {
+          "Name": "NTC-ONTD-lib1",
+          "Parent": "NTC-ONTD-donor1",
+          "Scientist": "Nessie Test",
+          "Type": "Nanopore Library",
+          "Protocol": "High-molecular-weight genomic DNA, Oxford Nanopore Ligation Sequencing Kit (SQK-LSK110), R9.4.1 flow cell",
+          "Lab": "Test Lab"
+        },
+        {
+          "Name": "NTC-ONTD-lib2",
+          "Parent": "NTC-ONTD-donor2",
+          "Scientist": "Nessie Test",
+          "Type": "Nanopore Library",
+          "Protocol": "HMW gDNA; ONT ligation kit SQK-LSK110; R9.4.1",
+          "Lab": "Test Lab"
+        }
+      ]
+    },
+    {
+      "sample_type": "D.SEQ",
+      "rows": [
+        {
+          "Name": "NTC-ONTD-1",
+          "Parent": "NTC-ONTD-lib1",
+          "Scientist": "Nessie Test",
+          "DataType": "FASTQ",
+          "File_PrimaryData": "NTC-ONTD-1_NA12878_DNA.fastq.gz",
+          "Link_PrimaryData": "https://raw.githubusercontent.com/nf-core/test-datasets/nanoseq/fastq/demultiplexed/",
+          "SequencingType": "Nanopore WGS",
+          "LibraryStrategy": "WGS",
+          "LibrarySource": "GENOMIC",
+          "LibrarySelection": "RANDOM",
+          "LibraryDesign": "Single",
+          "ExtractedMolecule": "genomic DNA",
+          "Sequencer": "Oxford Nanopore PromethION"
+        },
+        {
+          "Name": "NTC-ONTD-2",
+          "Parent": "NTC-ONTD-lib2",
+          "Scientist": "Nessie Test",
+          "DataType": "FASTQ",
+          "File_PrimaryData": "NTC-ONTD-2_HG002_DNA.fastq.gz",
+          "Link_PrimaryData": "https://raw.githubusercontent.com/nf-core/test-datasets/nanoseq/fastq/demultiplexed/",
+          "SequencingType": "long-read whole genome",
+          "LibraryStrategy": "WGS",
+          "LibrarySource": "Genomic",
+          "LibrarySelection": "RANDOM",
+          "LibraryDesign": "SINGLE",
+          "ExtractedMolecule": "DNA",
+          "Sequencer": "PromethION"
+        }
+      ]
+    }
+  ]
+}
