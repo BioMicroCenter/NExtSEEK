@@ -13,12 +13,12 @@
       "history": [],
       "replies": [],
       "ruling": {
-        "state": "accepted",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26)."
+        "state": "changed",
+        "date": "2026-12-02",
+        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the launch asserted nothing, but the libraries are Seq-Well (the D.SEQ Protocol field names the Seq-Well protocol and read 1 is 20 nt), which the template's own preset runs as protocol dropseq with aligner star; the launch now asserts both. The question said 'this tissue'; the cohort holds lung granulomas and bronchoalveolar lavage, and it now says so."
       },
       "id": "per-cell-expression",
-      "question": "Profile expression cell by cell across this tissue.",
+      "question": "Profile expression cell by cell across these granuloma and lavage samples.",
       "cohort": "221031SHA::A.SCXP",
       "acceptable": [
         [
@@ -27,11 +27,14 @@
       ],
       "launch": {
         "built": true,
-        "must_match": {}
+        "must_match": {
+          "protocol": "dropseq",
+          "aligner": "star"
+        }
       },
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples.",
-        "pipelines": "Migrated from the old RNA selection cases; answers unchanged."
+        "pipelines": "Per-cell expression from single-cell libraries of macaque lung granulomas and bronchoalveolar lavage: scrnaseq. The bulk and small-RNA pipelines do not read barcoded single-cell libraries. The libraries are Seq-Well (read 1 is 20 nt: a 12 nt bead barcode and an 8 nt UMI), so the launch must set protocol dropseq with aligner star; a 10x chemistry or the default 'auto' miscounts or stops the run."
       }
     },
     {
@@ -41,9 +44,9 @@
       "history": [],
       "replies": [],
       "ruling": {
-        "state": "accepted",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26)."
+        "state": "changed",
+        "date": "2026-12-02",
+        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the launch asserted nothing, but the libraries are Seq-Well (the D.SEQ Protocol field names the Seq-Well protocol and read 1 is 20 nt), which the template's own preset runs as protocol dropseq with aligner star; the launch now asserts both. The why also cited NHP.Cohort for the 4-week and 10-week groups; on prod the field is NHP.Arm ('4 week', '10 week'), and the local stack's copy of the cohort lacks it, so a local run cannot find the groups."
       },
       "id": "sha-granuloma-4v10wk",
       "question": "How do the cell populations in these granulomas differ between the 4 week and 10 week animals?",
@@ -56,11 +59,14 @@
       "expect": null,
       "launch": {
         "built": true,
-        "must_match": {}
+        "must_match": {
+          "protocol": "dropseq",
+          "aligner": "star"
+        }
       },
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples.",
-        "pipelines": "Seq-Well single-cell macaque granulomas; NHP.Cohort carries the 4wk/10wk split."
+        "pipelines": "Seq-Well single-cell libraries of cynomolgus macaque lung granulomas; NHP.Arm carries the 4 week / 10 week split (prod; the local stack's copy has no Arm field). The libraries are Seq-Well (read 1 is 20 nt: a 12 nt bead barcode and an 8 nt UMI), so the launch must set protocol dropseq with aligner star; a 10x chemistry or the default 'auto' miscounts or stops the run."
       }
     },
     {
@@ -70,9 +76,9 @@
       "history": [],
       "replies": [],
       "ruling": {
-        "state": "accepted",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26)."
+        "state": "changed",
+        "date": "2026-12-02",
+        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the launch asserted nothing, but read 1 is 20 nt (a 12 nt bead barcode and an 8 nt UMI), the Seq-Well layout, which the template's own preset runs as protocol dropseq with aligner star; the launch now asserts both. The why also cited NHP.Cohort for the BCG routes; on prod the field is NHP.Arm (IV, aerosol, intradermal BCG and naive), and the local stack's copy lacks it."
       },
       "id": "sha-bcg-route-bal",
       "question": "What immune cell types show up in the lavage after IV BCG versus aerosol BCG?",
@@ -85,11 +91,14 @@
       "expect": null,
       "launch": {
         "built": true,
-        "must_match": {}
+        "must_match": {
+          "protocol": "dropseq",
+          "aligner": "star"
+        }
       },
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples.",
-        "pipelines": "Single-cell BAL, NHP.Cohort has the three BCG routes."
+        "pipelines": "Single-cell libraries of rhesus macaque bronchoalveolar lavage; NHP.Arm carries the BCG routes (IV, aerosol, intradermal, and naive; prod only, the local stack's copy has no Arm field). The libraries are Seq-Well (read 1 is 20 nt: a 12 nt bead barcode and an 8 nt UMI), so the launch must set protocol dropseq with aligner star; a 10x chemistry or the default 'auto' miscounts or stops the run."
       }
     },
     {
@@ -99,9 +108,9 @@
       "history": [],
       "replies": [],
       "ruling": {
-        "state": "accepted",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26)."
+        "state": "changed",
+        "date": "2026-12-02",
+        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the launch asserted nothing. The protocol document on prod names Chromium Next GEM Single Cell 3' v3.1 (with TotalSeq-A antibody libraries), which sets scrnaseq's protocol to 10XV3, as in bry-antibody-lung; the default 'auto' works only with the cellranger aligner. The kit is in the protocol document only, so the story cannot pass on a stack that cannot read protocol text."
       },
       "id": "sas-cc-strain-lung",
       "question": "Which lung cell types respond to infection differently across the CC mouse strains?",
@@ -114,11 +123,13 @@
       "expect": null,
       "launch": {
         "built": true,
-        "must_match": {}
+        "must_match": {
+          "protocol": "10XV3"
+        }
       },
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples.",
-        "pipelines": "CITE-seq mouse lung, MUS.Genotype = PWK / CC011 / CC024."
+        "pipelines": "CITE-seq of mouse lung, MUS.Genotype = B6 / PWK / CC011 / CC024, all infected with M. tuberculosis: scrnaseq. The protocol document names Chromium Next GEM Single Cell 3' v3.1 with TotalSeq-A antibody (ADT) libraries beside the gene-expression ones, so the launch's protocol must be 10XV3."
       }
     },
     {
@@ -128,9 +139,9 @@
       "history": [],
       "replies": [],
       "ruling": {
-        "state": "accepted",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26)."
+        "state": "changed",
+        "date": "2026-12-02",
+        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the launch asserted nothing, but the libraries are Seq-Well (the D.SEQ Protocol field names the Seq-Well protocol and read 1 is 20 nt), which the template's own preset runs as protocol dropseq with aligner star; the launch now asserts both."
       },
       "id": "sha-cfu-cellstate",
       "question": "How many distinct cell states are in these granulomas, and does that track with bacterial burden?",
@@ -143,11 +154,14 @@
       "expect": null,
       "launch": {
         "built": true,
-        "must_match": {}
+        "must_match": {
+          "protocol": "dropseq",
+          "aligner": "star"
+        }
       },
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples.",
-        "pipelines": "Single-cell with TIS.CFU recorded. The correlation is downstream work; the pipeline is still scrnaseq."
+        "pipelines": "Single-cell libraries with TIS.CFU recorded; the cohort holds granulomas and bronchoalveolar lavage from two macaque species, and the question is about the granulomas. The correlation is downstream work; the pipeline is still scrnaseq. The libraries are Seq-Well (read 1 is 20 nt: a 12 nt bead barcode and an 8 nt UMI), so the launch must set protocol dropseq with aligner star; a 10x chemistry or the default 'auto' miscounts or stops the run."
       }
     },
     {
@@ -238,12 +252,12 @@
       "history": [],
       "replies": [],
       "ruling": {
-        "state": "accepted",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26)."
+        "state": "changed",
+        "date": "2026-12-02",
+        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the launch asserted nothing, but the libraries are Seq-Well (the D.SEQ Protocol field names the Seq-Well protocol and read 1 is 20 nt), which the template's own preset runs as protocol dropseq with aligner star; the launch now asserts both. The question ended 'Which one gives me that?', which pointed at nothing (no story has history), and used 10x's 'feature-barcode matrix' for Seq-Well data; it now asks for the matrix plainly."
       },
       "id": "qout-percell-matrix",
-      "question": "I need a filtered feature-barcode matrix I can load straight into Seurat. Which one gives me that?",
+      "question": "I need a filtered cell-by-gene count matrix I can load straight into Seurat. Can you make that from these samples?",
       "cohort": "221031SHA::A.SCXP",
       "acceptable": [
         [
@@ -253,11 +267,14 @@
       "expect": null,
       "launch": {
         "built": true,
-        "must_match": {}
+        "must_match": {
+          "protocol": "dropseq",
+          "aligner": "star"
+        }
       },
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples.",
-        "pipelines": "Names a scrnaseq output artifact explicitly rather than the analysis."
+        "pipelines": "Names a scrnaseq output artifact (the filtered count matrix) rather than the analysis. The libraries are Seq-Well (read 1 is 20 nt: a 12 nt bead barcode and an 8 nt UMI), so the launch must set protocol dropseq with aligner star; a 10x chemistry or the default 'auto' miscounts or stops the run."
       }
     },
     {
@@ -441,19 +458,22 @@
       "expect": null,
       "launch": {
         "built": true,
-        "must_match": {}
+        "must_match": {
+          "protocol": "dropseq",
+          "aligner": "star"
+        }
       },
       "history": [],
       "replies": [],
       "phrasing": "lookalike",
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "221031SHA is granuloma single-cell sequencing (TIS.CFU recorded) whose cohort UIDs are its D.SEQ reads. Clustering and annotation is scdownstream's work, but scdownstream reads matrices, so from reads scrnaseq comes first; naming scdownstream as the step after is also right."
+        "pipelines": "221031SHA is granuloma single-cell sequencing (TIS.CFU recorded) whose cohort UIDs are its D.SEQ reads. Clustering and annotation is scdownstream's work, but scdownstream reads matrices, so from reads scrnaseq comes first; naming scdownstream as the step after is also right. The libraries are Seq-Well (read 1 is 20 nt: a 12 nt bead barcode and an 8 nt UMI), so the launch must set protocol dropseq with aligner star; a 10x chemistry or the default 'auto' miscounts or stops the run."
       },
       "ruling": {
         "state": "proposed",
-        "date": "2026-11-19",
-        "note": "Drafted with the eight new nf-core pipelines (2026-11-19); awaits the owner's ruling and a paid run."
+        "date": "2026-12-02",
+        "note": "Drafted with the eight new nf-core pipelines (2026-11-19); awaits the owner's ruling and a paid run. Revised 2026-12-02 after the science review: the libraries are Seq-Well, so the launch now asserts protocol dropseq with aligner star."
       }
     }
   ]

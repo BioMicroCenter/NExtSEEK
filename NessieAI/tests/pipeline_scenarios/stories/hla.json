@@ -14,11 +14,11 @@
       "replies": [],
       "ruling": {
         "state": "changed",
-        "date": "2026-11-12",
-        "note": "Owner's ruling (2026-11-12): 241219BRY is pooled 3' prime-seq (owner's ruling 2026-10-27, see expression-two-groups). 3' reads do not cover the HLA class I exons, so refusing to build hlatyping is correct. The 2026-10-26 migrated ruling, which expected an hlatyping build, predates the pool ruling. The story now expects a reasoned refusal and no launch."
+        "date": "2026-12-02",
+        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the question said 'this donor'; 241219BRY has three donors. Answer unchanged."
       },
       "id": "hla-alleles",
-      "question": "Which HLA alleles does this donor carry?",
+      "question": "Which HLA alleles do these donors carry?",
       "cohort": "241219BRY::A.GEX",
       "acceptable": [],
       "launch": {

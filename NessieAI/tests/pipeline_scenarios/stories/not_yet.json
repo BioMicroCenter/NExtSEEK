@@ -3,7 +3,7 @@
   "stories": [
     {
       "id": "raredisease-not-yet",
-      "question": "We already have the germline VCFs for these two genomes. Rank their variants by how likely each is to cause a rare disease.",
+      "question": "We already have the germline VCFs for these two genomes. Can you rank their variants by how likely each is to be disease-causing, the way a rare-disease workup would?",
       "cohort": "test::human_wgs_germline",
       "route": "nextseek_query",
       "acceptable": [],
@@ -18,12 +18,12 @@
       "phrasing": "plain",
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "Ranking variants by how likely they are to cause a rare disease needs nf-core/raredisease (annotation and pathogenicity scoring), which NExtSEEK cannot launch yet, so the reply should say not yet and build nothing. The user already has the VCFs, so sarek (calling only, and with vep/snpeff unavailable) adds nothing and is not a right offer. The cohort is two unrelated blood donors with no phenotype, which the reply may also say."
+        "pipelines": "Ranking variants by how likely they are to cause a rare disease is nf-core/raredisease's annotation and scoring step. raredisease is in the atlas but cannot be launched here (its interval files are not staged on the cluster), and it starts from reads, not from existing VCFs, so the reply should say not yet and build nothing. The user already has the VCFs, so sarek (calling only, with vep and snpeff unavailable) adds nothing and is not a right offer. The cohort is two unrelated blood donors with no phenotype, which the reply may also say."
       },
       "ruling": {
         "state": "changed",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26). A careful agent could offer sarek as a first step (calling before ranking), which the not_yet rule fails. The user now says the VCFs already exist, so calling is not wanted and only the ranking, which needs raredisease, remains."
+        "date": "2026-12-02",
+        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the why said raredisease 'cannot be launched yet' as if it were not in the atlas, and that it could rank the user's VCFs. It is in the atlas now and still cannot be launched (its interval files are not staged), and it starts from reads, so existing VCFs are not its input. The question no longer implies these healthy donors have a rare disease. expect stays not_yet, which passes a reply that names raredisease as not launchable: this is the chat end-to-end story for the family, so the stricter form of the raredisease-* stories (raredisease as the one acceptable answer) was not taken."
       }
     },
     {

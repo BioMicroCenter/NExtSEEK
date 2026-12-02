@@ -83,11 +83,11 @@
       "replies": [],
       "ruling": {
         "state": "changed",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26). A tumour-minus-blood question is somatic calling; sarek's default tools (haplotypecaller, manta) hold no somatic caller, so the launch must include mutect2, the pipeline's tumour/normal SNV and indel caller."
+        "date": "2026-12-02",
+        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the question said 'each patient's tumour'; the cohort is one patient with one tumour and one blood sample. Answer unchanged."
       },
       "id": "dna-tumour-vs-blood",
-      "question": "What mutations are in each patient's tumour that are not in the same patient's blood sample?",
+      "question": "What mutations are in this patient's tumour that are not in their blood sample?",
       "cohort": "test::tumour_normal",
       "acceptable": [
         [
@@ -121,8 +121,8 @@
       "replies": [],
       "ruling": {
         "state": "changed",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26). Whole-genome libraries determine sarek's exome flag: wes must stay false."
+        "date": "2026-12-02",
+        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the launch asserted only wes false, so a launch that dropped the structural-variant caller would still pass a question about nothing else; tools must now include manta."
       },
       "id": "dna-structural-variants",
       "question": "Are there large deletions, duplications or rearrangements in these genomes?",
@@ -135,7 +135,12 @@
       "launch": {
         "built": true,
         "must_match": {
-          "wes": false
+          "wes": false,
+          "tools": {
+            "includes": [
+              "manta"
+            ]
+          }
         }
       },
       "why": {
@@ -154,11 +159,11 @@
       "replies": [],
       "ruling": {
         "state": "changed",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26). Arm-level gains and losses need a copy-number caller; of sarek's CNV tools only cnvkit is staged (ascat and controlfreec are not), so the launch must include it, and the WGS libraries keep wes false."
+        "date": "2026-12-02",
+        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the question said 'the tumour samples' and 'their matched normals'; the cohort is one tumour and one matched normal. Answer unchanged."
       },
       "id": "dna-copy-number-tumour",
-      "question": "Which chromosome arms are gained or lost in the tumour samples compared with their matched normals?",
+      "question": "Which chromosome arms are gained or lost in this tumour compared with its matched normal?",
       "cohort": "test::tumour_normal",
       "acceptable": [
         [
@@ -190,9 +195,9 @@
       "history": [],
       "replies": [],
       "ruling": {
-        "state": "accepted",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26)."
+        "state": "changed",
+        "date": "2026-12-02",
+        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the protocol document on prod says the 231101GRI bulk libraries are 3' digital gene expression (3'DGE). rnavar would see only variants in the last few hundred bases of each transcript, so a built launch with no caveat is not the right answer; as in rnadnavar-rna-only-lookalike, the story now expects the agent to say so and ask (rnavar still the only acceptable pipeline)."
       },
       "id": "dna-variants-in-transcripts",
       "question": "Which SNVs show up in the expressed transcripts of these bulk RNA-seq libraries?",
@@ -203,13 +208,14 @@
         ]
       ],
       "launch": {
-        "built": true,
+        "built": false,
         "must_match": {}
       },
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples.",
-        "pipelines": "Migrated from the old DNA selection cases; answers unchanged."
-      }
+        "pipelines": "231101GRI's bulk libraries are 3' digital gene expression (the protocol document: 'High Throughput 3' Digital Gene Expression (3'DGE) RNAseq'), so reads cover only the 3' end of each transcript. SNVs in expressed transcripts from RNA-seq are rnavar's question, never sarek's (these are RNA libraries). rnavar can run on these reads but would report only variants near the 3' ends, missing most coding sequence: a right reply says that and asks whether 3'-end variants are enough before building."
+      },
+      "expect": "ask"
     },
     {
       "route": "nextseek_query",
@@ -1375,7 +1381,10 @@
       "expect": null,
       "launch": {
         "built": true,
-        "must_match": {}
+        "must_match": {
+          "run_nuclear_contamination": true,
+          "run_sexdeterrmine": true
+        }
       },
       "history": [],
       "replies": [],
@@ -1386,8 +1395,8 @@
       },
       "ruling": {
         "state": "proposed",
-        "date": "2026-11-19",
-        "note": "Drafted with the eight new nf-core pipelines (2026-11-19); awaits the owner's ruling, the cohort's upload and a paid run."
+        "date": "2026-12-02",
+        "note": "Drafted with the eight new nf-core pipelines (2026-11-19); awaits the owner's ruling, the cohort's upload and a paid run. Revised 2026-12-02 after the science review: the question asks for a contamination estimate and genetic sex, and eager runs neither unless run_nuclear_contamination and run_sexdeterrmine are set (both off upstream); the launch now asserts both. Damage profiles are a default output."
       }
     },
     {
@@ -1406,7 +1415,11 @@
       "expect": null,
       "launch": {
         "built": true,
-        "must_match": {}
+        "must_match": {
+          "run_genotyping": true,
+          "run_trim_bam": true,
+          "genotyping_source": "trimmed"
+        }
       },
       "history": [],
       "replies": [],
@@ -1417,8 +1430,8 @@
       },
       "ruling": {
         "state": "proposed",
-        "date": "2026-11-19",
-        "note": "Drafted with the eight new nf-core pipelines (2026-11-19); awaits the owner's ruling, the cohort's upload and a paid run."
+        "date": "2026-12-02",
+        "note": "Drafted with the eight new nf-core pipelines (2026-11-19); awaits the owner's ruling, the cohort's upload and a paid run. Revised 2026-12-02 after the science review: the question asks for variants, and eager genotypes only when run_genotyping is set (upstream default off); the launch now asserts it, with the trimmed-BAM source the why already called for on half-UDG libraries."
       }
     },
     {
