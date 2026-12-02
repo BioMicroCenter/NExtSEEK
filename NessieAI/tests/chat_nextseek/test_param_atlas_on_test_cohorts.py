@@ -67,28 +67,6 @@ def _run_values(pipeline, cohort, atlas, leaf="D.SEQ"):
     return out
 
 
-def test_the_rrbs_cohort_turns_rrbs_on_without_asking(atlas):
-    """stories/methylation.json requires rrbs: true on test::methylation; NTC-METH-2 says RRBS
-    only in its SequencingType and its library's Protocol."""
-    values = _run_values("methylseq", "methylation", atlas)
-    assert values == {"rrbs": True, "em_seq": False, "pbat": False, "accel": False, "zymo": False}
-
-
-def test_the_atac_cohort_gets_read_length_50(atlas):
-    """38 bp reads: 50, as nf-core/atacseq 2.1.2 conf/test.config sets for the same test data."""
-    assert _run_values("atacseq", "atac", atlas) == {"read_length": 50}
-
-
-def test_the_chip_cohort_gets_75_and_broad_peaks_with_inputs_abstaining(atlas):
-    """H3K27ac is a histone mark (docs/usage.md: broad histone marks); the inputs have no say."""
-    assert _run_values("chipseq", "chip", atlas) == {"read_length": 75, "narrow_peak": False}
-
-
-def test_the_cutandrun_cohort_keeps_the_e_coli_spike_in(atlas):
-    """Its Protocol keeps E. coli carry-over DNA as the spike-in: K12-MG1655, the default."""
-    assert _run_values("cutandrun", "cutandrun", atlas) == {"spikein_genome": "K12-MG1655"}
-
-
 def test_the_riboseq_cohort_types_both_libraries_riboseq(atlas):
     """NTC-RIBO-2 is deposited as LibraryStrategy RNA-Seq; its SequencingType, LibraryType and
     Protocol say ribosome profiling, so it is not corrected to rnaseq."""

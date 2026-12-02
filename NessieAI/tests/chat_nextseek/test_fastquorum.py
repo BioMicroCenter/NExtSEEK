@@ -1,12 +1,13 @@
-"""nf-core/fastquorum 2.0.0: the read-structure checks, the emitted samplesheet, a launch, and
-the duplex_seq rule. Every rule is read off the pinned files in fixtures/nfcore/."""
+"""nf-core/fastquorum 2.0.0: the read-structure checks, the emitted samplesheet and a launch. Every rule
+is read off the pinned files in fixtures/nfcore/; duplex_seq is chosen from seqera/param_menus/fastquorum.json."""
 import json
-import warnings
 from pathlib import Path
 
 import pytest
 
-from chat_nextseek.seqera.param_atlas import evaluate_data_driven_param, load_param_atlas
+# Their subject is another check; the parameter-choice gate is tested in test_param_choice.py.
+pytestmark = pytest.mark.usefixtures("params_already_chosen")
+
 
 FIXTURES = Path(__file__).parent / "fixtures" / "nfcore"
 
@@ -97,30 +98,3 @@ def test_the_menu_does_not_offer_mode():
     assert "mode" not in template["params"]
 
 
-@pytest.fixture(scope="module")
-def duplex_seq():
-    with warnings.catch_warnings():
-        warnings.simplefilter("error")
-        return load_param_atlas()["pipelines"]["fastquorum"]["params"]["duplex_seq"]
-
-
-@pytest.mark.parametrize("signals, value, verdict", [
-    # the mouse panel cohort: LibraryStrategy OTHER, the panel named in LibraryDesign
-    ({"LibraryDesign": "Duplex Sequencing Mouse Mutagenesis Panel v2.0", "LibraryStrategy": "OTHER"},
-     "true", "derived_uncorroborated"),
-    # a hybrid-capture duplex cohort: the duplex protocol, Targeted Capture / Hybrid Selection
-    ({"Protocol": "Duplex-sequencing", "LibraryStrategy": "Targeted Capture"}, "true", "derived_uncorroborated"),
-    ({"LibraryDesign": "Duplex Sequencing panel", "Protocol": "Duplex-sequencing"}, "true", "corroborated"),
-    # groundtruth 230303ESS / 230306ESS: SequencingType "Duplex Sequencing"
-    ({"SequencingType": "Duplex Sequencing", "LibraryStrategy": "Targeted Capture"}, "true",
-     "derived_uncorroborated"),
-    ({"LibraryDesign": "single-strand UMI panel"}, None, "conflict"),
-    ({"Protocol": "Duplex-sequencing", "Name": "simplex library"}, None, "conflict"),
-    ({"LibraryStrategy": "Targeted Capture"}, None, "absent"),
-])
-def test_duplex_seq_comes_from_the_metadata_or_is_asked(duplex_seq, signals, value, verdict):
-    """nextflow_schema.json: duplex_seq defaults to true and switches CallDuplexConsensusReads
-    and the Paired strategy on (docs/usage.md "Main Options"), so a single-strand UMI library left
-    at the default is called as duplex. A duplex library says so; anything else is asked."""
-    out = evaluate_data_driven_param(duplex_seq, signals)
-    assert (out["value"], out["verdict"]) == (value, verdict), out

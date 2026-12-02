@@ -1,0 +1,419 @@
+{
+  "pipeline": "methylseq",
+  "revision": "4.2.0",
+  "source": "nf-core/methylseq 4.2.0 nextflow_schema.json and docs/usage.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "The library-prep presets (rrbs, em_seq, pbat, accel, zymo, single_cell, taps) describe how the library was built: set at most one, and only when the kit or method is named in the metadata or the protocol. A plain whole-genome bisulfite library with no named kit keeps them all off.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them."
+  ],
+  "excluded": {
+    "reference genome and index files (Nessie sets these from the samples' species)": [
+      "genome", "fasta", "fasta_index", "bismark_index", "bwameth_index", "bwamem_index",
+      "igenomes_ignore", "igenomes_base"
+    ],
+    "splice-site annotation for aligner bismark_hisat only, which the launcher does not offer": [
+      "known_splices"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "hook_url", "version", "publish_dir_mode", "validate_params",
+      "pipelines_testdata_base_path", "multiqc_config", "multiqc_logo", "multiqc_methods_description",
+      "custom_config_version", "custom_config_base", "config_profile_name", "config_profile_description",
+      "config_profile_contact", "config_profile_url", "trace_report_suffix", "help", "help_full", "show_hidden"
+    ]
+  },
+  "params": {
+    "aligner": {
+      "type": "enum", "allowed": ["bismark", "bismark_hisat", "bwameth", "bwamem"], "default": "bismark", "risk": "silent",
+      "does": "Aligner and the methylation caller after it: bismark (Bowtie2) with Bismark's methylation extractor, or bwameth with MethylDackel (Rastair instead when taps is on). The launcher accepts only bismark and bwameth: bismark_hisat (splice-aware, for RNA work such as SLAM-seq) and bwamem (nf-core's TAPS aligner) are refused.",
+      "change_when": [
+        {"value": "bwameth", "when": "The libraries are TAPS (taps on): the pipeline refuses Bismark with TAPS data, and bwamem is not offered here.", "evidence": "TAPS or pyridine borane in the protocol, ExpressionKit or SequencingType"},
+        {"value": "bwameth", "when": "The user asks for bwa-meth or MethylDackel output, or wants results comparable with an earlier bwa-meth analysis (NEB's own EM-seq workflow uses bwa-meth and MethylDackel).", "evidence": "the question"}
+      ],
+      "keep_default_when": "Bisulfite, EM-seq, RRBS and PBAT libraries: Bismark is nf-core's default, and the alignment flags the presets set (pbat, non_directional, maxins, local_alignment, nomeseq) are Bismark options."
+    },
+    "use_mem2": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "With aligner bwameth: indexes and aligns with the BWA-MEM2 algorithm instead of BWA-MEM. Faster alignment, but it builds its own index, which needs much more memory than a BWA index.",
+      "change_when": [
+        {"value": true, "when": "aligner is bwameth, the cohort is large and the user wants a faster run.", "evidence": "the question, the sample count"}
+      ]
+    },
+    "rrbs": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "RRBS preset (MspI-digested, reduced representation libraries): passes --rrbs to Trim Galore, which removes the bases filled in at the MspI site during end repair, and skips deduplication, since RRBS reads share start positions by design.",
+      "change_when": [
+        {"value": true, "when": "The kit or method is RRBS: ExpressionKit names RRBS or reduced representation, corroborated by SequencingType (rrbs, reduced representation), the Protocol field (rrbs, reduced representation, MspI), LibrarySelection (Reduced Representation), the sample Name (rrbs) or protocol text such as 'reduced representation bisulfite' or 'MspI digest'. Zymo-Seq RRBS libraries count. If these fields disagree about whether the libraries are RRBS, ask which is right.", "evidence": "ExpressionKit, SequencingType, Protocol, LibrarySelection, Name, protocol text"}
+      ],
+      "keep_default_when": "Nothing names RRBS or an MspI digest: the preset stays off. Tecan (NuGEN) Ovation RRBS Methyl-Seq libraries are the exception to change_when: the kit adds 0-3 bases after each MspI site, so Trim Galore's RRBS guide says not to use --rrbs for it (the 2 bp trim lands in the wrong place), and this pipeline cannot run Tecan's own diversity trimming. Neither setting is clean, so set neither rrbs nor skip_deduplication for these libraries: ask the user, in one question, whether to turn rrbs on (the 2 bp trim, and no deduplication) or keep it off and skip deduplication only (RRBS reads share MspI start positions, so deduplication would discard real reads), and say that Tecan's trimming step is not run either way."
+    },
+    "em_seq": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "EM-seq preset (NEBNext Enzymatic Methyl-seq): clips 10 bp from both ends of both reads (unless skip_trimming_presets) and sets Bismark's maximum insert to 1000 bp. Enzymatic conversion reads like bisulfite (unmethylated C reads as T), so calling is unchanged.",
+      "change_when": [
+        {"value": true, "when": "The kit or method is EM-seq: ExpressionKit names enzymatic methyl, EM-seq or EMseq, corroborated by SequencingType, the Protocol field, the sample Name (emseq, em-seq) or protocol text such as 'Enzymatic Methyl-seq'. If these fields disagree about whether the libraries are EM-seq, ask which is right.", "evidence": "ExpressionKit, SequencingType, Protocol, Name, protocol text"}
+      ],
+      "keep_default_when": "Nothing names EM-seq or enzymatic conversion: the preset stays off."
+    },
+    "pbat": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "PBAT preset (post-bisulfite adapter tagging): Bismark aligns to the complementary strands (--pbat, the opposite of directional), and 8 bp are clipped from both ends of both reads unless skip_trimming_presets.",
+      "change_when": [
+        {"value": true, "when": "The kit or method is PBAT: ExpressionKit names PBAT or post-bisulfite adapter tagging, corroborated by SequencingType, the Protocol field, the sample Name (pbat) or protocol text such as 'post-bisulfite adapter tagging'. If these fields disagree about whether the libraries are PBAT, ask which is right.", "evidence": "ExpressionKit, SequencingType, Protocol, Name, protocol text"}
+      ],
+      "keep_default_when": "Nothing names PBAT: the preset stays off. Single-cell bisulfite libraries (scBS-seq) take single_cell instead, which aligns non-directionally."
+    },
+    "accel": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Trimming preset for the Accel-NGS Methyl-Seq kit, whose Adaptase step adds a low-complexity tail to the start of read 2: clip_r1 10, clip_r2 15, three_prime_clip_r1 10, three_prime_clip_r2 10.",
+      "change_when": [
+        {"value": true, "when": "The kit is Accel-NGS Methyl-Seq: ExpressionKit names Accel-NGS Methyl or Accel Methyl, corroborated by SequencingType, the Protocol field, the sample Name (accel) or protocol text naming Accel-NGS Methyl-Seq. IDT later sold the same Adaptase chemistry as xGen Methyl-Seq: if only that name appears, confirm with the user. If the fields disagree about the kit, ask which is right.", "evidence": "ExpressionKit, SequencingType, Protocol, Name, protocol text"}
+      ],
+      "keep_default_when": "Nothing names the Accel-NGS Methyl-Seq kit: the preset stays off."
+    },
+    "zymo": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Trimming preset for Zymo's Pico Methyl-Seq kit: clips 10 bp from both ends of both reads (the schema's summary table says 15 for the 5' end of read 2; the parameter's own help says 10) and aligns non-directionally, as Pico libraries are random-primed after conversion.",
+      "change_when": [
+        {"value": true, "when": "The kit is Pico Methyl-Seq: ExpressionKit names Pico Methyl-Seq or Zymo Methyl, corroborated by SequencingType, the Protocol field, the sample Name (picomethyl) or protocol text naming Pico Methyl-Seq. If the fields disagree about the kit, ask which is right.", "evidence": "ExpressionKit, SequencingType, Protocol, Name, protocol text"}
+      ],
+      "keep_default_when": "Nothing names Pico Methyl-Seq. Zymo's conversion kits (EZ DNA Methylation, -Gold, -Lightning) only convert the DNA and say nothing about the library prep, and Zymo-Seq RRBS libraries take rrbs: the word Zymo alone is not a reason."
+    },
+    "single_cell": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Trimming preset for single-cell bisulfite libraries: clips 6 bp from both ends of both reads and aligns non-directionally.",
+      "change_when": [
+        {"value": true, "when": "The libraries are single-cell bisulfite (scBS-seq or another random-primed single-cell bisulfite protocol).", "evidence": "single-cell bisulfite or scBS-seq in the protocol, SequencingType or Name"}
+      ]
+    },
+    "taps": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "TAPS preset (TET-assisted pyridine borane sequencing): methylated cytosines read as T, the opposite of bisulfite and EM-seq. Calls methylation with Rastair and deduplicates with Picard MarkDuplicates. The pipeline refuses it with aligner bismark.",
+      "change_when": [
+        {"value": true, "when": "The protocol or kit says TAPS (TAPS, TAPSbeta, TET-assisted pyridine borane). Set aligner bwameth with it.", "evidence": "the method in the protocol, ExpressionKit or SequencingType"}
+      ],
+      "keep_default_when": "Bisulfite and EM-seq libraries: read as TAPS, every call would be inverted, unmethylated reported as methylated."
+    },
+    "slamseq": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Runs Bismark in SLAM-seq mode (T-to-C conversions in metabolically labelled RNA). Works only with aligner bismark_hisat, which this launcher does not offer.",
+      "change_when": [],
+      "keep_default_when": "Always here: a SLAM-seq cohort cannot be run by this launcher; tell the user instead of turning it on."
+    },
+    "skip_trimming_presets": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Drops a library preset's hard-clipping while keeping its alignment behaviour (pbat's --pbat, zymo's and single_cell's non-directional alignment, em_seq's maximum insert), so clip_r1, clip_r2 and the three_prime_clip values apply as set.",
+      "change_when": [
+        {"value": true, "when": "A preset applies but the protocol, the kit's documentation or an earlier run's M-bias plot calls for different clipping. Set the four clip values with it.", "evidence": "the protocol's trimming instructions, the question"}
+      ]
+    },
+    "clip_r1": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases hard-clipped from the 5' end of read 1 (or single-end reads) before alignment. A library preset sets this itself.",
+      "change_when": [
+        {"value": 8, "when": "TruSeq DNA Methylation (formerly EpiGnome) libraries, which no current preset covers: random-primed tagging biases the read ends, and the usual clipping is 8 bp from both ends of both reads (the preset older methylseq releases called epignome). Set clip_r2 and both three_prime_clip values to 8 too.", "evidence": "kit name in the protocol or ExpressionKit"},
+        {"value": 6, "when": "CEGX TrueMethyl (oxidative bisulfite) libraries: 6 bp from the 5' end of both reads and 2 bp from the 3' ends.", "evidence": "kit name in the protocol or ExpressionKit"}
+      ]
+    },
+    "clip_r2": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases hard-clipped from the 5' end of read 2 (paired-end only). A library preset sets this itself.",
+      "change_when": [
+        {"value": 8, "when": "TruSeq DNA Methylation (EpiGnome) libraries, as for clip_r1.", "evidence": "kit name in the protocol or ExpressionKit"},
+        {"value": 6, "when": "CEGX TrueMethyl libraries, as for clip_r1.", "evidence": "kit name in the protocol or ExpressionKit"}
+      ]
+    },
+    "three_prime_clip_r1": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases hard-clipped from the 3' end of read 1 after adapter and quality trimming. A library preset sets this itself.",
+      "change_when": [
+        {"value": 8, "when": "TruSeq DNA Methylation (EpiGnome) libraries, as for clip_r1.", "evidence": "kit name in the protocol or ExpressionKit"},
+        {"value": 2, "when": "CEGX TrueMethyl libraries, as for clip_r1.", "evidence": "kit name in the protocol or ExpressionKit"}
+      ]
+    },
+    "three_prime_clip_r2": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases hard-clipped from the 3' end of read 2 after adapter and quality trimming. A library preset sets this itself.",
+      "change_when": [
+        {"value": 8, "when": "TruSeq DNA Methylation (EpiGnome) libraries, as for clip_r1.", "evidence": "kit name in the protocol or ExpressionKit"},
+        {"value": 2, "when": "CEGX TrueMethyl libraries, as for clip_r1.", "evidence": "kit name in the protocol or ExpressionKit"}
+      ]
+    },
+    "nextseq_trim": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Trim Galore's two-colour quality trimming: trims 3' bases below this quality while ignoring high-quality G calls, which two-colour instruments report for no signal (poly-G tails).",
+      "change_when": [
+        {"value": 20, "when": "The run came off a two-colour instrument (NovaSeq 6000, NovaSeq X, NextSeq, iSeq). Poly-G tails also look like fully converted, unmethylated sequence on the reverse strand.", "evidence": "instrument model in the metadata"}
+      ]
+    },
+    "length_trim": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Discards reads shorter than this after quality and adapter trimming. Unset, Trim Galore's own minimum (20 bp) applies.",
+      "change_when": [
+        {"value": 30, "when": "The user asks for a stricter minimum read length (use their number): short converted reads align ambiguously in three-letter space.", "evidence": "the question"}
+      ]
+    },
+    "skip_trimming": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips read trimming entirely, presets included.",
+      "change_when": [
+        {"value": true, "when": "The FASTQs were already adapter-trimmed and clipped (the metadata or the archive record says so).", "evidence": "processing notes in the metadata"}
+      ]
+    },
+    "non_directional": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Bismark aligns against all four bisulfite strands instead of only the two original ones. zymo and single_cell set it themselves.",
+      "change_when": [
+        {"value": true, "when": "The protocol says the libraries are non-directional (random-primed after conversion, some low-input protocols) and no preset covers the kit.", "evidence": "non-directional in the protocol"},
+        {"value": true, "when": "An earlier Bismark report showed many alignments to the complementary strands (CTOT, CTOB) and the user asks for a non-directional run.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Directional libraries (TruSeq DNA Methylation, Accel-NGS, NEBNext EM-seq, standard RRBS): aligning them non-directionally adds alignments to strands that cannot exist."
+    },
+    "cytosine_report": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Bismark only: writes a stranded genome-wide cytosine report (every C on both strands with its position, strand, context and counts).",
+      "change_when": [
+        {"value": true, "when": "The user wants per-cytosine, strand-aware calls, for example as input to methylKit, DSS or bsseq, or for a question about non-CpG context.", "evidence": "the question"}
+      ]
+    },
+    "relax_mismatches": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Relaxes Bismark's alignment score threshold from its default penalty 0.2 per base to num_mismatches (0.6), accepting reads with more mismatches. More reads align, at some cost in alignment quality.",
+      "change_when": [
+        {"value": true, "when": "More mismatches than usual are expected: a strain, line or species mapped to a related reference, or long reads of lower quality.", "evidence": "species or strain versus the reference, read length and quality in the metadata"}
+      ]
+    },
+    "num_mismatches": {
+      "type": "number", "default": 0.6, "risk": "silent",
+      "does": "With relax_mismatches: the per-base penalty for Bismark's minimum alignment score (0.6 allows about 10 mismatches over 100 bp).",
+      "change_when": [
+        {"value": 0.4, "when": "relax_mismatches is on and the user wants a middle stringency between Bismark's 0.2 and 0.6.", "evidence": "the question"}
+      ]
+    },
+    "meth_cutoff": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Bismark only: methylation calls covered by fewer reads are dropped by the methylation extractor.",
+      "change_when": [
+        {"value": 5, "when": "The user asks to report only sites with at least that many reads (use their number).", "evidence": "the question"}
+      ]
+    },
+    "no_overlap": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "Where read 1 and read 2 of a pair overlap, counts only read 1's calls, so each molecule is scored once.",
+      "change_when": [
+        {"value": false, "when": "The user explicitly wants both reads' calls counted in overlaps (short inserts lose much of read 2 otherwise). It counts overlapping bases of one molecule twice.", "evidence": "the question"}
+      ]
+    },
+    "ignore_r1": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bismark only: methylation in the first n bases of read 1 is ignored (not clipped), for example a restriction site or PBAT bias at the read start.",
+      "change_when": [
+        {"value": 3, "when": "An earlier run's M-bias plot shows biased calls at the start of read 1 and the user wants them excluded (use the length the plot shows).", "evidence": "the question"}
+      ]
+    },
+    "ignore_r2": {
+      "type": "integer", "default": 2, "risk": "silent",
+      "does": "Bismark only: methylation in the first n bases of read 2 is ignored; end repair of sonicated fragments with unmethylated C biases them.",
+      "change_when": [
+        {"value": 5, "when": "An earlier run's M-bias plot shows the bias at read 2's start extends further (use the length the plot shows).", "evidence": "the question"}
+      ]
+    },
+    "ignore_3prime_r1": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bismark only: methylation in the last n bases of read 1 is ignored. (The schema's longer help text for this and ignore_3prime_r2 is copied from neighbouring parameters; the short descriptions are right.)",
+      "change_when": [
+        {"value": 2, "when": "An earlier run's M-bias plot shows biased calls at the 3' end of read 1.", "evidence": "the question"}
+      ]
+    },
+    "ignore_3prime_r2": {
+      "type": "integer", "default": 2, "risk": "silent",
+      "does": "Bismark only: methylation in the last n bases of read 2 is ignored.",
+      "change_when": [
+        {"value": 5, "when": "An earlier run's M-bias plot shows the bias at read 2's 3' end extends further.", "evidence": "the question"}
+      ]
+    },
+    "local_alignment": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Bismark only: allows soft-clipping (--local). nf-core advises it only with care, for single-cell or PBAT libraries that produce chimeric read pairs.",
+      "change_when": [
+        {"value": true, "when": "Single-cell bisulfite or PBAT libraries with low end-to-end mapping, and the user accepts local alignment.", "evidence": "single-cell or PBAT in the protocol, the question"}
+      ]
+    },
+    "minins": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Bismark only: minimum insert size for a valid paired-end alignment (Bismark's default 0).",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks for a minimum insert."
+    },
+    "maxins": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Bismark only: maximum insert size for a valid paired-end alignment. Unset, Bismark's 500 bp applies; em_seq sets 1000.",
+      "change_when": [
+        {"value": 1000, "when": "Paired-end libraries whose inserts often exceed 500 bp (the protocol states a larger size selection) and em_seq is not on: longer pairs would otherwise be dropped as unaligned.", "evidence": "fragment or insert size in the protocol"}
+      ]
+    },
+    "nomeseq": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Bismark only: NOMe-seq or NMT-seq mode. A GpC methyltransferase marks accessible chromatin, so calls are extracted in all contexts and coverage2cytosine separates GpC accessibility from CpG methylation.",
+      "change_when": [
+        {"value": true, "when": "The protocol says NOMe-seq or NMT-seq, or names the GpC methyltransferase M.CviPI.", "evidence": "NOMe-seq, NMT-seq or M.CviPI in the protocol"}
+      ]
+    },
+    "comprehensive": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Bismark only: merges the strand-specific call files (OT, OB, CTOT, CTOB) into one file per context.",
+      "change_when": [
+        {"value": true, "when": "The user wants one call file per context rather than per strand.", "evidence": "the question"}
+      ]
+    },
+    "all_contexts": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "MethylDackel (aligner bwameth) calls CHG and CHH as well as CpG. Bismark's extractor reports all three contexts already.",
+      "change_when": [
+        {"value": true, "when": "aligner is bwameth and non-CpG methylation matters: plants, neurons or brain tissue, embryonic stem cells, or a question about CHG or CHH.", "evidence": "the species, tissue or cell type, the question"}
+      ]
+    },
+    "merge_context": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "MethylDackel (aligner bwameth) merges the two strands' calls of each CpG (and CHG) into one value instead of reporting each cytosine.",
+      "change_when": [
+        {"value": true, "when": "aligner is bwameth and the user wants one value per CpG.", "evidence": "the question"}
+      ]
+    },
+    "min_depth": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "MethylDackel (aligner bwameth): methylation calls covered by fewer reads are not reported.",
+      "change_when": [
+        {"value": 5, "when": "aligner is bwameth and the user asks to report only sites with at least that many reads (use their number).", "evidence": "the question"}
+      ]
+    },
+    "ignore_flags": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "MethylDackel (aligner bwameth) ignores SAM flags when choosing which reads to count.",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks for it."
+    },
+    "methyl_kit": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "MethylDackel (aligner bwameth) also writes files formatted for the methylKit R package.",
+      "change_when": [
+        {"value": true, "when": "aligner is bwameth and the user will analyse the calls with methylKit.", "evidence": "the question"}
+      ]
+    },
+    "trim_OT": {
+      "type": "string", "default": "0,0,10,0", "risk": "silent",
+      "does": "TAPS only (Rastair): bases excluded from calling on original-top-strand reads, as R1 start, R1 end, R2 start, R2 end.",
+      "change_when": [
+        {"value": "0,0,15,0", "when": "taps is on and an earlier run's M-bias showed biased positions elsewhere; give the four comma-separated numbers the plot shows.", "evidence": "the question"}
+      ]
+    },
+    "trim_OB": {
+      "type": "string", "default": "0,0,10,0", "risk": "silent",
+      "does": "TAPS only (Rastair): bases excluded from calling on original-bottom-strand reads, as R1 start, R1 end, R2 start, R2 end.",
+      "change_when": [
+        {"value": "0,0,15,0", "when": "As for trim_OT.", "evidence": "the question"}
+      ]
+    },
+    "run_targeted_sequencing": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Filters the methylation bedGraphs to target regions, for targeted methylation capture kits. Needs target_regions_file.",
+      "change_when": [
+        {"value": true, "when": "The libraries are a targeted methylation capture (Twist Targeted Methylation, Agilent SureSelect Methyl-Seq, Illumina TruSeq Methyl Capture EPIC, Roche SeqCap Epi) and the user wants results over the targets.", "evidence": "kit name in the protocol or ExpressionKit, LibrarySelection Hybrid Selection"}
+      ],
+      "requires": "target_regions_file"
+    },
+    "target_regions_file": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "BED of the capture targets used by the targeted analysis (and by CollectHsMetrics).",
+      "change_when": [
+        {"value": "ask", "when": "run_targeted_sequencing is turned on: ask the user for the capture kit's target BED on Luria.", "evidence": "as for run_targeted_sequencing"}
+      ]
+    },
+    "collecthsmetrics": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Runs Picard CollectHsMetrics on the BAMs with the target BED (on-target rate, fold enrichment). Needs run_targeted_sequencing.",
+      "change_when": [
+        {"value": true, "when": "The targeted analysis runs and the user wants capture-efficiency metrics.", "evidence": "the question"}
+      ]
+    },
+    "run_qualimap": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Runs Qualimap bamqc (coverage, insert size, mapping quality).",
+      "change_when": [
+        {"value": true, "when": "The user wants alignment QC, or targeted data where coverage over the targets matters (with bamqc_regions_file).", "evidence": "the question, a capture kit"}
+      ]
+    },
+    "bamqc_regions_file": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "GFF or BED of regions Qualimap bamqc reports coverage over.",
+      "change_when": [
+        {"value": "ask", "when": "run_qualimap is on for targeted methylation data and the user wants coverage over the targets: ask for the BED on Luria.", "evidence": "a capture kit in the protocol, the question"}
+      ]
+    },
+    "run_preseq": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Runs Preseq library-complexity extrapolation.",
+      "change_when": [
+        {"value": true, "when": "Low-input libraries (bisulfite conversion destroys much of the DNA), or the question is whether deeper sequencing would pay off.", "evidence": "low input or ng amounts in the protocol, the question"}
+      ]
+    },
+    "skip_deduplication": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips removal of PCR duplicates after alignment. rrbs turns it on by itself.",
+      "change_when": [
+        {"value": true, "when": "Amplicon (targeted PCR) bisulfite sequencing: every read of an amplicon starts at the same place, so deduplication would discard nearly all of it.", "evidence": "amplicon or targeted PCR in the protocol, LibrarySelection PCR"}
+      ],
+      "keep_default_when": "Whole-genome and capture libraries: PCR duplicates inflate coverage and bias the calls. Tecan Ovation RRBS libraries: ask, as rrbs says, rather than set this."
+    },
+    "skip_fastqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips FastQC.",
+      "change_when": [
+        {"value": true, "when": "The user does not want FastQC reports.", "evidence": "the question"}
+      ]
+    },
+    "skip_multiqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the MultiQC summary report.",
+      "change_when": []
+    },
+    "unmapped": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Bismark only: keeps the reads that did not align as FASTQ.",
+      "change_when": [
+        {"value": true, "when": "The question is about reads outside the genome: contamination, or a conversion-control spike-in (unmethylated lambda, pUC19) whose reads do not align to the sample genome.", "evidence": "the question, spike-in mention in the protocol"}
+      ]
+    },
+    "save_align_intermeds": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the intermediate BAMs from alignment.",
+      "change_when": [
+        {"value": true, "when": "The user wants the alignments before deduplication, for their own tools.", "evidence": "the question"}
+      ]
+    },
+    "save_trimmed": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the trimmed FASTQs.",
+      "change_when": [
+        {"value": true, "when": "The user wants the trimmed reads.", "evidence": "the question"}
+      ]
+    },
+    "save_reference": {
+      "type": "boolean", "default": true, "upstream_default": false, "risk": "output",
+      "does": "Keeps the reference indexes the pipeline builds, for reuse.",
+      "change_when": []
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU methylation", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

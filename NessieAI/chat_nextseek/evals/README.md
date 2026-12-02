@@ -13,6 +13,7 @@ Their outputs are built from production metadata and protocol text. They stay ou
 | Group | Files |
 |---|---|
 | Selection evals | the pipeline-scenario stories (`NessieAI/tests/pipeline_scenarios/README.md`), `run_datafit_eval.py`, `run_payload_ablation.py`, `run_team_questions.py` |
+| Parameter-choice eval | `run_param_choice_eval.py` over `param_choice_cases.json` (a case counts only once a curator has checked its expected values and set `verified`) and the owner-ruled pipeline-scenario stories that pin launch settings |
 | Cohort and digest builders | `build_prod_digests.py`, `fdh_digest.py`, `groundtruth_cohorts.json`, `measure_digest_cost.py`, `build_seqtype_counterfactual.py` |
 | Surveys of production data | `survey_primary_data.py`, `survey_prod_protocols.py`, `survey_seqtype_labels.py`, `protocol_prose.py` |
 | Demos and the report page | `demo_cohort_real.py`, `demo_dump_context.py`, `ask_pipeline.py`, `update_report_page.py`, `check_report_page.js` |

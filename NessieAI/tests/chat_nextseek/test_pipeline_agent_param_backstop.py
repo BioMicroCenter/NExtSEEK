@@ -3,6 +3,10 @@ import json
 from NessieAI.paths import CHAT_NEXTSEEK_DIR
 
 import chat_nextseek.pipeline.agent_tools as at
+import pytest
+
+# Their subject is another check; the parameter-choice gate is tested in test_param_choice.py.
+pytestmark = pytest.mark.usefixtures("params_already_chosen")
 
 
 class _Cfg:
@@ -144,50 +148,6 @@ def _configure_run_state(tmp_path, evidence):
             "data_driven_evidence": evidence}
 
 
-def test_configure_run_autofills_inferred_smrnaseq_adapter(tmp_path):
-    from chat_nextseek.pipeline import agent_tools as at
-    state = _configure_run_state(tmp_path, {
-        "D.SEQ-1": {"three_prime_adapter": {
-            "value": "AACTGTAGGCACCATCAAT", "verdict": "derived_uncorroborated", "evidence": "e"}}})
-    out = json.loads(at.tool_configure_run(
-        _Cfg(), state,
-        {"pipeline_key": "smrnaseq", "params": {"mirtrace_species": "hsa"}},
-        str(tmp_path)))
-    assert out["ok"] is True, out
-    assert out["resolved_params"]["three_prime_adapter"] == "AACTGTAGGCACCATCAAT"
-    assert out["resolved_params"]["three_prime_adapter"] != "AGATCGGAAGAGCACACGTCTGAACTCCAGTCA"
-
-
-def test_configure_run_autofills_inferred_scrnaseq_protocol(tmp_path):
-    from chat_nextseek.pipeline import agent_tools as at
-    state = _configure_run_state(tmp_path, {
-        "D.SEQ-1": {"protocol": {"value": "10XV3", "verdict": "derived_uncorroborated", "evidence": "e"}}})
-    out = json.loads(at.tool_configure_run(_Cfg(), state, {"pipeline_key": "scrnaseq"}, str(tmp_path)))
-    assert out["ok"] is True, out
-    assert out["resolved_params"]["protocol"] == "10XV3"
-    assert out["resolved_params"]["protocol"] != "auto"
-
-
-def test_configure_run_does_not_clobber_an_agent_supplied_value(tmp_path):
-    """setdefault must not overwrite an explicit agent value; a disagreeing explicit
-    value is still left for check_run_params to flag as a correction, not silently
-    replaced by the inferred one and not silently accepted either."""
-    from chat_nextseek.pipeline import agent_tools as at
-    state = _configure_run_state(tmp_path, {
-        "D.SEQ-1": {"three_prime_adapter": {
-            "value": "AACTGTAGGCACCATCAAT", "verdict": "derived_uncorroborated", "evidence": "e"}}})
-    out = json.loads(at.tool_configure_run(
-        _Cfg(), state,
-        {"pipeline_key": "smrnaseq",
-         "params": {"mirtrace_species": "hsa", "three_prime_adapter": "TGGAATTCTCGGGTGCCAAGG"}},
-        str(tmp_path)))
-    # check_run_params flags the mismatch as an error rather than accepting either
-    # value silently -- proving the agent's explicit value reached validation
-    # unmodified (setdefault did not overwrite it with the inferred one).
-    assert out["ok"] is False, out
-    assert any("AACTGTAGGCACCATCAAT" in e for e in out.get("errors", []))
-
-
 def test_resolve_injects_protocol_text_when_an_entry_needs_it(monkeypatch):
     # a throwaway atlas entry for a real pipeline key, referencing __protocol_text__
     import chat_nextseek.seqera.param_atlas as pa
@@ -220,39 +180,6 @@ def test_prompt_warns_that_umi_discard_read_is_paired_end_only():
            / "src" / "chat_nextseek" / "prompts" / "pipeline_agent.txt").read_text()
     assert "umi_discard_read" in txt
     assert "single-end" in txt
-
-
-def test_configure_run_writes_no_length_correction_for_a_three_prime_cohort(tmp_path):
-    """End-to-end: a 3' DGE verdict must reach params.yml, not be lost to the menu default."""
-    state = {"resolved": {"uids": ["D.SEQ-1"], "accessions": []},
-             "accession_file_paths": {},
-             "artifacts": {"samplesheet": str(tmp_path / "samplesheet.csv"),
-                           "base_dir": str(tmp_path)},
-             "data_driven_evidence": {
-                 "D.SEQ-1": {"extra_salmon_quant_args": {
-                     "value": "--noLengthCorrection",
-                     "verdict": "derived_uncorroborated",
-                     "evidence": "__protocol_text__=--noLengthCorrection"}}}}
-    (tmp_path / "samplesheet.csv").write_text("sample,fastq_1,fastq_2,strandedness\n")
-    out = json.loads(at.tool_configure_run(_Cfg(), state,
-        {"pipeline_key": "rnaseq", "params": {}}, log_dir=str(tmp_path)))
-    assert out["ok"] is True, out
-    assert out["resolved_params"]["extra_salmon_quant_args"] == "--noLengthCorrection"
-
-
-def test_configure_run_leaves_length_correction_on_for_a_standard_cohort(tmp_path):
-    state = {"resolved": {"uids": ["D.SEQ-1"], "accessions": []},
-             "accession_file_paths": {},
-             "artifacts": {"samplesheet": str(tmp_path / "samplesheet.csv"),
-                           "base_dir": str(tmp_path)},
-             "data_driven_evidence": {
-                 "D.SEQ-1": {"extra_salmon_quant_args": {
-                     "value": "", "verdict": "defaulted", "evidence": "no signal"}}}}
-    (tmp_path / "samplesheet.csv").write_text("sample,fastq_1,fastq_2,strandedness\n")
-    out = json.loads(at.tool_configure_run(_Cfg(), state,
-        {"pipeline_key": "rnaseq", "params": {}}, log_dir=str(tmp_path)))
-    assert out["ok"] is True, out
-    assert out["resolved_params"].get("extra_salmon_quant_args", "") == ""
 
 
 def test_resolve_rnaseq_rows_carry_no_protocol_text(monkeypatch):

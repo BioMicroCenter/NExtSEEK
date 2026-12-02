@@ -3,8 +3,8 @@
 Covered, as INPUTS groups them: the routing code (the BAML RouteQuery function and its client,
 the route capabilities, the router package, the family labels and taxonomy version the router reads from corpus.json, not its variants), the pipeline
 agent's prompt, tool schemas, loop and catalog, what builds its first message (the chat memory, the
-results helpers, and this runner's session and parser plan), the selection prompt and atlases, and the code
-that builds the selection payload (digest, metadata, protocols, schemas, param checks).
+results helpers, and this runner's session and parser plan), the selection prompt and atlases, the parameter-choice prompt and menus, and the code
+that builds both payloads (digest, metadata, protocols, schemas, param checks).
 The replay serves the recorded router decision and model answers, so this hash is the only
 guard on all of it. Not covered: the model id (it is kept in summary.json and each row, so a
 swap is visible) and the code that runs after the model answers, which replay runs for real.
@@ -61,6 +61,10 @@ INPUTS: tuple[str, ...] = (
     _CHAT + "seqera/nfcore_other_atlas.json",
     _CHAT + "seqera/input_kinds.py",
     _CHAT + "seqera/nfcore_param_atlas.json",
+    # What the parameter-choice call sees: its prompt and check, and each pipeline's menu.
+    _CHAT + "pipeline/param_choice.py",
+    _CHAT + "seqera/param_menu.py",
+    _CHAT + "seqera/param_menus/*.json",
     # The code that builds the selection payload from the cohort's metadata, protocols and schemas.
     _CHAT + "pipeline/sample_digest.py",
     _CHAT + "reports/metadata.py",

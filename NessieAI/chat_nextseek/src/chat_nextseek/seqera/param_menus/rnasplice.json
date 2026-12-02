@@ -1,0 +1,640 @@
+{
+  "pipeline": "rnasplice",
+  "revision": "2.0.0",
+  "source": "nf-core/rnasplice 2.0.0 nextflow_schema.json and docs/usage.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them. *_args values take plain flags only (--flag, --flag value, name=value).",
+    "The comparison is the samplesheet's condition column plus the contrasts the user states (configure_run asks; never default its direction). Nessie writes FASTQ samplesheets and does not order samples by pair, so a paired model is right only when the user confirms the pairing."
+  ],
+  "excluded": {
+    "reference genome and index files (Nessie sets these from the samples' species)": [
+      "genome", "fasta", "gtf", "gff", "transcript_fasta", "star_index", "salmon_index", "gencode",
+      "star_ignore_sjdbgtf", "igenomes_ignore", "igenomes_base"
+    ],
+    "annotation and expression files the pipeline derives itself (DEXSeq GFF from the GTF, SUPPA TPMs from Salmon)": [
+      "gff_dexseq", "suppa_tpm"
+    ],
+    "asked of the user by configure_run (required_user_params)": [
+      "contrasts"
+    ],
+    "input source: Nessie writes a FASTQ samplesheet (source fastq); BAM or Salmon sources need a different samplesheet": [
+      "source"
+    ],
+    "rMATS paired model: needs the samplesheet ordered by pair, which Nessie does not write, so Nessie does not offer it (template note)": [
+      "rmats_paired_stats"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "version", "publish_dir_mode", "validate_params",
+      "pipelines_testdata_base_path", "multiqc_config", "multiqc_logo", "multiqc_methods_description",
+      "custom_config_version", "custom_config_base", "config_profile_name", "config_profile_description",
+      "config_profile_contact", "config_profile_url", "trace_report_suffix", "help", "help_full", "show_hidden"
+    ]
+  },
+  "params": {
+    "aligner": {
+      "type": "enum", "allowed": ["star", "star_salmon"], "default": "star_salmon", "risk": "output",
+      "does": "Alignment route. star_salmon also quantifies STAR's transcriptome BAM with Salmon (alignment-based transcript abundances); star gives genome alignments only, enough for rMATS, DEXSeq/edgeR exon usage, LeafCutter and sashimi plots, and is faster.",
+      "change_when": [
+        {"value": "star", "when": "The question is only about splicing events or exon usage (rMATS, DEXSeq exon, edgeR, LeafCutter) and the user wants a faster run; the pseudo-aligner still feeds SUPPA, DEXSeq DTU and IsoformSwitchAnalyzeR.", "evidence": "the question"}
+      ]
+    },
+    "pseudo_aligner": {
+      "type": "enum", "allowed": ["salmon"], "default": "salmon", "risk": "output",
+      "does": "Pseudo-aligner run beside the alignment; its abundances feed SUPPA, DEXSeq DTU and IsoformSwitchAnalyzeR. Only salmon in 2.0.0.",
+      "change_when": []
+    },
+    "skip_alignment": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips STAR and every analysis that needs genome alignments (rMATS, DEXSeq and edgeR exon usage, LeafCutter, sashimi plots); only the Salmon-based analyses run.",
+      "change_when": [
+        {"value": true, "when": "The question is only about transcript usage or isoform switches (SUPPA, DEXSeq DTU, IsoformSwitchAnalyzeR) and the user wants the quickest run.", "evidence": "the question"}
+      ]
+    },
+    "suppa": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "SUPPA2: differential splicing events (exon skipping, alternative 5'/3' sites, intron retention, mutually exclusive exons, alternative first/last exons) and transcript-level dPSI from Salmon abundances.",
+      "change_when": [
+        {"value": false, "when": "The question is only about exon usage or gene-level questions SUPPA does not answer, and the user wants a lighter run.", "evidence": "the question"}
+      ]
+    },
+    "rmats": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "rMATS: differential splicing events counted from genome alignments, with junction-read support. Runs unpaired. Needs every sample to share one strandedness and read layout.",
+      "change_when": [
+        {"value": false, "when": "Samples differ in strandedness or in single- versus paired-end layout (rMATS cannot mix them), or the question is only about transcript or gene-level usage.", "evidence": "strandedness and read layout per sample, the question"}
+      ]
+    },
+    "dexseq_exon": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "DEXSeq differential exon usage (HTSeq counts per exon bin). Needs at least two replicates per condition.",
+      "change_when": [
+        {"value": false, "when": "A condition has only one sample, or the question is not about exon usage.", "evidence": "samples per condition, the question"}
+      ]
+    },
+    "edger_exon": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "edgeR differential exon usage (featureCounts per exon), a second, faster exon-usage test; also gives differential exon expression.",
+      "change_when": [
+        {"value": false, "when": "A condition has only one sample, or the question is not about exon usage.", "evidence": "samples per condition, the question"}
+      ]
+    },
+    "dexseq_dtu": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "DEXSeq differential transcript usage on Salmon abundances, after DRIMSeq filtering, with stageR.",
+      "change_when": [
+        {"value": false, "when": "The question is not about isoform or transcript usage.", "evidence": "the question"}
+      ]
+    },
+    "isoformswitchanalyzer": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "IsoformSwitchAnalyzeR: isoform switches between conditions and their predicted consequences (coding potential, domains, NMD).",
+      "change_when": [
+        {"value": false, "when": "The question is not about isoform switches or their effect on the protein.", "evidence": "the question"}
+      ]
+    },
+    "leafcutter": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "LeafCutter: annotation-free intron-excision clusters from split reads, so it also finds unannotated junctions. For unstranded libraries the strand comes from the splice motif, so results differ slightly from LeafCutter's own STAR route (usage docs).",
+      "change_when": [
+        {"value": true, "when": "The question is about novel or unannotated splicing or intron usage, or the species' annotation is incomplete (a non-model primate, a draft assembly).", "evidence": "the question, the species"}
+      ]
+    },
+    "sashimi_plot": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "MISO sashimi plots of read coverage and junctions for the genes in miso_genes (upstream default: three human test genes).",
+      "change_when": [
+        {"value": false, "when": "The question names no genes to show, or the samples are not human and miso_genes is not set to genes of their annotation: the default list holds human Ensembl ids.", "evidence": "the question, the species"}
+      ],
+      "requires": "miso_genes set to genes the question names"
+    },
+    "miso_genes": {
+      "type": "string", "default": "ENSG00000004961, ENSG00000005302, ENSG00000147403", "risk": "output",
+      "does": "Gene ids to draw sashimi plots for, separated by a comma and a space. The default is upstream's three human test genes, unrelated to any question.",
+      "change_when": [
+        {"value": "ENSG00000141510", "when": "The question names genes whose splicing should be shown: give their Ensembl gene ids from the run's annotation (ENSG for human, ENSMUSG for mouse), separated by a comma and a space.", "evidence": "genes named in the question"}
+      ]
+    },
+    "miso_genes_file": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "File of gene ids to plot, one per line, instead of miso_genes.",
+      "change_when": [
+        {"value": "ask", "when": "The user wants sashimi plots for a long gene list they keep on Luria.", "evidence": "the question"}
+      ]
+    },
+    "miso_read_len": {
+      "type": "integer", "default": 75, "risk": "output",
+      "does": "Read length MISO uses to compute coverage for the sashimi plots.",
+      "change_when": [
+        {"value": 150, "when": "sashimi_plot is on: set it to the reads' length (2x150: 150; 2x151: 151; 100; 50).", "evidence": "F_bp / R_bp in the metadata"}
+      ]
+    },
+    "fig_height": {
+      "type": "integer", "default": 7, "risk": "output",
+      "does": "Sashimi figure height in inches.",
+      "change_when": []
+    },
+    "fig_width": {
+      "type": "integer", "default": 7, "risk": "output",
+      "does": "Sashimi figure width in inches.",
+      "change_when": []
+    },
+    "rmats_read_len": {
+      "type": "integer", "default": 40, "risk": "silent",
+      "does": "Read length rMATS assumes. The usage docs say it has to be set by the user; for variable-length reads use the mean or median. The upstream 40 fits almost no modern library.",
+      "change_when": [
+        {"value": 150, "when": "rMATS runs and the reads are 150 bp: set it to the recorded read length (2x151: 151; 100; 75; 50). If lengths vary between libraries, use the median and say so; if none is recorded, ask.", "evidence": "F_bp, corroborated by R_bp, in the metadata"}
+      ],
+      "keep_default_when": "Only when the reads really are 40 bp."
+    },
+    "rmats_splice_diff_cutoff": {
+      "type": "number", "default": 0.0001, "risk": "silent",
+      "does": "The splicing difference rMATS's null hypothesis tests against (its --cstat): a change must exceed it to be significant.",
+      "change_when": [
+        {"value": 0.05, "when": "The scientist wants only events with at least about a 5% inclusion change called significant.", "evidence": "the question"}
+      ]
+    },
+    "rmats_novel_splice_site": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Lets rMATS detect events that use unannotated splice sites.",
+      "change_when": [
+        {"value": true, "when": "The question is about novel splice sites, or the annotation is incomplete.", "evidence": "the question, the species"}
+      ]
+    },
+    "rmats_min_intron_len": {
+      "type": "integer", "default": 50, "risk": "silent",
+      "does": "Minimum intron length rMATS considers, with novel splice sites on.",
+      "change_when": [
+        {"value": 30, "when": "A species with very short introns (fungi, some plants, nematodes) and rmats_novel_splice_site on.", "evidence": "the species"}
+      ]
+    },
+    "rmats_max_exon_len": {
+      "type": "integer", "default": 500, "risk": "silent",
+      "does": "Maximum exon length rMATS considers, with novel splice sites on.",
+      "change_when": [
+        {"value": 1000, "when": "The question concerns events involving long exons and rmats_novel_splice_site is on.", "evidence": "the question"}
+      ]
+    },
+    "alignment_quality": {
+      "type": "integer", "default": 10, "risk": "silent",
+      "does": "Minimum alignment quality (MAPQ) for a read to be counted by DEXSeq's HTSeq counting.",
+      "change_when": [
+        {"value": 255, "when": "The user wants only uniquely mapped STAR reads counted (STAR gives unique reads MAPQ 255).", "evidence": "the question"}
+      ]
+    },
+    "aggregation": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "Combines overlapping genes into one aggregate gene for DEXSeq; off skips exons that overlap other genes' exons.",
+      "change_when": [
+        {"value": false, "when": "The user wants exon usage reported per gene and accepts losing exons shared between overlapping genes.", "evidence": "the question"}
+      ]
+    },
+    "save_dexseq_annotation": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the DEXSeq GFF built from the GTF.",
+      "change_when": [
+        {"value": true, "when": "The user wants the exon-bin annotation for their own DEXSeq work.", "evidence": "the question"}
+      ]
+    },
+    "save_dexseq_plot": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "Writes per-gene DEXSeq plots.",
+      "change_when": [
+        {"value": false, "when": "The user wants tables only.", "evidence": "the question"}
+      ]
+    },
+    "n_dexseq_plot": {
+      "type": "integer", "default": 10, "risk": "output",
+      "does": "Number of top DEXSeq genes plotted.",
+      "change_when": [
+        {"value": 25, "when": "The user wants more top genes plotted.", "evidence": "the question"}
+      ]
+    },
+    "save_edger_plot": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "Writes per-gene edgeR plots.",
+      "change_when": [
+        {"value": false, "when": "The user wants tables only.", "evidence": "the question"}
+      ]
+    },
+    "n_edger_plot": {
+      "type": "integer", "default": 10, "risk": "output",
+      "does": "Number of top edgeR genes plotted.",
+      "change_when": [
+        {"value": 25, "when": "The user wants more top genes plotted.", "evidence": "the question"}
+      ]
+    },
+    "dtu_txi": {
+      "type": "enum", "allowed": ["dtuScaledTPM", "scaledTPM"], "default": "dtuScaledTPM", "risk": "silent",
+      "does": "How tximport builds counts for DEXSeq DTU from Salmon abundances. dtuScaledTPM (Love et al. 2018) scales by the gene's median transcript length and is meant for DTU.",
+      "change_when": [
+        {"value": "scaledTPM", "when": "The user asks for scaledTPM, for example to match an earlier analysis.", "evidence": "the question"}
+      ]
+    },
+    "min_samps_gene_expr": {
+      "type": "integer", "default": 4, "risk": "silent",
+      "does": "DRIMSeq filter before DTU: a gene must reach min_gene_expr in at least this many samples.",
+      "change_when": [
+        {"value": 6, "when": "Follow Love et al. 2018: set it to the total number of samples (here 6, for 3 against 3). With fewer than 4 samples in all, the default removes every gene.", "evidence": "the sample count in the samplesheet"}
+      ]
+    },
+    "min_samps_feature_expr": {
+      "type": "integer", "default": 2, "risk": "silent",
+      "does": "DRIMSeq filter: a transcript must reach min_feature_expr in at least this many samples.",
+      "change_when": [
+        {"value": 3, "when": "Follow Love et al. 2018: set it to the size of the smallest condition (here 3).", "evidence": "samples per condition"}
+      ]
+    },
+    "min_samps_feature_prop": {
+      "type": "integer", "default": 2, "risk": "silent",
+      "does": "DRIMSeq filter: a transcript must make up at least min_feature_prop of its gene in at least this many samples.",
+      "change_when": [
+        {"value": 3, "when": "Follow Love et al. 2018: set it to the size of the smallest condition (here 3).", "evidence": "samples per condition"}
+      ]
+    },
+    "min_gene_expr": {
+      "type": "integer", "default": 10, "risk": "silent",
+      "does": "DRIMSeq filter: minimal gene count.",
+      "change_when": [
+        {"value": 5, "when": "Shallow libraries where the user wants lower-expressed genes kept.", "evidence": "read depth, the question"}
+      ]
+    },
+    "min_feature_expr": {
+      "type": "integer", "default": 10, "risk": "silent",
+      "does": "DRIMSeq filter: minimal transcript count.",
+      "change_when": [
+        {"value": 5, "when": "Shallow libraries where the user wants lower-expressed transcripts kept.", "evidence": "read depth, the question"}
+      ]
+    },
+    "min_feature_prop": {
+      "type": "number", "default": 0.1, "risk": "silent",
+      "does": "DRIMSeq filter: minimal proportion of its gene a transcript must reach (0 to 1).",
+      "change_when": [
+        {"value": 0.05, "when": "The question is about minor isoforms that make up less than 10% of their gene.", "evidence": "the question"}
+      ]
+    },
+    "ignore_tx_version": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Matches transcript ids without their version suffix (ENST00000335137.1 as ENST00000335137) between Salmon output and the tx2gene table.",
+      "change_when": [
+        {"value": true, "when": "The user supplies a transcript FASTA and GTF that disagree on versions (GENCODE with Ensembl), or reports DTU failing to match transcripts.", "evidence": "the user's annotation, the question"}
+      ]
+    },
+    "suppa_per_local_event": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "SUPPA local splicing events (PSI per event).",
+      "change_when": [
+        {"value": false, "when": "suppa runs but the user wants only its transcript-level analysis.", "evidence": "the question"}
+      ]
+    },
+    "suppa_per_isoform": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "SUPPA transcript isoform PSI (a DTU approach).",
+      "change_when": [
+        {"value": false, "when": "suppa runs but the user wants only local events.", "evidence": "the question"}
+      ]
+    },
+    "generateevents_pool_genes": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "Redefines genes by clustering transcripts that overlap on the same strand and share an exon, for annotations that are not locus-based.",
+      "change_when": [
+        {"value": false, "when": "The user wants SUPPA events kept within the annotation's own gene ids (a locus-based Ensembl or GENCODE annotation).", "evidence": "the question, the annotation source"}
+      ]
+    },
+    "generateevents_event_type": {
+      "type": "string", "default": "SE SS MX RI FL", "risk": "output",
+      "does": "Space-separated SUPPA event types: SE exon skipping, SS alternative 5'/3' sites, MX mutually exclusive exons, RI retained intron, FL alternative first/last exons.",
+      "change_when": [
+        {"value": "RI", "when": "The question is only about intron retention.", "evidence": "the question"},
+        {"value": "SE", "when": "The question is only about exon skipping (cassette exons).", "evidence": "the question"}
+      ]
+    },
+    "generateevents_boundary": {
+      "type": "enum", "allowed": ["S", "V"], "default": "S", "risk": "silent",
+      "does": "Event boundary type for local events: S strict, V variable (allows boundaries within generateevents_threshold).",
+      "change_when": [
+        {"value": "V", "when": "The user asks for variable boundaries.", "evidence": "the question"}
+      ]
+    },
+    "generateevents_threshold": {
+      "type": "integer", "default": 10, "risk": "silent",
+      "does": "Variability threshold in nucleotides for variable boundaries.",
+      "change_when": [
+        {"value": 20, "when": "generateevents_boundary is V and the user wants a looser boundary match.", "evidence": "the question"}
+      ]
+    },
+    "generateevents_exon_length": {
+      "type": "integer", "default": 100, "risk": "output",
+      "does": "Nucleotides of each exon shown in SUPPA's event GTF.",
+      "change_when": []
+    },
+    "psiperevent_total_filter": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Minimum total expression of an event's transcripts for its PSI to be computed.",
+      "change_when": [
+        {"value": 1, "when": "The user wants PSI skipped for events whose transcripts are barely expressed.", "evidence": "the question"}
+      ]
+    },
+    "diffsplice_local_event": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "SUPPA differential splicing for local events.",
+      "change_when": [
+        {"value": false, "when": "The user wants only transcript-level SUPPA results.", "evidence": "the question"}
+      ]
+    },
+    "diffsplice_isoform": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "SUPPA differential transcript usage.",
+      "change_when": [
+        {"value": false, "when": "The user wants only local-event SUPPA results.", "evidence": "the question"}
+      ]
+    },
+    "diffsplice_method": {
+      "type": "enum", "allowed": ["empirical", "classical"], "default": "empirical", "risk": "silent",
+      "does": "How SUPPA judges significance: empirical (compares dPSI with the replicates' variability at similar expression) or classical (a Wilcoxon test).",
+      "change_when": [
+        {"value": "classical", "when": "Many replicates per condition (about 10 or more), where a classical test has power, or the user asks for it.", "evidence": "samples per condition, the question"}
+      ]
+    },
+    "diffsplice_area": {
+      "type": "integer", "default": 1000, "risk": "silent",
+      "does": "Points in the local area of the dPSI-versus-TPM distribution SUPPA's empirical method compares against.",
+      "change_when": []
+    },
+    "diffsplice_lower_bound": {
+      "type": "number", "default": 0, "risk": "silent",
+      "does": "Smallest absolute dPSI SUPPA tests for significance.",
+      "change_when": [
+        {"value": 0.1, "when": "The scientist wants only events changing by at least 10 percentage points.", "evidence": "the question"}
+      ]
+    },
+    "diffsplice_gene_correction": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "Corrects SUPPA p-values for multiple testing per gene.",
+      "change_when": [
+        {"value": false, "when": "The user asks for uncorrected p-values.", "evidence": "the question"}
+      ]
+    },
+    "diffsplice_paired": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "Tells SUPPA the replicates are paired across conditions (replicate 1 of each condition from the same individual, and so on). Pairing is read from sample order, and Nessie does not order the samplesheet by pair.",
+      "change_when": [
+        {"value": false, "when": "The conditions hold different individuals, animals or cultures (no subject, donor or patient id shared across conditions), or the conditions have different numbers of samples. This is most cohorts.", "evidence": "subject, donor or patient fields in the metadata; samples per condition"}
+      ],
+      "keep_default_when": "Only when the user confirms each sample in one condition is matched to one in the other and the samplesheet lists them in matching order."
+    },
+    "diffsplice_alpha": {
+      "type": "number", "default": 0.05, "risk": "silent",
+      "does": "Family-wise error rate for SUPPA's multiple-test correction.",
+      "change_when": [
+        {"value": 0.1, "when": "The user asks for a looser significance threshold for discovery.", "evidence": "the question"}
+      ]
+    },
+    "diffsplice_median": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Uses the median instead of the mean for dPSI.",
+      "change_when": [
+        {"value": true, "when": "Replicates are noisy or contain an outlier and the user wants a robust dPSI.", "evidence": "the question"}
+      ]
+    },
+    "diffsplice_tpm_threshold": {
+      "type": "number", "default": 0, "risk": "silent",
+      "does": "Minimum average TPM for an event or transcript to enter SUPPA's analysis.",
+      "change_when": [
+        {"value": 1, "when": "The user wants lowly expressed events, whose PSI is noisy, left out.", "evidence": "the question"}
+      ]
+    },
+    "diffsplice_nan_threshold": {
+      "type": "number", "default": 0, "risk": "silent",
+      "does": "Proportion of samples per condition allowed a missing PSI for dPSI to be computed.",
+      "change_when": [
+        {"value": 0.25, "when": "Shallow or variable libraries where requiring a PSI in every sample loses many events.", "evidence": "read depth, the question"}
+      ]
+    },
+    "clusterevents_local_event": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "Clusters local events by their PSI across conditions.",
+      "change_when": [
+        {"value": false, "when": "The user does not want SUPPA event clustering.", "evidence": "the question"}
+      ]
+    },
+    "clusterevents_isoform": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "Clusters transcripts by their PSI across conditions.",
+      "change_when": [
+        {"value": false, "when": "The user does not want SUPPA transcript clustering.", "evidence": "the question"}
+      ]
+    },
+    "clusterevents_sigthreshold": {
+      "type": "number", "default": null, "risk": "silent",
+      "does": "p-value threshold for an event to count as significant when clustering.",
+      "change_when": [
+        {"value": 0.05, "when": "The user wants only significant events clustered.", "evidence": "the question"}
+      ]
+    },
+    "clusterevents_dpsithreshold": {
+      "type": "number", "default": 0.05, "risk": "silent",
+      "does": "Smallest absolute dPSI for an event to be clustered.",
+      "change_when": [
+        {"value": 0.1, "when": "The user wants only larger changes clustered.", "evidence": "the question"}
+      ]
+    },
+    "clusterevents_eps": {
+      "type": "number", "default": 0.05, "risk": "silent",
+      "does": "DBSCAN: maximum distance (0 to 1) for two events to share a cluster.",
+      "change_when": []
+    },
+    "clusterevents_metric": {
+      "type": "enum", "allowed": ["euclidean", "manhattan", "cosine"], "default": "euclidean", "risk": "silent",
+      "does": "Distance metric for clustering.",
+      "change_when": [
+        {"value": "cosine", "when": "The user asks for clustering by the shape of PSI change rather than its size.", "evidence": "the question"}
+      ]
+    },
+    "clusterevents_separation": {
+      "type": "number", "default": null, "risk": "silent",
+      "does": "OPTICS: maximum distance in PSI space from an event to a cluster.",
+      "change_when": []
+    },
+    "clusterevents_min_pts": {
+      "type": "integer", "default": 20, "risk": "silent",
+      "does": "Minimum events per cluster.",
+      "change_when": [
+        {"value": 5, "when": "Few events change (small cohorts, subtle treatments) and the user still wants clusters.", "evidence": "the question"}
+      ]
+    },
+    "clusterevents_method": {
+      "type": "enum", "allowed": ["OPTICS", "DBSCAN"], "default": "DBSCAN", "risk": "silent",
+      "does": "Clustering method.",
+      "change_when": [
+        {"value": "OPTICS", "when": "The user asks for OPTICS clustering.", "evidence": "the question"}
+      ]
+    },
+    "isoformswitchanalyzer_alpha": {
+      "type": "number", "default": 0.05, "risk": "silent",
+      "does": "Significance threshold for IsoformSwitchAnalyzeR.",
+      "change_when": [
+        {"value": 0.1, "when": "The user asks for a looser threshold for discovery.", "evidence": "the question"}
+      ]
+    },
+    "isoformswitchanalyzer_dIF": {
+      "type": "number", "default": 0.1, "risk": "silent",
+      "does": "Minimum absolute change in isoform fraction for a switch.",
+      "change_when": [
+        {"value": 0.2, "when": "The user wants only large isoform switches reported.", "evidence": "the question"}
+      ]
+    },
+    "salmon_quant_libtype": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Overrides the Salmon library type, otherwise inferred from each sample's strandedness column.",
+      "change_when": [
+        {"value": "ISR", "when": "Only when the protocol states a read orientation the samplesheet's strandedness column cannot express. Set strandedness in the samplesheet instead whenever it can.", "evidence": "the protocol's library orientation"}
+      ]
+    },
+    "gtf_extra_attributes": {
+      "type": "string", "default": "gene_name", "risk": "output",
+      "does": "GTF attribute added to the Salmon tables as gene names.",
+      "change_when": [
+        {"value": "gene_id", "when": "The user supplies an annotation without gene_name.", "evidence": "the user's annotation"}
+      ]
+    },
+    "gtf_group_features": {
+      "type": "string", "default": "gene_id", "risk": "silent",
+      "does": "GTF attribute that groups features into genes, for Salmon and edgeR's featureCounts.",
+      "change_when": [
+        {"value": "gene_name", "when": "Only for a user-supplied annotation that lacks gene_id.", "evidence": "the user's annotation"}
+      ]
+    },
+    "clip_r1": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Bases Trim Galore removes from the 5' end of read 1.",
+      "change_when": [
+        {"value": 3, "when": "The kit adds bases to the start of read 1 that must be removed; use the kit's number.", "evidence": "kit name in the protocol or ExpressionKit"}
+      ]
+    },
+    "clip_r2": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Bases Trim Galore removes from the 5' end of read 2.",
+      "change_when": [
+        {"value": 3, "when": "The kit adds bases to the start of read 2, for example Takara SMARTer Stranded Total RNA-Seq Pico v2 (first 3 nt of read 2).", "evidence": "kit name in the protocol or ExpressionKit"}
+      ]
+    },
+    "three_prime_clip_r1": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Bases removed from the 3' end of read 1 after adapter and quality trimming.",
+      "change_when": [
+        {"value": 3, "when": "The protocol says read 1's last bases are unreliable or kit-derived.", "evidence": "the protocol"}
+      ]
+    },
+    "three_prime_clip_r2": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Bases removed from the 3' end of read 2 after adapter and quality trimming.",
+      "change_when": [
+        {"value": 3, "when": "The protocol says read 2's last bases are unreliable or kit-derived.", "evidence": "the protocol"}
+      ]
+    },
+    "trim_nextseq": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Trim Galore --nextseq quality cutoff, which trims the poly-G tails two-colour instruments leave.",
+      "change_when": [
+        {"value": 20, "when": "The run came off a two-colour instrument (NovaSeq, NextSeq, NovaSeq X).", "evidence": "instrument model in the metadata"}
+      ]
+    },
+    "skip_trimming": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips adapter trimming.",
+      "change_when": [
+        {"value": true, "when": "The FASTQs were already adapter-trimmed (the metadata or the archive record says so).", "evidence": "processing notes in the metadata"}
+      ]
+    },
+    "save_trimmed": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the trimmed FASTQs.",
+      "change_when": [
+        {"value": true, "when": "The user wants the trimmed reads.", "evidence": "the question"}
+      ]
+    },
+    "skip_trimgalore_fastqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips FastQC on the trimmed reads.",
+      "change_when": [
+        {"value": true, "when": "The user does not want post-trimming FastQC.", "evidence": "the question"}
+      ]
+    },
+    "min_trimmed_reads": {
+      "type": "integer", "default": 10000, "risk": "output",
+      "does": "Samples with fewer reads after trimming are flagged in the MultiQC report.",
+      "change_when": [
+        {"value": 1000, "when": "The libraries are deliberately shallow and the user does not want them flagged.", "evidence": "read counts or the protocol's sequencing depth"}
+      ]
+    },
+    "skip_fastqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips FastQC.",
+      "change_when": [
+        {"value": true, "when": "The user does not want FastQC reports.", "evidence": "the question"}
+      ]
+    },
+    "skip_bigwig": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "Skips bigWig coverage tracks.",
+      "change_when": [
+        {"value": false, "when": "The user wants genome-browser coverage tracks.", "evidence": "the question"}
+      ]
+    },
+    "bam_csi_index": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Writes CSI instead of BAI indexes.",
+      "change_when": [
+        {"value": true, "when": "The genome has chromosomes longer than 512 Mb (wheat, barley, axolotl, some amphibians and conifers): a BAI index cannot address them.", "evidence": "the species"}
+      ]
+    },
+    "seq_center": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Sequencing centre written into the BAM read groups.",
+      "change_when": [
+        {"value": "MIT BioMicro Center", "when": "The metadata names the sequencing centre. Use its name as recorded, without quotes or brackets.", "evidence": "sequencing centre in the metadata"}
+      ]
+    },
+    "save_unaligned": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the reads STAR or Salmon did not align.",
+      "change_when": [
+        {"value": true, "when": "The question is about reads outside the host genome.", "evidence": "the question"}
+      ]
+    },
+    "save_align_intermeds": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the intermediate BAMs from alignment.",
+      "change_when": [
+        {"value": true, "when": "The user wants the alignments for their own splicing tools.", "evidence": "the question"}
+      ]
+    },
+    "save_merged_fastq": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps FASTQs merged from several runs of one sample.",
+      "change_when": [
+        {"value": true, "when": "Samples were sequenced over several runs or lanes and the user wants one FASTQ per sample.", "evidence": "repeated sample rows, the question"}
+      ]
+    },
+    "save_reference": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the STAR index the pipeline builds, for reuse.",
+      "change_when": [
+        {"value": true, "when": "The user plans more rnasplice runs on this genome and wants the index kept.", "evidence": "the question"}
+      ]
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU splicing", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

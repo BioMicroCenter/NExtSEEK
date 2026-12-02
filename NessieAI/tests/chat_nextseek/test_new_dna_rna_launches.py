@@ -187,15 +187,8 @@ def _rule(atlas, pipeline, name):
 @pytest.mark.parametrize("pipeline, name, signals, value, verdict", [
     ("variantbenchmarking", "caller", {"Software": "GATK4 HaplotypeCaller"}, "haplotypecaller", "derived_uncorroborated"),
     ("variantbenchmarking", "caller", {}, "unknown", "defaulted"),
-    ("variantbenchmarking", "truth_id", {"Name": "NA12878 WGS rep1", "Type": "GM12878 lymphoblastoid cell line"}, "HG001", "corroborated"),
-    ("variantbenchmarking", "variant_type", {"Software": "Manta (germline structural variants)"}, "structural", "derived_uncorroborated"),
     ("oncoanalyser", "sample_type", {"Type": "Primary tumour tissue"}, "tumor", "derived_uncorroborated"),
     ("oncoanalyser", "sample_type", {"Type": "Blood (matched normal)"}, "normal", "derived_uncorroborated"),
-    ("createpanelrefs", "cnvkit_method", {"LibraryStrategy": "WGS", "LibrarySelection": "RANDOM"}, "wgs", "corroborated"),
-    ("createpanelrefs", "cnvkit_method", {"LibraryStrategy": "WXS"}, "hybrid", "derived_uncorroborated"),
-    ("rnadnavar", "wes", {"LibraryStrategy": "WXS", "LibrarySource": "GENOMIC"}, "true", "derived_uncorroborated"),
-    ("rnadnavar", "wes", {"LibraryStrategy": "RNA-Seq", "LibrarySource": "TRANSCRIPTOMIC"}, None, "not_applicable"),
-    ("rnadnavar", "read_length", {"F_bp": "101", "R_bp": "101", "LibrarySource": "TRANSCRIPTOMIC"}, "101", "corroborated"),
 ])
 def test_param_rules(atlas, pipeline, name, signals, value, verdict):
     out = evaluate_data_driven_param(_rule(atlas, pipeline, name), signals)
@@ -205,7 +198,7 @@ def test_param_rules(atlas, pipeline, name, signals, value, verdict):
 def test_rnadnavar_status_is_not_a_param_atlas_rule(atlas):
     """status is tissue times molecule (docs/usage.md), which one rule cannot read; the
     samplesheet check refuses a missing or impossible one instead."""
-    assert "status" not in atlas["pipelines"]["rnadnavar"]["params"]
+    assert "status" not in (atlas["pipelines"].get("rnadnavar") or {}).get("params", {})
 
 
 # --- the Luria launch profiles -----------------------------------------------------------------

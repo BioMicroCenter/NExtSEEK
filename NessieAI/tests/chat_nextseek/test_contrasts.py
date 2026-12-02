@@ -19,6 +19,10 @@ from chat_nextseek.seqera.contrasts import (
     samplesheet_conditions,
     write_contrasts_csv,
 )
+import pytest
+
+# Their subject is another check; the parameter-choice gate is tested in test_param_choice.py.
+pytestmark = pytest.mark.usefixtures("params_already_chosen")
 
 
 # --- parsing the user's answer ---------------------------------------------------

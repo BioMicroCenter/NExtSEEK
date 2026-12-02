@@ -18,6 +18,9 @@ import pytest
 from chat_nextseek.seqera.pipeline_params import build_run_params
 from chat_nextseek.seqera.schema_check import check_params
 
+# Their subject is another check; the parameter-choice gate is tested in test_param_choice.py.
+pytestmark = pytest.mark.usefixtures("params_already_chosen")
+
 TEMPLATES = CHAT_NEXTSEEK_DIR / "src/chat_nextseek/reports/templates/nfcore"
 FIXTURES = Path(__file__).parent / "fixtures" / "nfcore"
 
@@ -288,7 +291,9 @@ def test_rnasplice_defaults_pass_the_pinned_schema():
 def _state(tmp_path):
     (tmp_path / "s.csv").write_text("sample\nA\n")
     return {"artifacts": {"samplesheet": str(tmp_path / "s.csv"), "base_dir": str(tmp_path)},
-            "pipeline_key": "rnaseq", "bundle_key": None}
+            "pipeline_key": "rnaseq", "bundle_key": None,
+            # choose_params ran and chose nothing: these tests are about the schema check.
+            "param_choice": {"pipeline_key": "rnaseq", "samplesheet": str(tmp_path / "s.csv"), "ok": False}}
 
 
 def _fake_check(bad_names):
@@ -410,35 +415,6 @@ def test_reference_flag_warnings_ride_along_without_blocking(monkeypatch, tmp_pa
 
 # --- Task 12 review round: the split must survive :675's setdefault and
 # --- :697/700's genome pop, not just partition the untouched merged dict. ---
-
-def test_a_setdefault_filled_data_driven_param_the_schema_rejects_warns_not_errors(monkeypatch, tmp_path):
-    """rnaseq's extra_salmon_quant_args is a real run_param target in the atlas:
-    :675 setdefaults it into agent_params from unanimous leaf evidence, so it was
-    never in tool_input["params"]. The agent cannot drop it (re-sending a
-    different value is rejected by check_run_params as a correction; re-sending
-    the derived value changes nothing) and cannot correct it either — so a
-    schema complaint about it must warn, not hard-fail, or this is the same
-    MAX_ITER livelock the curated-default case exists to prevent, just sourced
-    from the param atlas instead of the curated menu.
-    """
-    import json
-
-    from chat_nextseek.pipeline import agent_tools
-
-    monkeypatch.setattr(agent_tools, "check_params", _fake_check({"extra_salmon_quant_args"}))
-    monkeypatch.setattr(agent_tools, "check_reference_flags", lambda k, r, **kw: [])
-
-    state = _state(tmp_path)
-    state["data_driven_evidence"] = {
-        "leaf-1": {"extra_salmon_quant_args": {"value": "--noLengthCorrection",
-                                               "verdict": "corroborated"}},
-    }
-
-    out = json.loads(agent_tools.tool_configure_run(
-        object(), state, {"pipeline_key": "rnaseq", "params": {}}, str(tmp_path)))
-    assert out["ok"] is True
-    assert any("extra_salmon_quant_args" in w for w in out["schema_check"]["curated_warnings"])
-
 
 def test_a_resolved_genome_override_the_schema_rejects_warns_not_errors(monkeypatch, tmp_path):
     """A genome override that resolves to a known bundle is popped out of
@@ -641,16 +617,30 @@ def test_a_pdx_chipseq_cohort_stops_for_the_user_instead_of_looping(tmp_path):
 
 
 def test_a_required_param_the_agent_cannot_send_warns_not_errors(monkeypatch, tmp_path):
-    """rnafusion's genomes_base is on no menu: the agent can neither send nor drop it, so
-    hard-failing would spin it to MAX_ITER, as a drifted curated default would."""
+    """A required param on no menu: the agent can neither send nor drop it, so hard-failing
+    would spin it to MAX_ITER, as a drifted curated default would."""
     from chat_nextseek.pipeline import agent_tools
 
+    monkeypatch.setattr(agent_tools, "menu_params", lambda key: {})
+    monkeypatch.setattr(agent_tools, "agent_param_names", lambda key: {"genome"})
     state = _state(tmp_path)
     state["bundle_key"] = "GRCh38"
     out = json.loads(agent_tools.tool_configure_run(
         object(), state, {"pipeline_key": "rnafusion", "params": {}}, str(tmp_path)))
     assert out["ok"] is True, out
     assert any("genomes_base" in w for w in out["schema_check"]["required_warnings"])
+
+
+def test_a_required_path_only_the_user_can_give_is_asked(tmp_path):
+    """rnafusion's genomes_base is an ask_only path on its menu: Nessie neither builds nor stages
+    the bundle, and a run built without it fails on the cluster, so the user is asked."""
+    from chat_nextseek.pipeline import agent_tools
+
+    state = _state(tmp_path)
+    state["bundle_key"] = "GRCh38"
+    out = json.loads(agent_tools.tool_configure_run(
+        object(), state, {"pipeline_key": "rnafusion", "params": {}}, str(tmp_path)))
+    assert out["ok"] is False and out["needs_user_input"] == ["genomes_base"], out
 
 
 @pytest.mark.parametrize("key", sorted(PINS))

@@ -1,0 +1,232 @@
+{
+  "pipeline": "scrnaseq",
+  "revision": "4.2.0",
+  "source": "nf-core/scrnaseq 4.2.0 nextflow_schema.json and docs/usage.md, plus the patched STARsolo clone Luria runs for aligner star (luria/pipelines/scrnaseq_4_2_0_star/README.md); defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them. *_args values take plain flags only (--flag, --flag value, name=value).",
+    "protocol and aligner go together. The default protocol 'auto' runs only with the cellranger aligners; with the default aligner simpleaf (or star, or kallisto) the run stops at start unless protocol names the chemistry. So for a simpleaf run, protocol is always a decision: set it from the evidence or ask.",
+    "A library whose FASTQs each hold many samples tagged with a sample barcode at reverse transcription (prime-seq, BRB-seq) is handled before this menu: the user must give the barcode layout and the sample-barcode list. No protocol value here describes such a layout; see protocol.pool_note."
+  ],
+  "excluded": {
+    "reference genome, annotation and index files (Nessie sets these from the samples' species, or the pipeline builds them)": [
+      "genome", "fasta", "gtf", "transcript_fasta", "txp2gene", "igenomes_ignore", "igenomes_base",
+      "simpleaf_index", "star_index", "star_ignore_sjdbgtf", "kallisto_index", "kb_t1c", "kb_t2c",
+      "cellranger_index", "cellranger_vdj_index", "motifs", "cellrangerarc_config", "cellrangerarc_reference"
+    ],
+    "deprecated in 4.2.0 (refused; skip_cellbender replaces it)": [
+      "skip_emptydrops"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "version", "publish_dir_mode", "validate_params", "pipelines_testdata_base_path",
+      "multiqc_config", "multiqc_logo", "multiqc_methods_description", "custom_config_version",
+      "custom_config_base", "config_profile_name", "config_profile_description", "config_profile_contact",
+      "config_profile_url", "trace_report_suffix", "help", "help_full", "show_hidden"
+    ]
+  },
+  "params": {
+    "aligner": {
+      "type": "enum", "allowed": ["simpleaf", "kallisto", "star", "cellranger", "cellrangerarc", "cellrangermulti"], "default": "simpleaf", "risk": "silent",
+      "does": "Tool that maps reads and builds the cell-by-gene matrix: simpleaf (piscem plus alevin-fry), kallisto/bustools, STARsolo, or 10x Cell Ranger (count, ARC for multiome, multi for feature barcoding).",
+      "change_when": [
+        {"value": "star", "when": "Drop-seq or Seq-Well bead libraries (12 nt cell barcode plus 8 nt UMI on read 1, no fixed barcode list), with protocol dropseq. On Luria aligner star runs the patched STARsolo clone that discovers barcodes; simpleaf cannot run these because 4.2.0 always passes it a barcode list.", "evidence": "Drop-seq, Seq-Well or bead-based capture in ExpressionKit, LibrarySelection, the sample name or the protocol"},
+        {"value": "star", "when": "Single-nucleus libraries where the user wants intronic reads counted (set star_feature GeneFull), or an RNA velocity question (star_feature Gene Velocyto).", "evidence": "nuclei, single-nucleus or snRNA-seq in the protocol or sample source; velocity in the question"},
+        {"value": "cellranger", "when": "A 10x Single Cell 5' or Immune Profiling gene-expression library (no 10XV value describes 5' chemistry; Cell Ranger detects it with protocol auto), or the user wants Cell Ranger output to match a 10x analysis.", "evidence": "a 5' or immune profiling kit in ExpressionKit or the protocol, or the question"},
+        {"value": "cellrangermulti", "when": "The same physical sample has several 10x library types: gene expression plus CMO hashing, antibody capture (CITE-seq, TotalSeq), V(D)J or CRISPR guides, or a 10x Flex (fixed RNA) run. Needs the samplesheet feature_type column, and for multiplexed samples cellranger_multi_barcodes.", "evidence": "feature barcoding, CellPlex/CMO, TotalSeq, V(D)J, Flex or fixed RNA in the protocol or library names"},
+        {"value": "cellrangerarc", "when": "10x Multiome (ATAC plus gene expression) with both libraries present. Needs the samplesheet sample_type and fastq_barcode columns.", "evidence": "Multiome or ATAC plus GEX in the protocol, ATAC libraries among the samples"},
+        {"value": "kallisto", "when": "The user asks for kallisto/bustools, or for the nascent plus mature (kb_workflow nac) or La Manno velocity (kb_workflow lamanno) matrices.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Ordinary 10x 3' gene expression (v2, v3, v3.1, v4): simpleaf with the matching protocol is nf-core's default route."
+    },
+    "protocol": {
+      "must_choose": {"why": "The chemistry decides where barcodes and UMIs are read; the default auto stops a simpleaf run at start, and a wrong chemistry miscounts silently."},
+      "type": "enum", "allowed": ["auto", "10XV1", "10XV2", "10XV3", "10XV4", "dropseq"], "default": "auto", "risk": "silent",
+      "does": "Single-cell chemistry: where the cell barcode and UMI sit on read 1 and which barcode list applies. 'auto' is Cell Ranger's own detection and works only with the cellranger aligners.",
+      "change_when": [
+        {"value": "10XV3", "when": "10x Chromium Single Cell 3' v3 or v3.1 (Next GEM): 16 nt barcode plus 12 nt UMI. Kit words that show it: 10xv3, 10x v3, chromium v3, 3' v3, single cell 3' v3, next gem. A v2 or v3 in the sample name alone only corroborates.", "evidence": "ExpressionKit first; LibrarySelection, the sample name and the protocol text (chromium single cell 3' v3, 10x v3, next gem) as corroboration; read 1 of 28 nt in F_bp fits v3 or v4"},
+        {"value": "10XV2", "when": "10x Chromium Single Cell 3' v2: 16 nt barcode plus 10 nt UMI. Kit words: 10xv2, 10x v2, chromium v2, 3' v2, single cell 3' v2.", "evidence": "ExpressionKit first; LibrarySelection, the sample name and the protocol text (chromium single cell 3' v2, 10x v2) as corroboration; read 1 of 26 nt in F_bp fits v2"},
+        {"value": "10XV4", "when": "10x GEM-X Single Cell 3' v4. Kit words: 10xv4, 10x v4, gem-x. v3 and v4 share the read 1 layout, so read length cannot separate them: the kit name must.", "evidence": "ExpressionKit or the protocol text (gem-x, 10x v4)"},
+        {"value": "10XV1", "when": "Only when the protocol names the 2016-era Chromium Single Cell 3' v1 kit.", "evidence": "the kit name in the protocol"},
+        {"value": "dropseq", "when": "Drop-seq or Seq-Well beads (12 nt barcode plus 8 nt UMI on read 1, cDNA on read 2). Kit words: drop-seq, dropseq, seq-well, seqwell. Set aligner star and leave barcode_whitelist unset.", "evidence": "ExpressionKit first; LibrarySelection, the sample name and the protocol text (drop-seq, seq-well) as corroboration; read 1 of 20 to 21 nt"},
+        {"value": "auto", "when": "Keep auto only with aligner cellranger, cellrangerarc or cellrangermulti, which detect the chemistry themselves (also the route for 10x 5' kits).", "evidence": "the aligner chosen"}
+      ],
+      "ask_when": {
+        "absent": "I can't tell which single-cell chemistry was used (the exact version isn't recorded). Which chemistry: 10x v2, 10x v3, 10x v4, or Drop-seq?",
+        "conflict": "The kit fields, the sample name, and the protocol document disagree about the single-cell chemistry. Which was used?"
+      },
+      "keep_default_when": "Never with simpleaf, star or kallisto: the run stops at start. A '10x' with no version is not enough to choose between v2, v3 and v4: ask. A 10x Multiome gene-expression library uses its own barcode list, so running it as 10XV3 silently loses most cells: use cellrangerarc or ask.",
+      "pool_note": "Pooled, sample-barcoded 3' libraries (prime-seq, BRB-seq) carry a sample barcode and UMI whose lengths differ from Drop-seq's 12 plus 8 (prime-seq: 12 nt barcode plus 16 nt UMI), so dropseq would misread the UMI. None of the listed values fits and the launcher accepts only these values: do not pick one; the user must give the barcode layout and the sample-barcode list first."
+    },
+    "barcode_whitelist": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Custom list of valid cell (or sample) barcodes for a non-10x platform. 10x lists ship with the pipeline and are chosen from protocol.",
+      "change_when": [
+        {"value": "ask", "when": "A platform with a fixed barcode list that is not 10x, or a pooled sample-barcoded library (prime-seq, BRB-seq) where the list is the sample barcodes. Ask the user for the file on Luria. Never for Drop-seq or Seq-Well on aligner star: there the clone discovers barcodes and a list would discard real cells.", "evidence": "the platform or kit in the protocol"}
+      ]
+    },
+    "simpleaf_umi_resolution": {
+      "type": "enum", "allowed": ["cr-like", "cr-like-em", "parsimony", "parsimony-em", "parsimony-gene", "parsimony-gene-em"], "default": "cr-like", "risk": "silent",
+      "does": "How alevin-fry deduplicates UMIs. cr-like mimics Cell Ranger and discards UMIs equally compatible with several genes; the -em strategies share them out by expectation maximisation.",
+      "change_when": [
+        {"value": "cr-like-em", "when": "The question centres on genes whose reads are shared with paralogues or gene families, so discarding multi-gene UMIs would undercount them, or the counts must match an earlier alevin-fry -em analysis. simpleaf only.", "evidence": "the question"}
+      ]
+    },
+    "remove_doublets": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Runs Scrublet doublet detection and removal (through QCatch) on the filtered matrix and adds doublet plots to the QC report. simpleaf with QCatch only.",
+      "change_when": [
+        {"value": true, "when": "The user asks for doublets to be removed, or a heavily loaded run (the protocol states a cell load well above the usual 10,000 cells per channel) where doublets would form false intermediate clusters. simpleaf only.", "evidence": "the question, cell loading in the protocol"}
+      ]
+    },
+    "qcatch_n_partitions": {
+      "type": "integer", "default": null, "risk": "output",
+      "does": "Partition count (largest number of barcodes) for QCatch's empty-drops step, for chemistries QCatch cannot infer. QC report only; simpleaf with QCatch only.",
+      "change_when": [],
+      "keep_default_when": "Leave unset: 10x v2 to v4 are mapped by QCatch, and the custom assays it is meant for do not run on simpleaf here. Set it only with a number the user gives after QCatch fails."
+    },
+    "skip_qcatch": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the QCatch QC report for simpleaf runs.",
+      "change_when": [
+        {"value": true, "when": "The user does not want the QCatch report, or QCatch fails on a chemistry it has no mapping for (10XV1).", "evidence": "the question"}
+      ]
+    },
+    "star_feature": {
+      "type": "enum", "allowed": ["Gene", "GeneFull", "Gene Velocyto"], "default": "Gene", "risk": "silent",
+      "does": "What STARsolo counts: Gene (exonic reads, mature mRNA), GeneFull (exons plus introns, pre-mRNA) or Gene Velocyto (spliced, unspliced and ambiguous matrices for RNA velocity). aligner star only.",
+      "change_when": [
+        {"value": "GeneFull", "when": "Single-nucleus RNA-seq: most nuclear reads are intronic, so Gene would discard much of the data and drop nuclei below the cell call.", "evidence": "nuclei, single-nucleus, snRNA-seq or nuclei isolation in the protocol, sample source or LibrarySource"},
+        {"value": "Gene Velocyto", "when": "The question is about RNA velocity or splicing kinetics.", "evidence": "the question"}
+      ]
+    },
+    "kb_workflow": {
+      "type": "enum", "allowed": ["standard", "lamanno", "nac"], "default": "standard", "risk": "silent",
+      "does": "kallisto/bustools index and count mode: standard (mature transcripts), lamanno (spliced and unspliced for velocity) or nac (nascent and mature). aligner kallisto only.",
+      "change_when": [
+        {"value": "nac", "when": "Single-nucleus data run on kallisto: the nascent matrix keeps intronic reads.", "evidence": "nuclei or snRNA-seq in the protocol or sample source"},
+        {"value": "lamanno", "when": "An RNA velocity question run on kallisto.", "evidence": "the question"}
+      ]
+    },
+    "skip_cellbender": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips CellBender remove-background, which separates cells from empty droplets and removes ambient RNA. Skipping leaves the aligner's own raw and filtered matrices. CellBender is slow without a GPU.",
+      "change_when": [
+        {"value": true, "when": "A pooled sample-barcoded library (prime-seq, BRB-seq): each barcode is a whole sample, not a droplet, so an empty-droplet model would discard or distort samples.", "evidence": "the protocol says samples were barcoded and pooled"},
+        {"value": true, "when": "The user wants the unaltered aligner matrices, or a quick run.", "evidence": "the question"}
+      ]
+    },
+    "seq_center": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Sequencing centre written into the STARsolo BAM read groups (a samplesheet seq_center value overrides it).",
+      "change_when": [
+        {"value": "MIT BioMicro Center", "when": "The metadata names the sequencing centre and the aligner is star. Use its name as recorded, without quotes or brackets.", "evidence": "sequencing centre in the metadata"}
+      ]
+    },
+    "skip_cellranger_renaming": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Skips the automatic renaming of FASTQs to 10x's naming convention in the Cell Ranger modules.",
+      "change_when": [
+        {"value": true, "when": "The user reports that renaming breaks FASTQs already named the 10x way.", "evidence": "the question"}
+      ]
+    },
+    "skip_cellrangermulti_vdjref": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips building the V(D)J reference for cellranger multi.",
+      "change_when": [
+        {"value": true, "when": "aligner cellrangermulti and no library is V(D)J (no vdj feature_type rows): the reference would be built for nothing.", "evidence": "the library types in the samplesheet"}
+      ]
+    },
+    "gex_frna_probe_set": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "10x probe set for fixed RNA profiling (Flex, FFPE) with cellranger multi.",
+      "change_when": [
+        {"value": "ask", "when": "The libraries are 10x Flex or fixed RNA profiling, often from FFPE: ask the user for the probe set CSV matching the kit. Also set gex_reference_version.", "evidence": "Flex, fixed RNA, probe-based or FFPE in the protocol or sample preservation"}
+      ]
+    },
+    "gex_reference_version": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "Genome version named in the probe set's header; required with gex_frna_probe_set when no Cell Ranger index is given.",
+      "change_when": [
+        {"value": "GRCh38", "when": "A probe set is used for human samples and its header names GRCh38. Use exactly the version the probe set names (mouse sets name a mouse build); ask if unknown.", "evidence": "the species and the probe set"}
+      ]
+    },
+    "gex_target_panel": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Panel description for 10x targeted gene expression.",
+      "change_when": [
+        {"value": "ask", "when": "The protocol says a targeted gene-expression panel was used: ask the user for the panel file.", "evidence": "targeted panel in the protocol"}
+      ]
+    },
+    "gex_cmo_set": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Custom Cell Multiplexing Oligo reference; without it Cell Ranger's default CMO set is used.",
+      "change_when": [
+        {"value": "ask", "when": "The protocol says custom (non-10x) hashing oligos were used with cellranger multi: ask for their reference file.", "evidence": "custom hashing oligos in the protocol"}
+      ]
+    },
+    "fb_reference": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Feature reference relating each antibody or guide to its barcode, for feature barcoding with cellranger multi.",
+      "change_when": [
+        {"value": "ask", "when": "Antibody capture (CITE-seq, TotalSeq) or CRISPR guide capture libraries are present: ask for the feature reference CSV.", "evidence": "TotalSeq, CITE-seq, antibody or CRISPR capture in the protocol, ab or crispr feature_type rows"}
+      ]
+    },
+    "vdj_inner_enrichment_primers": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Inner enrichment primers used for V(D)J enrichment, when they are not 10x's standard human or mouse primers.",
+      "change_when": [
+        {"value": "ask", "when": "V(D)J libraries made with custom primers, for example for a species other than human or mouse: ask for the primer file.", "evidence": "custom V(D)J primers or the species"}
+      ]
+    },
+    "gex_barcode_sample_assignment": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Overrides Cell Ranger multi's own cell calling and tag calling with a given barcode-to-sample assignment.",
+      "change_when": [
+        {"value": "ask", "when": "The user says they have their own barcode-to-sample assignment to use instead of Cell Ranger's tag calling.", "evidence": "the question"}
+      ]
+    },
+    "cellranger_multi_barcodes": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Second samplesheet relating each physical sample to the multiplexed samples in it (probe barcodes, CMO or OCM ids).",
+      "change_when": [
+        {"value": "ask", "when": "aligner cellrangermulti with multiplexed samples (CellPlex/CMO, OCM, or multiplexed Flex/FFPE probe barcodes): ask for the barcodes CSV.", "evidence": "multiplexing in the protocol"}
+      ]
+    },
+    "save_reference": {
+      "type": "boolean", "default": true, "upstream_default": false, "risk": "output",
+      "does": "Keeps the simpleaf, STAR or kallisto index the run builds, for reuse.",
+      "change_when": []
+    },
+    "save_align_intermeds": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the intermediate alignment files (STAR, Cell Ranger BAMs).",
+      "change_when": [
+        {"value": true, "when": "The user wants the per-read alignments, for example for their own variant, allele-specific or genome-browser analysis.", "evidence": "the question"}
+      ]
+    },
+    "skip_fastqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips FastQC.",
+      "change_when": [
+        {"value": true, "when": "The user does not want FastQC reports.", "evidence": "the question"}
+      ]
+    },
+    "skip_multiqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the MultiQC summary report.",
+      "change_when": []
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU scRNA-seq", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

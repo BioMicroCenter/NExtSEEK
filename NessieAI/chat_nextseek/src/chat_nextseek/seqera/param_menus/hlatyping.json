@@ -1,0 +1,81 @@
+{
+  "pipeline": "hlatyping",
+  "revision": "2.2.0",
+  "source": "nf-core/hlatyping 2.2.0 nextflow_schema.json, docs/usage.md and docs/output.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "Whether each library is DNA or RNA is the samplesheet's seq_type column, set per row from the assay, not a parameter here. OptiType ships its own HLA reference, so no genome is set.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them."
+  ],
+  "excluded": {
+    "reference genome (OptiType ships its own HLA reference; Nessie sets none)": [
+      "genome", "igenomes_ignore", "igenomes_base"
+    ],
+    "asked of the user by configure_run (required_user_params)": [
+      "hlahd_path"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "hook_url", "version", "publish_dir_mode", "validate_params",
+      "pipelines_testdata_base_path", "multiqc_config", "multiqc_logo", "multiqc_methods_description",
+      "custom_config_version", "custom_config_base", "config_profile_name", "config_profile_description",
+      "config_profile_contact", "config_profile_url", "trace_report_suffix", "help", "help_full", "show_hidden"
+    ]
+  },
+  "params": {
+    "tools": {
+      "type": "enum", "allowed": ["optitype", "hlahd"], "default": "optitype", "risk": "output",
+      "does": "HLA typing tool. optitype types HLA class I only (A, B, C) at 4-digit resolution against the reference the pipeline ships (IMGT/HLA 3.14.0, 2013). hlahd (HLA-HD) types class I and class II but needs a licensed HLA-HD tarball, which configure_run asks the user for (hlahd_path). Upstream accepts both as a comma-separated list; the launcher takes one tool per run.",
+      "change_when": [
+        {"value": "hlahd", "when": "The question needs class II genes (DRB1, DQA1, DQB1, DPA1, DPB1), for example CD4 T-cell epitopes, transplant matching or autoimmune risk alleles. Tell the user it needs their licensed HLA-HD copy on Luria.", "evidence": "the question"},
+        {"value": "hlahd", "when": "The user asks for HLA-HD, or alleles named after 2013 that OptiType's fixed reference cannot call.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Class I typing (neoantigen prediction, MHC-I presentation, most immunogenetics questions): OptiType is the pipeline's default and needs no licence."
+    },
+    "solver": {
+      "type": "enum", "allowed": ["glpk", "cbc"], "default": "glpk", "risk": "output",
+      "does": "Integer-programming solver OptiType uses. Both solve the same program; glpk is the pipeline's default and the lab standard.",
+      "change_when": [
+        {"value": "cbc", "when": "The user asks for the CBC solver, or reports that glpk was too slow or failed on an earlier run.", "evidence": "the question"}
+      ]
+    },
+    "enumerations": {
+      "type": "integer", "default": 1, "risk": "output",
+      "does": "How many solutions OptiType reports: the optimal genotype plus the next best ones, each with its read support and objective value.",
+      "change_when": [
+        {"value": 3, "when": "The question is about how certain the typing is or which alternative genotypes are close (low coverage of the HLA region, RNA from a tissue with little HLA expression, possible homozygosity).", "evidence": "the question, read depth or sample source in the metadata"}
+      ]
+    },
+    "beta": {
+      "type": "number", "default": 0.009, "risk": "silent",
+      "does": "Weight of OptiType's homozygosity term: the share of reads a heterozygous allele pair must additionally explain to be preferred over a homozygous call. 0.009 performed best in OptiType's evaluation.",
+      "change_when": [
+        {"value": 0.005, "when": "Only when the user asks for a different regularisation (use their value), for example after a homozygous call they doubt.", "evidence": "the question"}
+      ]
+    },
+    "hlahd_update_reference_dict": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "HLA-HD only: downloads the latest IMGT/HLA allele dictionary before typing. Needs internet access from the compute node.",
+      "change_when": [
+        {"value": true, "when": "tools is hlahd and the user wants the newest allele set (recently named alleles).", "evidence": "the question"}
+      ]
+    },
+    "save_merged_fastq": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the FASTQs merged from several runs of one sample.",
+      "change_when": [
+        {"value": true, "when": "Samples were sequenced over several runs or lanes and the user wants one FASTQ per sample.", "evidence": "repeated sample rows, the question"}
+      ]
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU HLA typing", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

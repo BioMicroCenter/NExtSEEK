@@ -1,0 +1,199 @@
+{
+  "pipeline": "denovotranscript",
+  "revision": "1.2.1",
+  "source": "nf-core/denovotranscript 1.2.1 nextflow_schema.json, docs/usage.md and README; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them. *_args values take plain flags only (--flag, --flag value, name=value).",
+    "The samplesheet has no strandedness column here: a stranded library's orientation reaches the assemblers only through ss (rnaSPAdes), extra_trinity_args (Trinity) and lib_type (Salmon). Set all three the same way, or none."
+  ],
+  "excluded": {
+    "reference genome files (Nessie sets these from the species when one exists; rnaQUAST only reads them for evaluation)": [
+      "genome", "fasta", "gtf", "igenomes_base", "igenomes_ignore"
+    ],
+    "database and manifest files the pipeline ships or Nessie stages": [
+      "ribo_database_manifest"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "hook_url", "version", "publish_dir_mode", "validate_params",
+      "pipelines_testdata_base_path", "multiqc_config", "multiqc_logo", "multiqc_methods_description",
+      "custom_config_version", "custom_config_base", "config_profile_name", "config_profile_description",
+      "config_profile_contact", "config_profile_url", "trace_report_suffix", "busco_config"
+    ]
+  },
+  "params": {
+    "assemblers": {
+      "type": "string", "default": "trinity", "upstream_default": "trinity,rnaspades", "risk": "output",
+      "does": "Assemblers whose output is pooled and reduced with EvidentialGene tr2aacds: trinity (on in-silico normalised reads), trinity_no_norm (on all reads), rnaspades. Each one adds hours and memory.",
+      "change_when": [
+        {"value": "trinity,rnaspades", "when": "The user wants the most complete assembly and accepts roughly double the runtime (upstream's default): combining assemblers recovers transcripts either one misses.", "evidence": "the question"},
+        {"value": "rnaspades", "when": "The user asks for rnaSPAdes only.", "evidence": "the question"},
+        {"value": "trinity_no_norm", "when": "The user wants Trinity run on all reads without normalisation, for example to keep low-abundance isoforms; much slower and more memory.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Trinity alone is the lab default on a shared cluster."
+    },
+    "ss": {
+      "type": "enum", "allowed": [null, "rf", "fr"], "default": null, "risk": "silent",
+      "does": "Strand-specific type for rnaSPAdes. Unset treats the library as unstranded.",
+      "change_when": [
+        {"value": "rf", "when": "rnaspades runs and the library is dUTP-stranded (TruSeq Stranded, Illumina Stranded, NEBNext Ultra II Directional, KAPA Stranded): read 1 is antisense. Set Trinity and Salmon to match.", "evidence": "ExpressionKit or the protocol's kit, the Strandedness field (reverse)"},
+        {"value": "fr", "when": "rnaspades runs and the library is forward-stranded (read 1 sense, for example a ligation-based kit).", "evidence": "the kit, the Strandedness field (forward)"}
+      ],
+      "keep_default_when": "Unstranded kits (TruSeq RNA, SMART-seq), or no evidence of the orientation: a wrong orientation is worse than none, so ask when unsure."
+    },
+    "extra_trinity_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for Trinity (both trinity and trinity_no_norm).",
+      "change_when": [
+        {"value": "--SS_lib_type RF", "when": "The library is dUTP-stranded (TruSeq Stranded, Illumina Stranded, NEBNext Ultra II Directional, KAPA Stranded): Trinity then keeps sense and antisense transcripts apart.", "evidence": "ExpressionKit or the protocol's kit, the Strandedness field (reverse)"},
+        {"value": "--SS_lib_type FR", "when": "The library is forward-stranded.", "evidence": "the kit, the Strandedness field (forward)"}
+      ]
+    },
+    "lib_type": {
+      "type": "string", "default": "A", "risk": "silent",
+      "does": "Salmon library type for quantifying reads against the assembly; A lets Salmon detect it.",
+      "change_when": [
+        {"value": "ISR", "when": "Paired-end dUTP-stranded libraries and the user wants the orientation fixed rather than detected.", "evidence": "the kit, the Strandedness field (reverse)"}
+      ],
+      "keep_default_when": "Almost always: Salmon's detection is reliable on paired-end reads."
+    },
+    "soft_filtered_transcripts": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Adds rnaSPAdes' soft-filtered transcripts (more transcripts, more noise) to the medium-filtered set going into tr2aacds. The usage docs say soft; the schema's own description swaps soft and hard.",
+      "change_when": [
+        {"value": true, "when": "rnaspades runs and the user wants maximum sensitivity, for example to find rare or lowly expressed transcripts.", "evidence": "the question"}
+      ]
+    },
+    "hard_filtered_transcripts": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Adds rnaSPAdes' hard-filtered transcripts (fewer, more confident) to the medium-filtered set going into tr2aacds. The usage docs say hard; the schema's own description swaps soft and hard.",
+      "change_when": [
+        {"value": true, "when": "rnaspades runs and the user wants rnaSPAdes' most confident transcripts given extra weight.", "evidence": "the question"}
+      ]
+    },
+    "extra_tr2aacds_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for EvidentialGene tr2aacds.pl, which reduces redundancy by coding potential.",
+      "change_when": [
+        {"value": "-MINAA=20", "when": "The question is about short ORFs (small proteins or peptides), so a lower minimum protein length in amino acids should keep their transcripts.", "evidence": "the question"}
+      ]
+    },
+    "qc_only": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Runs only read QC and trimming; no assembly and no quantification.",
+      "change_when": [
+        {"value": true, "when": "The user wants to check read quality before committing to an assembly.", "evidence": "the question"}
+      ]
+    },
+    "skip_assembly": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Skips assembly and quantifies the reads against an existing transcriptome (transcript_fasta), with QC.",
+      "change_when": [
+        {"value": true, "when": "The user already has a transcriptome assembly (an earlier run's) and wants these samples quantified against it. Needs transcript_fasta.", "evidence": "the question"}
+      ],
+      "requires": "transcript_fasta"
+    },
+    "transcript_fasta": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Uncompressed FASTA of an existing transcriptome assembly, for skip_assembly.",
+      "change_when": [
+        {"value": "ask", "when": "skip_assembly is turned on: ask for the assembly FASTA on Luria (not gzipped).", "evidence": "as for skip_assembly"}
+      ]
+    },
+    "busco_lineage": {
+      "type": "string", "default": null, "upstream_default": "auto", "risk": "fails",
+      "does": "BUSCO lineage dataset used to score assembly completeness. Left unset, the pipeline's auto picks a lineage and downloads its dataset.",
+      "change_when": [
+        {"value": "vertebrata_odb10", "when": "The species is a vertebrate and the user wants completeness against a fixed lineage. Pick the narrowest lineage that contains the species (for example arthropoda_odb10, mollusca_odb10, viridiplantae_odb10, fungi_odb10, eukaryota_odb10). A name BUSCO does not know fails the run.", "evidence": "the species and its taxonomy"}
+      ]
+    },
+    "busco_mode": {
+      "type": "enum", "allowed": ["genome", "proteins", "transcriptome"], "default": "transcriptome", "risk": "silent",
+      "does": "BUSCO mode; transcriptome fits an assembled transcriptome.",
+      "change_when": []
+    },
+    "busco_lineages_path": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Local directory of BUSCO lineage datasets, used instead of downloading.",
+      "change_when": [
+        {"value": "ask", "when": "The user says Luria has the BUSCO datasets locally, or an earlier run failed downloading the lineage: ask for the directory.", "evidence": "the question"}
+      ]
+    },
+    "transrate_reference": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "FASTA of reference proteins or transcripts from a related species, for TransRate's comparative metrics.",
+      "change_when": [
+        {"value": "ask", "when": "A closely related species has a good proteome or transcriptome and the user wants the assembly compared with it. Ask for the FASTA on Luria.", "evidence": "the species, the question"}
+      ]
+    },
+    "remove_ribo_rna": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Removes rRNA reads with SortMeRNA before assembly, so rRNA does not dominate the assembly.",
+      "change_when": [
+        {"value": true, "when": "Total RNA without effective rRNA depletion or poly(A) selection, a depletion the protocol says was partial, or a non-model organism whose kit's depletion probes may not match its rRNA.", "evidence": "LibrarySelection, the protocol's depletion or selection step, the species"}
+      ]
+    },
+    "save_non_ribo_reads": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the FASTQs left after rRNA removal.",
+      "change_when": [
+        {"value": true, "when": "remove_ribo_rna is on and the user wants the cleaned reads.", "evidence": "the question"}
+      ]
+    },
+    "skip_fastp": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips fastp adapter and quality trimming.",
+      "change_when": [
+        {"value": true, "when": "The FASTQs were already adapter-trimmed (the metadata or the archive record says so).", "evidence": "processing notes in the metadata"}
+      ]
+    },
+    "extra_fastp_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for fastp.",
+      "change_when": [
+        {"value": "--trim_front1 3 --trim_front2 3", "when": "The kit adds bases to the start of the reads that must be removed; use the kit's numbers.", "evidence": "kit name in the protocol or ExpressionKit"},
+        {"value": "--trim_poly_x", "when": "Reads run into poly(A) tails (short inserts from poly(A)-selected libraries), which would otherwise be assembled as low-complexity sequence.", "evidence": "the protocol, insert size"}
+      ]
+    },
+    "adapter_fasta": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "FASTA of adapter sequences fastp should trim.",
+      "change_when": [
+        {"value": "ask", "when": "The kit uses non-standard adapters fastp would not detect. Ask the user for the FASTA on Luria.", "evidence": "kit name in the protocol"}
+      ]
+    },
+    "save_trimmed_fail": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the reads that failed fastp's thresholds.",
+      "change_when": [
+        {"value": true, "when": "The user wants the failed reads.", "evidence": "the question"}
+      ]
+    },
+    "save_merged": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the read pairs fastp merged.",
+      "change_when": [
+        {"value": true, "when": "The user wants the merged reads.", "evidence": "the question"}
+      ]
+    },
+    "skip_fastqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips FastQC.",
+      "change_when": [
+        {"value": true, "when": "The user does not want FastQC reports.", "evidence": "the question"}
+      ]
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU de novo transcriptome", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

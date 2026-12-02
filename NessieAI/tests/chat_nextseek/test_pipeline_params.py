@@ -544,10 +544,15 @@ def test_umi_rule_reads_strings_whitespace_none_and_other_pipelines():
     assert f({"with_umi": True, "umitools_bc_pattern": ""}, "smrnaseq") == []   # rnaseq only
 
 
-def test_umi_refusal_names_only_params_the_agent_can_send():
+def test_umi_refusal_names_only_params_the_agent_can_send(monkeypatch):
     msg = pp._cross_param_errors({"with_umi": True}, "rnaseq")[0]
     assert "umitools_bc_pattern" in msg and "skip_umi_extract" in msg
-    assert "umitools_bc_pattern2" not in msg and "umitools_bc_pattern2" not in pp.agent_param_names("rnaseq")
+    # rnaseq's parameter menu makes the read-2 pattern sendable, so the refusal names it...
+    assert "umitools_bc_pattern2" in pp.agent_param_names("rnaseq") and "umitools_bc_pattern2" in msg
+    # ...and a pipeline that cannot send it is never told to.
+    monkeypatch.setattr(pp, "agent_param_names", lambda key: {"with_umi", "umitools_bc_pattern"})
+    msg = pp._cross_param_errors({"with_umi": True}, "rnaseq")[0]
+    assert "umitools_bc_pattern2" not in msg and "skip_umi_extract" not in msg
 
 
 def test_umi_with_star_rsem_is_refused():

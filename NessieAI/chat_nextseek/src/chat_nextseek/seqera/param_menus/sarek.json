@@ -1,0 +1,379 @@
+{
+  "pipeline": "sarek",
+  "revision": "3.10.0",
+  "source": "nf-core/sarek 3.10.0 nextflow_schema.json and docs/usage.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them. Comma lists (tools, skip_tools) take bare names separated by commas, no spaces.",
+    "Decide first how the DNA was sequenced (whole genome, exome or panel: LibraryStrategy, SequencingType, the protocol's kit) and whether the question is germline or somatic (tumour and matched normal from one patient). Most other choices follow from those two.",
+    "This launch runs on the GATK GRCh38 bundle staged on Luria (human only), from FASTQ. Tumour/normal tools need a tumour and a matched normal for every patient: configure_run shows the pairing table and asks the user to confirm statuses the metadata did not decide, so choose them from the evidence and let that check catch an unpaired patient."
+  ],
+  "excluded": {
+    "reference genome, index and known-sites files (Nessie runs sarek on the staged GATK GRCh38 bundle: FASTA, fai, dict, BWA index, dbSNP, known indels, gnomAD germline resource, panel of normals and the whole-genome calling regions; the launcher sets igenomes_ignore, so other iGenomes files stay unset)": [
+      "genome", "fasta", "fasta_fai", "dict", "bwa", "bwamem2", "dragmap", "igenomes_base",
+      "igenomes_ignore", "dbsnp", "dbsnp_tbi", "dbsnp_vqsr", "known_indels", "known_indels_tbi",
+      "known_indels_vqsr", "known_snps", "known_snps_tbi", "known_snps_vqsr", "germline_resource",
+      "germline_resource_tbi", "pon", "pon_tbi", "msisensor2_models", "msisensorpro_scan",
+      "ngscheckmate_bed", "bbsplit_index"
+    ],
+    "ASCAT and Control-FREEC settings and files (configure_run refuses ascat and controlfreec: their allele, loci, GC and mappability files are not staged on Luria)": [
+      "ascat_genome", "ascat_alleles", "ascat_loci", "ascat_loci_gc", "ascat_loci_rt", "ascat_min_base_qual",
+      "ascat_min_counts", "ascat_min_map_qual", "ascat_ploidy", "ascat_purity", "chr_dir", "mappability",
+      "cf_chrom_len", "cf_coeff", "cf_contamination_adjustment", "cf_contamination", "cf_minqual",
+      "cf_mincov", "cf_ploidy", "cf_window"
+    ],
+    "variant annotation (vep, snpeff, bcfann, snpsift and merge are not offered: their caches and databases are not staged on Luria)": [
+      "vep_include_fasta", "vep_condel", "condel_config", "vep_dbnsfp", "dbnsfp", "dbnsfp_tbi",
+      "dbnsfp_consequence", "dbnsfp_fields", "vep_loftee", "vep_mastermind", "mastermind_file",
+      "mastermind_mutations", "mastermind_var_iden", "mastermind_url", "vep_phenotypes", "phenotypes_file",
+      "phenotypes_file_tbi", "phenotypes_include_types", "vep_spliceai", "spliceai_snv", "spliceai_snv_tbi",
+      "spliceai_indel", "spliceai_indel_tbi", "vep_spliceregion", "vep_custom_args", "vep_version",
+      "outdir_cache", "vep_out_format", "bcftools_annotations", "bcftools_annotations_tbi",
+      "bcftools_columns", "bcftools_header_lines", "snpsift_databases", "snpeff_cache", "snpeff_db",
+      "vep_cache", "vep_cache_preflight_check", "vep_cache_version", "vep_genome", "vep_species",
+      "download_cache"
+    ],
+    "Sentieon and Parabricks settings (licensed or GPU tools the template does not offer)": [
+      "sentieon_consensus", "sentieon_haplotyper_emit_mode", "sentieon_dnascope_emit_mode",
+      "sentieon_dnascope_pcr_indel_model", "sentieon_dnascope_model"
+    ],
+    "varlociraptor settings (not offered: it needs a per-sample contamination column the samplesheet does not carry)": [
+      "varlociraptor_chunk_size", "varlociraptor_events_tumor_only", "varlociraptor_events_somatic",
+      "varlociraptor_events_germline", "varlociraptor_fdr", "varlociraptor_scenario_tumor_only",
+      "varlociraptor_scenario_somatic", "varlociraptor_scenario_germline"
+    ],
+    "scatter and speed settings that do not change the calls": [
+      "split_fastq", "nucleotides_per_second", "use_gatk_spark"
+    ],
+    "starting points other than FASTQ (Nessie starts every sarek run at step mapping)": [
+      "step", "input_restart", "umi_tag"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "version", "publish_dir_mode", "validate_params", "pipelines_testdata_base_path",
+      "test_data_base", "modules_testdata_base_path", "multiqc_config", "multiqc_logo",
+      "multiqc_methods_description", "custom_config_version", "custom_config_base", "config_profile_name",
+      "config_profile_description", "config_profile_contact", "config_profile_url", "trace_report_suffix",
+      "help", "help_full", "show_hidden", "build_only_index", "save_split_fastqs"
+    ]
+  },
+  "params": {
+    "tools": {
+      "type": "string", "default": "haplotypecaller,manta", "risk": "silent",
+      "does": "Comma list of callers. Germline callers (haplotypecaller, deepvariant, freebayes, manta, tiddit, cnvkit) run on each normal (status 0) sample; on a tumour and its matched normal, mutect2, strelka, manta, tiddit, cnvkit, freebayes, msisensorpro and muse run in somatic mode. Offered on Luria: haplotypecaller, deepvariant, freebayes, strelka, manta, tiddit, cnvkit; tumour/normal pairs only: mutect2, msisensorpro, muse (their tumour-only modes are not offered). bbsplit (host-read removal) runs only with bbsplit_fasta_list from the user. configure_run refuses ascat and controlfreec. Not offered: vep, snpeff, bcfann, snpsift, merge (caches not staged), sentieon_* and parabricks_haplotypecaller (licensed or GPU), lofreq and msisensor2 (tumour-only), varlociraptor, ngscheckmate, indexcov, mpileup. sarek's own tool table marks strelka for tumour/normal pairs, not germline, and not for small panels.",
+      "change_when": [
+        {"value": "haplotypecaller,manta,mutect2,strelka", "when": "The question is somatic (acquired, tumour or cancer mutations) and every patient has a tumour and a matched normal sample. Mutect2 and Strelka2 call somatic SNVs and indels, Manta somatic structural variants; haplotypecaller keeps germline calls on the normals.", "evidence": "Type or Name with tumour and normal markers on samples sharing one patient (PAT), the status column, the question"},
+        {"value": "haplotypecaller,manta,mutect2,strelka,msisensorpro", "when": "As for somatic calling, and the question is about microsatellite instability (colorectal, endometrial or gastric cancer, Lynch syndrome, immunotherapy eligibility).", "evidence": "the question, the tumour type in the metadata"},
+        {"value": "haplotypecaller,manta,mutect2,strelka,cnvkit", "when": "As for somatic calling, and the question includes copy-number changes (ascat and controlfreec cannot run here, so CNVkit is the copy-number caller).", "evidence": "the question"},
+        {"value": "haplotypecaller,manta,mutect2,strelka,muse", "when": "Somatic calling and the user wants a third SNV caller to build a consensus (turn on snv_consensus_calling with it).", "evidence": "the question"},
+        {"value": "haplotypecaller,manta,mutect2", "when": "Somatic calling on a small targeted panel: sarek's tool table marks Strelka as unsuited to panels.", "evidence": "LibraryStrategy Targeted-Capture or a panel kit in the protocol, with tumour/normal pairs"},
+        {"value": "haplotypecaller,deepvariant,manta", "when": "Germline question and the user asks for DeepVariant or for a second small-variant caller to compare with HaplotypeCaller.", "evidence": "the question"},
+        {"value": "haplotypecaller,manta,tiddit,cnvkit", "when": "Germline question that includes structural or copy-number variants (rare disease, constitutional deletions or duplications), on whole-genome or exome data.", "evidence": "the question, LibraryStrategy"},
+        {"value": "bbsplit,haplotypecaller,manta", "when": "Each sample mixes human and mouse DNA (a patient-derived xenograft): host reads would otherwise align and pass as variants. Needs bbsplit_fasta_list from the user; keep any somatic tools the question needs in the list.", "evidence": "xenograft or PDX, or two species, in the metadata or protocol"}
+      ],
+      "keep_default_when": "Germline calling on normal DNA with no tumour samples: GATK HaplotypeCaller for SNVs and indels plus Manta for structural variants. Never add ascat or controlfreec (configure_run refuses them), and never add a tumour/normal tool unless every patient has both."
+    },
+    "wes": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Sets the exome and targeted-sequencing flags of the callers (for example Manta's and Strelka's exome modes). Goes with intervals: a capture run needs the kit's BED.",
+      "change_when": [
+        {"value": true, "when": "The DNA libraries are exome or targeted capture. If the libraries disagree, or one field says capture and another whole genome, ask.", "evidence": "LibraryStrategy WXS, WES, exome, Targeted-Capture or capture/panel on the DNA libraries, corroborated by SequencingType WES, exome, capture or panel, or a capture kit named in the protocol"}
+      ],
+      "keep_default_when": "Whole-genome libraries (LibraryStrategy WGS, SequencingType whole genome). When nothing says which, ask rather than assume whole genome.",
+      "requires": "intervals (the kit's BED) when true"
+    },
+    "intervals": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Target-region BED of the capture kit. sarek aligns to the whole genome, then runs base recalibration and variant calling only inside these regions. Left unset, the Luria launcher passes the staged GATK whole-genome calling regions, which is right for whole-genome data only: for capture data it calls off-target noise. sarek's docs advise padding the targets.",
+      "change_when": [
+        {"value": "ask", "when": "The DNA libraries look like exome or targeted capture: ask which BED of the kit's target regions sarek should use, as a path on the cluster, and set wes true with it.", "evidence": "LibraryStrategy WXS, WES, exome, Targeted-Capture or capture/panel on the DNA libraries, corroborated by SequencingType WES, exome, capture or panel, or a capture kit named in the protocol"},
+        {"value": "ask", "when": "The user wants calling restricted to a set of genes or regions on whole-genome data: ask for that BED.", "evidence": "the question"}
+      ]
+    },
+    "no_intervals": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Turns intervals off entirely: no scatter by region and no target restriction.",
+      "change_when": [],
+      "keep_default_when": "Always: Mutect2 cannot run with it, and on capture data it would call outside the targets."
+    },
+    "skip_tools": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Comma list of steps to skip: baserecalibrator, baserecalibrator_report, bcftools, dnascope_filter, documentation, fastqc, haplotypecaller_filter, haplotyper_filter, markduplicates, markduplicates_report, mosdepth, multiqc, samtools, vcftools, versions. markduplicates_report keeps MarkDuplicates and only drops its slow metrics; baserecalibrator_report only drops the reports.",
+      "change_when": [
+        {"value": "markduplicates", "when": "Amplicon (PCR-target) libraries: every read of an amplicon shares its start and end, so duplicate marking would flag nearly all of them.", "evidence": "LibrarySelection PCR, or an amplicon kit (AmpliSeq and similar) in the protocol"},
+        {"value": "markduplicates", "when": "UMI consensus reads are built (umi_read_structure set) and the user wants the consensus reads kept as they are.", "evidence": "UMIs in the protocol, the question"},
+        {"value": "baserecalibrator", "when": "The user asks to skip base recalibration (sarek's docs note recent Illumina instruments give well-calibrated qualities).", "evidence": "the question"},
+        {"value": "markduplicates_report", "when": "The user wants a faster run and does not need duplicate metrics.", "evidence": "the question"}
+      ]
+    },
+    "trim_fastq": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Trims adapters with fastp before alignment (adapters detected automatically). BWA soft-clips adapter read-through, so most whole-genome and exome data need no trimming.",
+      "change_when": [
+        {"value": true, "when": "Short inserts make reads run into the adapter: cfDNA, FFPE or otherwise degraded DNA, or reads longer than the stated insert size.", "evidence": "sample source or preservation (FFPE, plasma, cfDNA), insert size in the protocol"},
+        {"value": true, "when": "The kit needs bases clipped (set clip_r1, clip_r2 or the three_prime_clip values with it), or the user asks for trimming.", "evidence": "kit name in the protocol, the question"}
+      ]
+    },
+    "clip_r1": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases fastp removes from the 5' end of read 1 (--trim_front1).",
+      "change_when": [
+        {"value": 3, "when": "The protocol says the first bases of read 1 are synthetic or biased (a random-primer or tagging artefact) and gives the number to clip; use that number.", "evidence": "the protocol's read structure"}
+      ]
+    },
+    "clip_r2": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases fastp removes from the 5' end of read 2 (--trim_front2).",
+      "change_when": [
+        {"value": 10, "when": "Swift Accel-NGS 2S libraries: the Adaptase tail adds about 10 low-complexity bases to the start of read 2.", "evidence": "kit name in the protocol"}
+      ]
+    },
+    "three_prime_clip_r1": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases fastp removes from the 3' end of read 1 (--trim_tail1).",
+      "change_when": [
+        {"value": 10, "when": "Swift Accel-NGS 2S libraries with short inserts, where read 1 runs into the Adaptase tail.", "evidence": "kit name and insert size in the protocol"}
+      ]
+    },
+    "three_prime_clip_r2": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases fastp removes from the 3' end of read 2 (--trim_tail2).",
+      "change_when": [
+        {"value": 5, "when": "The protocol names a number of bases to remove from the end of read 2; use that number.", "evidence": "the protocol's read structure"}
+      ]
+    },
+    "trim_nextseq": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "fastp poly-G tail trimming (--trim_poly_g). fastp turns this on by itself when the read headers show a NextSeq or NovaSeq, so it matters most when the headers were rewritten (SRA downloads).",
+      "change_when": [
+        {"value": true, "when": "Two-colour instrument data (NovaSeq, NextSeq, NovaSeq X) whose reads are trimmed (trim_fastq on), especially from SRA.", "evidence": "instrument model in the metadata, an SRA accession"}
+      ]
+    },
+    "length_required": {
+      "type": "integer", "default": 15, "risk": "silent",
+      "does": "Shortest read fastp keeps after trimming.",
+      "change_when": [
+        {"value": 30, "when": "Trimming runs on short-insert data and the user wants very short fragments, which align ambiguously, dropped.", "evidence": "the question"}
+      ]
+    },
+    "save_trimmed": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the trimmed FASTQs.",
+      "change_when": [
+        {"value": true, "when": "Trimming runs and the user wants the trimmed reads.", "evidence": "the question"}
+      ]
+    },
+    "umi_read_structure": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "fgbio read structure of a UMI library (M UMI bases, S skipped bases, T template). Setting it turns on fgbio consensus reads. One structure if the UMI is on one read, two separated by a space if on both. Duplex UMIs are not handled: use fastquorum.",
+      "change_when": [
+        {"value": "+T 12M11S+T", "when": "The protocol says the UMI is at the start of read 2 (sarek's example: 12 nt UMI then an 11 nt spacer). Write the protocol's actual lengths; if it says UMI but not where or how long, ask.", "evidence": "the protocol's read structure or kit name"},
+        {"value": "8M+T 8M+T", "when": "The protocol gives an 8 nt UMI at the start of both reads and the user wants consensus reads. Write the protocol's actual lengths.", "evidence": "the protocol's read structure"}
+      ]
+    },
+    "group_by_umi_strategy": {
+      "type": "enum", "allowed": ["Identity", "Edit", "Adjacency", "Paired"], "default": "Adjacency", "risk": "silent",
+      "does": "How fgbio groups reads by UMI before building consensus reads (only with umi_read_structure).",
+      "change_when": [
+        {"value": "Identity", "when": "The user asks for exact-match UMI grouping.", "evidence": "the question"}
+      ]
+    },
+    "umi_in_read_header": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Moves UMIs already in the read names into the RX tag, so MarkDuplicates deduplicates by UMI.",
+      "change_when": [
+        {"value": true, "when": "The UMI was read in an index read and moved into the read names at demultiplexing (bcl-convert OverrideCycles, or umi_tools extract). Never for a UMI still in the read sequence.", "evidence": "demultiplexing notes or the adapter kit in the protocol"}
+      ]
+    },
+    "umi_location": {
+      "type": "enum", "allowed": ["read1", "read2", "per_read", "index1", "index2", "per_index", null], "default": null, "risk": "silent",
+      "does": "Where fastp finds the UMI to extract into the RX tag (for UMI-aware duplicate marking). Needs umi_length.",
+      "change_when": [
+        {"value": "read1", "when": "The protocol puts the UMI at the start of read 1 and the user wants UMI-aware duplicate marking rather than consensus reads.", "evidence": "the protocol's read structure"},
+        {"value": "per_read", "when": "The UMI is at the start of both reads.", "evidence": "the protocol's read structure"}
+      ],
+      "requires": "umi_length"
+    },
+    "umi_length": {
+      "type": "integer", "default": null, "risk": "fails",
+      "does": "UMI length for fastp extraction.",
+      "change_when": [
+        {"value": 8, "when": "umi_location is set; use the UMI length the protocol states.", "evidence": "the protocol's read structure"}
+      ]
+    },
+    "umi_base_skip": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Bases fastp skips after the UMI (a spacer).",
+      "change_when": [
+        {"value": 2, "when": "umi_location is set and the protocol gives a spacer after the UMI; use its length.", "evidence": "the protocol's read structure"}
+      ]
+    },
+    "bbsplit_fasta_list": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "CSV naming the other genomes (short name, FASTA path) BBSplit sorts reads against; used only with bbsplit in tools.",
+      "change_when": [
+        {"value": "ask", "when": "bbsplit goes into tools for xenograft or mixed-species samples: ask the user for the list on Luria (for example the mouse genome for a PDX).", "evidence": "xenograft or PDX, or two species, in the metadata or protocol"}
+      ]
+    },
+    "save_bbsplit_reads": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the FASTQs BBSplit sorted to each genome.",
+      "change_when": [
+        {"value": true, "when": "BBSplit runs and the user wants the other organism's reads.", "evidence": "the question"}
+      ]
+    },
+    "aligner": {
+      "type": "enum", "allowed": ["bwa-mem", "bwa-mem2", "dragmap", "sentieon-bwamem", "parabricks"], "default": "bwa-mem", "risk": "fails",
+      "does": "DNA aligner. The launcher accepts only bwa-mem and bwa-mem2: bwa-mem uses the BWA index staged with the GATK bundle; bwa-mem2 aligns faster but builds its own index on every run (about 60-150 extra minutes, far more memory). dragmap, sentieon-bwamem (licence) and parabricks (GPU) are refused.",
+      "change_when": [
+        {"value": "bwa-mem2", "when": "The user asks for bwa-mem2, for example to match an earlier dataset aligned with it.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Almost always: bwa-mem2 gives the same alignments as bwa-mem and costs an index build per run."
+    },
+    "save_mapped": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the mapped alignments before duplicate marking (as CRAM). The duplicate-marked and recalibrated CRAMs come back either way.",
+      "change_when": [
+        {"value": true, "when": "The user wants the raw alignments before duplicate marking.", "evidence": "the question"}
+      ]
+    },
+    "save_output_as_bam": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Writes alignments as BAM instead of CRAM. configure_run refuses true: reingest registers sarek's alignments as CRAMs only.",
+      "change_when": [],
+      "keep_default_when": "Always."
+    },
+    "markduplicates_pixel_distance": {
+      "type": "integer", "default": null, "risk": "output",
+      "does": "Pixel distance GATK MarkDuplicates uses to call optical duplicates. Changes the optical-duplicate count and library-size estimate in the metrics, not which reads are marked duplicate.",
+      "change_when": [
+        {"value": 2500, "when": "Patterned flow cells (NovaSeq, NovaSeq X, HiSeq X, HiSeq 3000/4000): Picard recommends 2500; its default of 100 suits unpatterned flow cells (HiSeq 2500, NextSeq, MiSeq).", "evidence": "instrument model in the metadata"}
+      ]
+    },
+    "only_paired_variant_calling": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips germline calling on normals that have a matched tumour; unpaired normals are still called.",
+      "change_when": [
+        {"value": true, "when": "Tumour/normal pairs and the question is somatic only, so germline calls on the matched normals are not wanted.", "evidence": "the question, the pairing"}
+      ],
+      "keep_default_when": "The question also concerns inherited variants (germline predisposition) of the patients."
+    },
+    "cnvkit_reference": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Pooled CNVkit copy-number reference (.cnn) built from normals of the same capture kit (for example with nf-core/createpanelrefs). sarek's docs say a background reference improves calling on capture data, especially off-target.",
+      "change_when": [
+        {"value": "ask", "when": "cnvkit runs on exome or panel data: ask whether the user has a reference built from normals sequenced with the same kit, and its path on Luria.", "evidence": "cnvkit in tools, and capture libraries"}
+      ]
+    },
+    "freebayes_filter": {
+      "type": "string", "default": "30", "risk": "silent",
+      "does": "Minimum FreeBayes QUAL kept by vcffilter (30: about 1 error in 1000).",
+      "change_when": [
+        {"value": "20", "when": "freebayes runs and the user wants more sensitive calls (about 1 error in 100), for example at low coverage.", "evidence": "the question, sequencing depth"}
+      ]
+    },
+    "joint_germline": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Joint genotyping with GATK HaplotypeCaller across every normal (status 0) sample, then VQSR filtering. VQSR also reads known_snps and the *_vqsr resources, which are not among the files staged on Luria (only dbSNP, known indels, gnomAD and the PoN are); whether a run completes without them is not established here.",
+      "change_when": [
+        {"value": true, "when": "A germline study of many related or comparable samples (a family or trio, a cohort) whose question compares genotypes across samples, and haplotypecaller is in tools. GATK advises VQSR only for larger cohorts (about 30 exomes or more). Confirm with the user before choosing it, given the missing VQSR resources.", "evidence": "the number of normal samples, family or cohort design in the metadata, the question"}
+      ],
+      "requires": "haplotypecaller in tools"
+    },
+    "joint_mutect2": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Mutect2 in multi-sample mode: all of a patient's tumours called together against the normal, for more concordant calls. Only one normal per patient is allowed.",
+      "change_when": [
+        {"value": true, "when": "Patients have several tumour samples (multi-region, primary and metastasis, timepoints) and the question compares them. Keep false if any patient has more than one normal.", "evidence": "several tumour samples sharing one patient (PAT) in the metadata, the question"}
+      ],
+      "requires": "mutect2 in tools"
+    },
+    "ignore_soft_clipped_bases": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Mutect2 ignores soft-clipped bases (--dont-use-soft-clipped-bases).",
+      "change_when": [
+        {"value": true, "when": "The user asks for it.", "evidence": "the question"}
+      ]
+    },
+    "gatk_pcr_indel_model": {
+      "type": "string", "default": "CONSERVATIVE", "risk": "silent",
+      "does": "HaplotypeCaller's PCR indel error model: NONE, HOSTILE, AGGRESSIVE or CONSERVATIVE.",
+      "change_when": [
+        {"value": "NONE", "when": "PCR-free libraries (TruSeq DNA PCR-Free, Illumina DNA PCR-Free and similar): GATK recommends NONE, and the PCR model otherwise discounts real indels.", "evidence": "PCR-free in the protocol or kit name"}
+      ]
+    },
+    "filter_vcfs": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Writes a filtered copy of every caller's VCF with bcftools view, using bcftools_filter_criteria.",
+      "change_when": [
+        {"value": true, "when": "The user wants only passing calls in the returned VCFs.", "evidence": "the question"}
+      ]
+    },
+    "bcftools_filter_criteria": {
+      "type": "string", "default": "-f PASS,.", "risk": "silent",
+      "does": "bcftools view filter options for filter_vcfs. The default keeps PASS and records with no FILTER value.",
+      "change_when": [
+        {"value": "-f PASS", "when": "filter_vcfs is on and the user wants strictly PASS records.", "evidence": "the question"}
+      ]
+    },
+    "normalize_vcfs": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Normalises every caller's VCF with bcftools norm (left-aligns indels, splits multi-allelic records).",
+      "change_when": [
+        {"value": true, "when": "The calls will be compared across callers or merged with another dataset.", "evidence": "the question"}
+      ]
+    },
+    "snv_consensus_calling": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Adds a consensus VCF per sample of variants found by at least consensus_min_count callers (bcftools isec).",
+      "change_when": [
+        {"value": true, "when": "Two or more small-variant callers run and the user wants the calls they agree on.", "evidence": "tools, the question"}
+      ]
+    },
+    "consensus_min_count": {
+      "type": "integer", "default": 2, "risk": "silent",
+      "does": "How many callers must call a variant for the consensus.",
+      "change_when": [
+        {"value": 3, "when": "Three small-variant callers run and the user wants only calls all three agree on.", "evidence": "tools, the question"}
+      ]
+    },
+    "concatenate_vcfs": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Concatenates each sample's germline VCFs from all callers into one file (bcftools concat).",
+      "change_when": [
+        {"value": true, "when": "Several germline callers run and the user wants one VCF per sample.", "evidence": "the question"}
+      ]
+    },
+    "save_reference": {
+      "type": "boolean", "default": true, "upstream_default": false, "risk": "output",
+      "does": "Keeps the reference files the pipeline builds (indexes, interval lists), for reuse.",
+      "change_when": []
+    },
+    "seq_center": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Sequencing centre written into the read groups (CN).",
+      "change_when": [
+        {"value": "MIT BioMicro Center", "when": "The metadata names the sequencing centre. Use its name as recorded, without quotes or brackets.", "evidence": "sequencing centre in the metadata"}
+      ]
+    },
+    "seq_platform": {
+      "type": "string", "default": "ILLUMINA", "risk": "output",
+      "does": "Sequencing platform written into the read groups (PL).",
+      "change_when": [
+        {"value": "ELEMENT", "when": "The reads come from an Element AVITI.", "evidence": "instrument model in the metadata"},
+        {"value": "DNBSEQ", "when": "The reads come from an MGI or BGI DNBSEQ instrument.", "evidence": "instrument model in the metadata"}
+      ]
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU variant calling", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

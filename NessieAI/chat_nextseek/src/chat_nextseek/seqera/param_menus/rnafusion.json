@@ -1,0 +1,211 @@
+{
+  "pipeline": "rnafusion",
+  "revision": "4.1.3",
+  "source": "nf-core/rnafusion 4.1.3 nextflow_schema.json and docs/usage.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them. *_args values take plain flags only (--flag, --flag value, name=value).",
+    "rnafusion supports only human GRCh38. Its references are one large prebuilt bundle (genomes_base); strandedness is a samplesheet column, not a parameter here."
+  ],
+  "excluded": {
+    "reference files the genomes_base bundle carries, or that Nessie sets from the species (GRCh38 only)": [
+      "genome", "fasta", "fai", "gtf", "refflat", "rrna_intervals", "genome_gencode_version", "genomes_ignore",
+      "species", "dfam_version", "pfam_version", "dfam_hmm", "dfam_h3f", "dfam_h3i", "dfam_h3m", "dfam_h3p",
+      "pfam_file", "annot_filter_url", "ctatsplicing_cancer_introns", "arriba_ref_blacklist", "arriba_ref_cytobands",
+      "arriba_ref_known_fusions", "arriba_ref_protein_domains", "fusioncatcher_ref", "fusionreport_ref", "hgnc_ref",
+      "hgnc_date", "salmon_index", "starfusion_ref", "starindex_ref", "fusion_annot_lib", "star_ignore_sjdbgtf"
+    ],
+    "reference building (a references_only run), not an analysis": [
+      "references_only", "qiagen"
+    ],
+    "COSMIC login credentials (secrets, used only to build the references; never sent through chat)": [
+      "cosmic_username", "cosmic_passwd"
+    ],
+    "fusion calls from an earlier run fed back in (the usage docs say this needs more testing)": [
+      "arriba_fusions", "fusioncatcher_fusions", "starfusion_fusions"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "version", "publish_dir_mode", "validate_params", "pipelines_testdata_base_path",
+      "multiqc_config", "multiqc_logo", "multiqc_methods_description", "custom_config_version",
+      "custom_config_base", "config_profile_name", "config_profile_description", "config_profile_contact",
+      "config_profile_url", "trace_report_suffix", "help_full", "show_hidden"
+    ]
+  },
+  "params": {
+    "tools": {
+      "type": "string", "default": "arriba,starfusion,fusioncatcher", "upstream_default": null, "risk": "output",
+      "does": "Comma list of the tools to run: callers arriba, starfusion, fusioncatcher, stringtie, ctatsplicing; fusionreport (merges the callers into one ranked report with known-fusion databases); fusioninspector (re-aligns reads to each candidate to validate it); fastp (trims reads for every tool); salmon; or all. The lab default runs the three main callers only.",
+      "change_when": [
+        {"value": "arriba,starfusion,fusioncatcher,fusionreport,fusioninspector", "when": "The scientist wants one consolidated, ranked fusion list or candidates validated, or sets tools_cutoff above 1: tools_cutoff acts only on fusion-report and FusionInspector, which the default leaves out.", "evidence": "the question"},
+        {"value": "arriba,starfusion,fusioncatcher,fastp", "when": "Reads need trimming before calling: adapter read-through on short inserts, or reads longer than 100 bp that FusionCatcher should get tail-trimmed (with trim_tail_fusioncatcher).", "evidence": "read length (F_bp / R_bp), insert size in the protocol"},
+        {"value": "arriba,starfusion", "when": "The user wants a faster run and accepts losing FusionCatcher, or asks for these callers only.", "evidence": "the question"},
+        {"value": "arriba,starfusion,fusioncatcher,ctatsplicing", "when": "The question is also about cancer-associated aberrant splicing (CTAT-SPLICING), which fusion-report does not merge.", "evidence": "the question"},
+        {"value": "all", "when": "The user asks for every tool. all adds StringTie, CTAT-SPLICING, fastp, Salmon, fusion-report and FusionInspector; it is much slower.", "evidence": "the question"}
+      ],
+      "keep_default_when": "A plain fusion-detection question: the three main callers are the lab default."
+    },
+    "tools_cutoff": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "Fusions found by fewer than this many callers are dropped from the fusion-report index and from FusionInspector. 1 keeps everything.",
+      "change_when": [
+        {"value": 2, "when": "The scientist wants high-confidence fusions only (for example a clinical or validation follow-up), so a fusion must be called by at least two tools. Needs fusionreport or fusioninspector in tools, or it does nothing.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Discovery: a single-caller fusion can be real, and the report already shows how many tools agree."
+    },
+    "read_length": {
+      "type": "integer", "default": 100, "risk": "silent",
+      "does": "The reads' length; STAR uses read_length - 1 as --sjdbOverhang. 1 disables overhang handling.",
+      "change_when": [
+        {"value": 151, "when": "The recorded read length is 151 (2x151): use the forward read length exactly as recorded.", "evidence": "F_bp, corroborated by R_bp, in the metadata"},
+        {"value": 150, "when": "The recorded read length is 150 (2x150).", "evidence": "F_bp / R_bp"},
+        {"value": 75, "when": "The recorded read length is 75.", "evidence": "F_bp / R_bp"}
+      ],
+      "keep_default_when": "No read length is recorded: keep 100. If F_bp and R_bp disagree, or libraries differ, ask which length to use. A STAR index prebuilt in genomes_base was built for one read length; if the user says it was built for another, ask before changing this."
+    },
+    "no_cosmic": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Leaves the COSMIC database out of fusion-report's known-fusion annotation.",
+      "change_when": [
+        {"value": true, "when": "The work is not covered by COSMIC's academic research licence (a commercial or clinical setting), or the user says the reference bundle was built without COSMIC (the nf-core S3 bundle carries no COSMIC data).", "evidence": "the question, or what the user says about the reference bundle"}
+      ]
+    },
+    "cram": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Writes alignments as CRAM instead of BAM.",
+      "change_when": [
+        {"value": true, "when": "The user wants smaller alignment files for storage.", "evidence": "the question"}
+      ]
+    },
+    "skip_qc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the QC steps (Picard metrics collection).",
+      "change_when": [
+        {"value": true, "when": "The user explicitly wants fusion calls only, without QC.", "evidence": "the question"}
+      ]
+    },
+    "skip_vcf": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the vcf_collect step that writes the fusions as a VCF.",
+      "change_when": [
+        {"value": true, "when": "The user does not want the fusion VCF.", "evidence": "the question"}
+      ]
+    },
+    "skip_vis": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips visualisation: fusion-report, FusionInspector and the Arriba plots.",
+      "change_when": [
+        {"value": true, "when": "The user wants caller tables only and no plots or HTML report.", "evidence": "the question"}
+      ]
+    },
+    "genomes_base": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Directory of the prebuilt rnafusion reference bundle (STAR index, Arriba, STAR-Fusion, FusionCatcher and fusion-report references). Required by the schema; Nessie neither builds nor stages it.",
+      "change_when": [
+        {"value": "ask", "when": "Always needed. If the launch does not already carry it (configure_run reports genomes_base unset), ask the user for the bundle's directory on Luria.", "evidence": "configure_run's required-parameter warning"}
+      ]
+    },
+    "whitelist": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "File of extra fusions (GENE1--GENE2, one per line) added to FusionInspector's input beside the detected set.",
+      "change_when": [
+        {"value": "ask", "when": "The question names known fusions to check in every sample (for example a fusion already seen by RT-PCR or FISH). Needs fusioninspector in tools. Ask the user for the list on Luria.", "evidence": "fusions named in the question or protocol"}
+      ]
+    },
+    "fusioninspector_fusions": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "Fusion list (GENE1--GENE2) for a FusionInspector-only run that checks just these fusions.",
+      "change_when": [
+        {"value": "ask", "when": "The user wants only to test named fusions, with tools fusioninspector and skip_qc, skip_vis and skip_vcf on. Ask for the list on Luria.", "evidence": "the question"}
+      ]
+    },
+    "trim_tail": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Bases fastp trims from the tail of every read before all tools. Needs fastp in tools.",
+      "change_when": [
+        {"value": 10, "when": "The protocol says read ends are low quality or carry kit sequence, and fastp runs.", "evidence": "the protocol, QC notes"}
+      ]
+    },
+    "trim_tail_fusioncatcher": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Bases trimmed from the read tails for FusionCatcher only (an extra fastp step). The docs recommend it for reads longer than 100 bp, which FusionCatcher handles poorly.",
+      "change_when": [
+        {"value": 50, "when": "Reads are 150 bp and FusionCatcher runs: trim to about 100 bp (use read length minus 100). Needs fastp in tools.", "evidence": "read length (F_bp / R_bp)"}
+      ]
+    },
+    "adapter_fasta": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "FASTA of adapter sequences fastp should trim.",
+      "change_when": [
+        {"value": "ask", "when": "The kit uses non-standard adapters fastp would not detect, and fastp runs. Ask the user for the FASTA on Luria.", "evidence": "kit name in the protocol"}
+      ]
+    },
+    "save_trimmed_fail": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the reads that failed fastp's trimming thresholds.",
+      "change_when": [
+        {"value": true, "when": "fastp runs and the user wants the failed reads.", "evidence": "the question"}
+      ]
+    },
+    "min_trimmed_reads": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "Samples with fewer reads than this after fastp are dropped.",
+      "change_when": [
+        {"value": 10000, "when": "The user wants near-empty libraries dropped rather than run through every caller.", "evidence": "read counts, the question"}
+      ]
+    },
+    "save_merged": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the read pairs fastp merged.",
+      "change_when": [
+        {"value": true, "when": "fastp runs and the user wants the merged reads.", "evidence": "the question"}
+      ]
+    },
+    "fusioncatcher_limitSjdbInsertNsj": {
+      "type": "integer", "default": 2000000, "risk": "fails",
+      "does": "STAR --limitSjdbInsertNsj for FusionCatcher.",
+      "change_when": [
+        {"value": 4000000, "when": "The user reports an earlier run failed because STAR inserted more junctions than this limit.", "evidence": "the question"}
+      ]
+    },
+    "fusioninspector_limitSjdbInsertNsj": {
+      "type": "integer", "default": 1000000, "risk": "fails",
+      "does": "STAR --limitSjdbInsertNsj for FusionInspector's alignment.",
+      "change_when": [
+        {"value": 2000000, "when": "The user reports an earlier run failed at FusionInspector's STAR step on this limit.", "evidence": "the question"}
+      ]
+    },
+    "star_limit_bam_sort_ram": {
+      "type": "integer", "default": null, "risk": "fails",
+      "does": "RAM STAR may use to sort the BAM, in bytes; 0 or unset uses STAR's default.",
+      "change_when": [
+        {"value": 32000000000, "when": "The user reports an earlier run failed at STAR's BAM sorting for lack of memory (deep libraries).", "evidence": "the question"}
+      ]
+    },
+    "seq_center": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Sequencing centre written into the BAM read group (CN). A samplesheet seq_center column wins over it.",
+      "change_when": [
+        {"value": "MIT BioMicro Center", "when": "The metadata names the sequencing centre. Use its name as recorded, without quotes or brackets.", "evidence": "sequencing centre in the metadata"}
+      ]
+    },
+    "seq_platform": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Sequencing platform written into the BAM read group (PL). A samplesheet seq_platform column wins over it.",
+      "change_when": [
+        {"value": "illumina", "when": "The metadata names an Illumina instrument.", "evidence": "instrument model in the metadata"}
+      ]
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU RNA fusions", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

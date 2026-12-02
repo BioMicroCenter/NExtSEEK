@@ -1,0 +1,171 @@
+{
+  "pipeline": "oncoanalyser",
+  "revision": "3.0.0",
+  "source": "nf-core/oncoanalyser 3.0.0 nextflow_schema.json, docs/usage.md and README; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's). This launch takes whole-genome tumour/normal DNA pairs from paired-end FASTQ only (configure_run: _oncoanalyser_sheet_errors) and is refused until a GRCh38_hmf reference bundle is staged (_oncoanalyser_reference_errors).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them.",
+    "This launch is whole-genome tumour/normal DNA in wgts mode. Exome, panel, amplicon, RNA, tumour-only or longitudinal (ctDNA, MRD) cohorts are not runs to tune here: say the launch does not take them rather than changing a parameter to fit them.",
+    "Skipping or hand-picking processes never raises an error upstream: a downstream step whose input was skipped simply does not run. Change process selection only when the user asks for it."
+  ],
+  "excluded": {
+    "reference genome and WiGiTS resource files (Nessie sets genome GRCh38_hmf and passes the staged bundle's paths; configure_run refuses the run while none is staged)": [
+      "genome", "genome_version", "genome_type", "force_genome", "igenomes_ignore", "igenomes_base",
+      "ref_data_base", "ref_data_genomes_base", "ref_data_hmf_data_path", "ref_data_panel_data_path",
+      "ref_data_genome_fasta", "ref_data_genome_fai", "ref_data_genome_dict", "ref_data_genome_bwamem2_index",
+      "ref_data_genome_img", "ref_data_genome_gridss_index", "ref_data_genome_star_index", "ref_data_genome_gtf",
+      "prepare_reference_only"
+    ],
+    "settings of modes this launch does not offer (only wgts: targeted panels, purity_estimate, panel_resource_creation and prepare_reference are refused)": [
+      "purity_estimate_mode", "panel", "force_panel", "ref_data_types", "target_regions_bed",
+      "enable_cn_norm_with_wgs_pct"
+    ],
+    "RNA (Isofox) settings: this launch takes DNA libraries only, so Isofox never runs": [
+      "isofox_read_length", "isofox_gc_ratios", "isofox_counts", "isofox_tpm_norm", "isofox_gene_ids",
+      "isofox_functions"
+    ],
+    "compute, logging and stub-run settings that do not change results": [
+      "max_fastq_records", "hmftools_log_level", "create_stub_placeholders"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "version", "publish_dir_mode", "validate_params", "pipelines_testdata_base_path",
+      "multiqc_config", "multiqc_logo", "multiqc_methods_description", "custom_config_version",
+      "custom_config_base", "config_profile_name", "config_profile_description", "config_profile_contact",
+      "config_profile_url", "trace_report_suffix", "help", "help_full", "show_hidden"
+    ]
+  },
+  "params": {
+    "mode": {
+      "type": "enum", "allowed": ["wgts"], "default": "wgts", "upstream_default": null, "risk": "fails",
+      "does": "Workflow run mode. The pipeline sets no default and stops without one. Upstream also has targeted, purity_estimate, panel_resource_creation and prepare_reference; this launch offers only wgts (whole genome and/or transcriptome).",
+      "change_when": [],
+      "keep_default_when": "Always. targeted needs a panel's resource files (only TSO500 on GRCh37 is built in) and the launch refuses exome or panel libraries; purity_estimate needs a primary sample's PURPLE output; the other two are not analyses of these samples."
+    },
+    "sequencing_platform": {
+      "type": "enum", "allowed": [null, "illumina", "sbx", "ultima"], "default": null, "risk": "silent",
+      "does": "Sequencing technology the WiGiTS tools are tuned for. Unset means illumina, the pipeline's default.",
+      "change_when": [
+        {"value": "ultima", "when": "The reads came off an Ultima Genomics instrument (UG 100).", "evidence": "instrument model or platform in the metadata or protocol"},
+        {"value": "sbx", "when": "The reads came off a Roche SBX (sequencing by expansion) instrument.", "evidence": "instrument model or platform in the metadata or protocol"}
+      ],
+      "keep_default_when": "Illumina data (HiSeq, NovaSeq, NextSeq, MiSeq), or the platform is not recorded and the FASTQ read names look like Illumina's. When the metadata names a platform you do not recognise, ask."
+    },
+    "processes_exclude": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Comma-separated list of processes to skip, from lib/Constants.groovy: alignment, amber, bamtools, chord, cider, cobalt, cuppa, esvee, isofox, lilac, linx, multiqc, neo, orange, pave, peach, purple, qsee, redux, sage, sage_append, sage_visualiser, sigs, teal, virusinterpreter, wisp. Skipping an upstream process silently skips everything that needs it (no error is raised).",
+      "change_when": [
+        {"value": "virusinterpreter,orange", "when": "The user does not want oncoviral detection or the ORANGE summary report (nf-core's own example, to save run time).", "evidence": "the question"},
+        {"value": "orange", "when": "The user wants the tool outputs but not the ORANGE PDF report.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The question is a whole cancer-genome analysis. Never skip alignment, redux, amber, cobalt, sage, pave, esvee or purple: copy number, purity, drivers and the report all depend on them."
+    },
+    "processes_manual": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Comma-separated list of the only processes to run (same names as processes_exclude). The user must include every upstream process a chosen step needs; missing ones make it silently not run.",
+      "change_when": [
+        {"value": "alignment,redux,amber,cobalt,esvee,sage,pave,purple", "when": "The user wants only alignment plus somatic SNV/indel, SV and copy-number calling with purity and ploidy, without drivers, immune, signatures or the report (nf-core's example).", "evidence": "the question"}
+      ],
+      "keep_default_when": "Unless the user explicitly asks for a reduced run. Never set it together with processes_exclude."
+    },
+    "processes_include": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Comma-separated list of processes the pipeline excludes by default to run as well (same names as processes_exclude). Which processes are off by default is set in lib/Constants.groovy, not in the docs.",
+      "change_when": [],
+      "keep_default_when": "Unless the user names a process they want added that did not run by default."
+    },
+    "driver_gene_panel": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "A driver gene panel that overrides the default one in the Hartwig resource bundle (ref_data_hmf_data_path); it decides which genes PURPLE and LINX report as drivers.",
+      "change_when": [
+        {"value": "ask", "when": "The user wants drivers called against their own gene list (a lab or trial panel) instead of Hartwig's: ask for the panel file on Luria, in Hartwig's DriverGenePanel format.", "evidence": "the question"}
+      ]
+    },
+    "gridss_config": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "A GRIDSS configuration file for the GRIDSS-based steps (VIRUSBreakend, from the GRIDSS suite). Unset, the pipeline's defaults are used.",
+      "change_when": [
+        {"value": "ask", "when": "The user says they need a custom GRIDSS configuration: ask for the file on Luria.", "evidence": "the question"}
+      ]
+    },
+    "umi_type": {
+      "type": "enum", "allowed": [null, "kapa", "msk", "tso500", "twist"], "default": null, "risk": "silent",
+      "does": "UMI design of the libraries; sets the fastp, fastq-tools and REDUX UMI settings to match it. Unset, no UMI processing is done and duplicates are marked by position.",
+      "change_when": [
+        {"value": "twist", "when": "The libraries carry Twist UMI adapters (7 nt UMI at the start of each read).", "evidence": "UMI and the adapter or library kit (Twist UMI Adapter System) in the protocol"},
+        {"value": "kapa", "when": "The libraries carry KAPA UMI adapters.", "evidence": "UMI and the adapter or library kit (KAPA UMI adapters) in the protocol"},
+        {"value": "msk", "when": "The user or protocol says the libraries use MSK's UMI design.", "evidence": "the protocol or the question"}
+      ],
+      "keep_default_when": "No UMI is mentioned. tso500 belongs to targeted mode (set automatically there), which this launch does not offer. If the protocol says UMI but names none of these designs, ask for the UMI layout and set the individual fastp_umi_*, fastq_tools_umi_* and redux_umi_* parameters instead."
+    },
+    "fastp_umi_enabled": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Strips the UMI from the read sequence with fastp and appends it to the read name (custom UMI setup; umi_type sets it for the known designs).",
+      "change_when": [
+        {"value": true, "when": "The UMI sits in the read sequence, umi_type does not cover the design, and the protocol gives its location and length. Also set fastp_umi_location, fastp_umi_length and redux_umi_enabled.", "evidence": "the protocol's read structure"}
+      ]
+    },
+    "fastp_umi_location": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "fastp --umi_loc: where the UMI is (index1, index2, read1, read2, per_index, per_read).",
+      "change_when": [
+        {"value": "per_read", "when": "fastp_umi_enabled is on and each read starts with its own UMI (as in the Twist design).", "evidence": "the protocol's read structure"},
+        {"value": "read1", "when": "fastp_umi_enabled is on and only read 1 starts with the UMI.", "evidence": "the protocol's read structure"}
+      ]
+    },
+    "fastp_umi_length": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "fastp --umi_len: UMI length in bases.",
+      "change_when": [
+        {"value": 7, "when": "fastp_umi_enabled is on: the UMI length the protocol states (Twist: 7).", "evidence": "the protocol's read structure"}
+      ]
+    },
+    "fastp_umi_skip": {
+      "type": "integer", "default": -1, "risk": "silent",
+      "does": "fastp --umi_skip: bases skipped after the UMI (a spacer). -1 leaves fastp's own default.",
+      "change_when": [
+        {"value": 0, "when": "fastp_umi_enabled is on and no spacer follows the UMI (as in the Twist design).", "evidence": "the protocol's read structure"},
+        {"value": 2, "when": "fastp_umi_enabled is on and the protocol states a spacer after the UMI (use its length).", "evidence": "the protocol's read structure"}
+      ]
+    },
+    "fastq_tools_umi_enabled": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "UMI processing with Hartwig's fastq-tools instead of fastp (custom UMI setup).",
+      "change_when": [
+        {"value": true, "when": "Only when the user gives a UMI configuration that names fastq-tools.", "evidence": "the question"}
+      ]
+    },
+    "fastq_tools_umi_delim": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "UMI delimiter fastq-tools uses.",
+      "change_when": [
+        {"value": "_", "when": "fastq_tools_umi_enabled is on: the delimiter the user's UMI configuration gives.", "evidence": "the question"}
+      ]
+    },
+    "redux_umi_enabled": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "REDUX deduplicates and error-corrects by UMI (read from the read names) instead of by position.",
+      "change_when": [
+        {"value": true, "when": "The libraries carry UMIs and a custom UMI setup is used (umi_type sets it for the known designs). Pair it with fastp_umi_enabled when the UMI is still in the read sequence.", "evidence": "UMI in the protocol"}
+      ]
+    },
+    "redux_umi_duplex_delim": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Delimiter between the two UMIs of a duplex UMI pair in the read name, as REDUX reads it.",
+      "change_when": [
+        {"value": "_", "when": "Duplex UMIs (one per read, joined in the read name, as fastp writes them: GNTAACT_NGCATCT) with redux_umi_enabled on.", "evidence": "duplex UMI in the protocol"}
+      ]
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU tumour-normal WGS", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

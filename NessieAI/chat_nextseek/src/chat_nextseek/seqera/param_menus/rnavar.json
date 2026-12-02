@@ -1,0 +1,487 @@
+{
+  "pipeline": "rnavar",
+  "revision": "1.3.0",
+  "source": "nf-core/rnavar 1.3.0 nextflow_schema.json and docs/usage.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them. *_args values take plain flags only (--flag, --flag value, name=value).",
+    "Base recalibration and variant annotation are off in a Nessie launch: Luria provisions neither the known-sites VCFs nor the snpEff/VEP caches for rnavar. Turn either on only with the user's files, and say so."
+  ],
+  "excluded": {
+    "reference genome and index files (Nessie sets these from the samples' species)": [
+      "genome", "fasta", "dict", "fasta_fai", "gtf", "gff", "star_index", "star_ignore_sjdbgtf",
+      "igenomes_base", "igenomes_ignore"
+    ],
+    "annotation files the pipeline derives from the GTF Nessie sets": [
+      "exon_bed"
+    ],
+    "duplicates the skip_* booleans the menu offers": [
+      "skip_tools"
+    ],
+    "regex UMI extraction (its patterns carry characters the launcher refuses)": [
+      "umitools_extract_method"
+    ],
+    "VEP internals the pipeline wires (container version, output format the later steps read, FASTA use, cache check)": [
+      "vep_version", "vep_out_format", "vep_include_fasta", "vep_cache_preflight_check"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "outdir_cache", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "version", "publish_dir_mode", "validate_params", "modules_testdata_base_path",
+      "pipelines_testdata_base_path", "multiqc_config", "multiqc_logo", "multiqc_methods_description",
+      "custom_config_version", "custom_config_base", "config_profile_name", "config_profile_description",
+      "config_profile_contact", "config_profile_url", "trace_report_suffix", "help", "help_full", "show_hidden"
+    ]
+  },
+  "params": {
+    "read_length": {
+      "type": "integer", "default": 150, "risk": "silent",
+      "does": "The reads' length. STAR builds its index and aligns with read_length - 1 as --sjdbOverhang, so it must match the reads.",
+      "change_when": [
+        {"value": 151, "when": "The recorded forward read length is 151 (2x151 reads). Use F_bp exactly as recorded; R_bp should agree. Any length from 20 to 1000 is valid.", "evidence": "F_bp, corroborated by R_bp, in the metadata"},
+        {"value": 100, "when": "The recorded read length is 100.", "evidence": "F_bp / R_bp"},
+        {"value": 75, "when": "The recorded read length is 75.", "evidence": "F_bp / R_bp"},
+        {"value": 50, "when": "The recorded read length is 50.", "evidence": "F_bp / R_bp"}
+      ],
+      "keep_default_when": "No read length is recorded: keep 150, do not ask. When F_bp and R_bp differ, or differ between libraries, ask which read length STAR's index should use."
+    },
+    "skip_baserecalibration": {
+      "type": "boolean", "default": true, "upstream_default": false, "risk": "fails",
+      "does": "Skips GATK BaseRecalibrator and ApplyBQSR. On by default in a Nessie launch because BQSR needs dbsnp and known_indels, which Luria does not provision for rnavar.",
+      "change_when": [
+        {"value": false, "when": "The user wants GATK best-practice base recalibration and supplies the known-sites VCFs (dbsnp and known_indels with their indexes) on Luria for the run's genome build.", "evidence": "the question, and the user's files"}
+      ],
+      "keep_default_when": "Always without the user's known-sites files, and for non-model organisms with no known variant sets (the usage docs' own advice)."
+    },
+    "dbsnp": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "dbSNP VCF (bgzipped) of known variant sites for base recalibration.",
+      "change_when": [
+        {"value": "ask", "when": "skip_baserecalibration is turned off: ask for the dbSNP VCF on Luria, same build and contig names as the genome.", "evidence": "as for skip_baserecalibration"}
+      ]
+    },
+    "dbsnp_tbi": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Tabix index of the dbsnp VCF.",
+      "change_when": [
+        {"value": "ask", "when": "dbsnp is given: ask for its .tbi.", "evidence": "as for dbsnp"}
+      ]
+    },
+    "known_indels": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "VCF of known indel sites (for example Mills and 1000G gold standard) for base recalibration.",
+      "change_when": [
+        {"value": "ask", "when": "skip_baserecalibration is turned off: ask for the known-indels VCF on Luria.", "evidence": "as for skip_baserecalibration"}
+      ]
+    },
+    "known_indels_tbi": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Tabix index of the known_indels VCF.",
+      "change_when": [
+        {"value": "ask", "when": "known_indels is given: ask for its .tbi.", "evidence": "as for known_indels"}
+      ]
+    },
+    "aligner": {
+      "type": "enum", "allowed": ["star"], "default": "star", "risk": "fails",
+      "does": "Read aligner. STAR is the only choice in 1.3.0.",
+      "change_when": []
+    },
+    "star_twopass": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "STAR two-pass mode: junctions found in a first pass are used as annotated junctions in the second, so more spliced reads map across novel junctions (GATK RNA best practice).",
+      "change_when": [
+        {"value": false, "when": "The user asks for single-pass alignment, for example to match an earlier single-pass analysis.", "evidence": "the question"}
+      ]
+    },
+    "star_max_intron_size": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Largest intron STAR allows (--alignIntronMax); unset uses STAR's default, which suits mammals.",
+      "change_when": [
+        {"value": 5000, "when": "A compact-genome species with short introns (yeast, many fungi, Arabidopsis, C. elegans, Drosophila), where long spurious introns create false splice alignments and false variants near them. Use a value fitting the species.", "evidence": "the species"}
+      ]
+    },
+    "star_max_memory_bamsort": {
+      "type": "integer", "default": 0, "risk": "fails",
+      "does": "RAM for STAR's BAM sorting, in bytes; 0 uses the genome index size.",
+      "change_when": [
+        {"value": 32000000000, "when": "The user reports an earlier run failed at STAR's sorting for lack of memory (deep libraries, many highly expressed loci).", "evidence": "the question"}
+      ]
+    },
+    "star_bins_bamsort": {
+      "type": "integer", "default": 50, "risk": "fails",
+      "does": "Number of genome bins STAR uses for coordinate sorting.",
+      "change_when": [
+        {"value": 100, "when": "As for star_max_memory_bamsort: an earlier run failed at sorting.", "evidence": "the question"}
+      ]
+    },
+    "star_max_collapsed_junc": {
+      "type": "integer", "default": 1000000, "risk": "fails",
+      "does": "Largest number of collapsed junctions STAR keeps (--limitOutSJcollapsed).",
+      "change_when": [
+        {"value": 2000000, "when": "The user reports an earlier run failed because STAR exceeded this junction limit (very deep libraries).", "evidence": "the question"}
+      ]
+    },
+    "seq_platform": {
+      "type": "string", "default": "illumina", "risk": "output",
+      "does": "Sequencing platform written into the BAM read group (PL). A samplesheet seq_platform column wins over it.",
+      "change_when": [
+        {"value": "element", "when": "The metadata names a non-Illumina short-read instrument (for example Element AVITI); use that platform's name.", "evidence": "instrument model in the metadata"}
+      ]
+    },
+    "seq_center": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Sequencing centre written into the BAM read group (CN).",
+      "change_when": [
+        {"value": "MIT BioMicro Center", "when": "The metadata names the sequencing centre. Use its name as recorded, without quotes or brackets.", "evidence": "sequencing centre in the metadata"}
+      ]
+    },
+    "remove_duplicates": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Removes, rather than only marks, duplicate reads at Picard MarkDuplicates.",
+      "change_when": [
+        {"value": true, "when": "The user wants duplicates physically removed from the BAMs. GATK already ignores marked duplicates when calling, so this changes the BAM files, not normally the calls.", "evidence": "the question"}
+      ]
+    },
+    "extract_umi": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Moves UMIs out of the reads with UMI-tools extract before alignment, so UMI bases are not aligned as sequence.",
+      "change_when": [
+        {"value": true, "when": "The protocol says the library carries UMIs inside the reads. Also set umitools_bc_pattern (UMI in read 1) or umitools_bc_pattern2 (UMI in read 2). If the protocol says UMI but not where or how long, ask.", "evidence": "UMI in the protocol or the kit name"}
+      ]
+    },
+    "umitools_bc_pattern": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "UMI pattern for read 1 in umi_tools string form: N marks a UMI base, X a base kept in the read, C a cell barcode base.",
+      "change_when": [
+        {"value": "NNNNNN", "when": "extract_umi is on and the UMI is the first bases of read 1; one N per UMI base.", "evidence": "the protocol's read structure"}
+      ]
+    },
+    "umitools_bc_pattern2": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "UMI pattern for read 2, string form.",
+      "change_when": [
+        {"value": "NNNNNNNN", "when": "extract_umi is on and the UMI is the first bases of read 2 (Takara SMARTer Stranded Total RNA-Seq v3: 8 nt).", "evidence": "the protocol's read structure"}
+      ]
+    },
+    "umitools_umi_separator": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "Character separating the UMI in the read name.",
+      "change_when": [
+        {"value": ":", "when": "The UMI was already moved into the read names by other software (BCL Convert with UMI settings).", "evidence": "demultiplexing notes in the protocol"}
+      ]
+    },
+    "gatk_hc_call_conf": {
+      "type": "integer", "default": 20, "risk": "silent",
+      "does": "Minimum phred-scaled confidence at which HaplotypeCaller calls a variant.",
+      "change_when": [
+        {"value": 30, "when": "The scientist wants fewer, higher-confidence calls (for example candidates for validation).", "evidence": "the question"},
+        {"value": 10, "when": "The question needs maximum sensitivity (for example allele-specific expression at low-coverage sites) and the user accepts more false calls.", "evidence": "the question"}
+      ]
+    },
+    "generate_gvcf": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Also writes a GVCF per sample.",
+      "change_when": [
+        {"value": true, "when": "The user wants to joint-genotype these samples later or with other cohorts.", "evidence": "the question"}
+      ]
+    },
+    "no_intervals": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Calls variants without the gene interval file, so outside annotated exons too. Slower.",
+      "change_when": [
+        {"value": true, "when": "The question is about variants in unannotated or intronic transcribed regions (total or nuclear RNA, novel transcripts, a poorly annotated species).", "evidence": "the question, LibrarySelection, the species"}
+      ]
+    },
+    "feature_type": {
+      "type": "enum", "allowed": ["exon", "transcript", "gene"], "default": "exon", "risk": "silent",
+      "does": "Annotation feature the calling intervals are built from: exon keeps calls to exons; transcript or gene also covers introns.",
+      "change_when": [
+        {"value": "gene", "when": "Intronic variants matter: total RNA or nuclear RNA libraries with many pre-mRNA reads, or a question about intronic or splice-region variants deep in introns.", "evidence": "LibrarySelection or the protocol, the question"}
+      ]
+    },
+    "gatk_interval_scatter_count": {
+      "type": "integer", "default": 25, "risk": "fails",
+      "does": "Number of chunks the interval list is split into to run SplitNCigarReads and HaplotypeCaller in parallel.",
+      "change_when": [
+        {"value": 10, "when": "The user reports an earlier run overloaded the node with too many parallel GATK jobs.", "evidence": "the question"}
+      ]
+    },
+    "skip_intervallisttools": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Skips splitting the interval list for parallel GATK steps.",
+      "change_when": [
+        {"value": true, "when": "The user asks for one unsplit GATK job per sample.", "evidence": "the question"}
+      ]
+    },
+    "skip_exon_bed_check": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Skips the check that drops exon intervals on contigs absent from the FASTA.",
+      "change_when": [
+        {"value": true, "when": "Only when the user says the annotation and genome are known to match and the check wrongly removes intervals.", "evidence": "the question"}
+      ]
+    },
+    "skip_variantfiltration": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips GATK VariantFiltration, which flags (never removes) calls failing the QD, FS and SNP-cluster filters.",
+      "change_when": [
+        {"value": true, "when": "The user wants raw unflagged calls to filter with their own criteria.", "evidence": "the question"}
+      ]
+    },
+    "gatk_vf_qd_filter": {
+      "type": "number", "default": 2, "risk": "silent",
+      "does": "Flags calls with QualByDepth below this.",
+      "change_when": [
+        {"value": 3, "when": "The user asks for stricter filtering.", "evidence": "the question"}
+      ]
+    },
+    "gatk_vf_fs_filter": {
+      "type": "number", "default": 30, "risk": "silent",
+      "does": "Flags calls with FisherStrand (phred-scaled strand bias) above this.",
+      "change_when": [
+        {"value": 60, "when": "The user asks for the GATK generic hard-filter threshold for SNPs instead of the RNA-seq one.", "evidence": "the question"}
+      ]
+    },
+    "gatk_vf_window_size": {
+      "type": "integer", "default": 35, "risk": "silent",
+      "does": "Window, in bases, within which clustered SNPs are flagged.",
+      "change_when": [
+        {"value": 50, "when": "The user asks for a wider SNP-cluster window.", "evidence": "the question"}
+      ]
+    },
+    "gatk_vf_cluster_size": {
+      "type": "integer", "default": 3, "risk": "silent",
+      "does": "Number of SNPs within the window that counts as a cluster (at least 2).",
+      "change_when": [
+        {"value": 4, "when": "Highly polymorphic samples (for example a cross between divergent strains, or a hypermutated tumour) where real SNPs cluster and the default flags them.", "evidence": "the species or strain background, the sample type"}
+      ]
+    },
+    "bam_csi_index": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Writes CSI instead of BAI indexes. Turns off variant filtration, since VariantFiltration cannot read CSI-indexed VCFs.",
+      "change_when": [
+        {"value": true, "when": "The genome has chromosomes longer than 512 Mb (Monodelphis, wheat, barley, axolotl, some amphibians and conifers): a BAI index cannot address them.", "evidence": "the species"}
+      ]
+    },
+    "tools": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "Extra tools: seq2hla (HLA typing from the reads), umitools, snpeff, vep, merge (both snpEff and VEP), bcfann (bcftools annotate with the user's VCF). None runs by default.",
+      "change_when": [
+        {"value": "seq2hla", "when": "The question is about the samples' HLA types.", "evidence": "the question"},
+        {"value": "snpeff", "when": "The user wants functional annotation and has a snpEff cache on Luria (snpeff_cache and snpeff_db), or accepts download_cache. Tell them annotation caches are not provisioned.", "evidence": "the question, the user's cache"},
+        {"value": "vep", "when": "The user wants VEP annotation and gives a VEP cache on Luria (vep_cache, vep_species, vep_genome, vep_cache_version), or accepts download_cache.", "evidence": "the question, the user's cache"},
+        {"value": "bcfann", "when": "The user wants calls annotated from their own VCF (bcftools_annotations, its index and header lines).", "evidence": "the question"}
+      ]
+    },
+    "download_cache": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Downloads the snpEff and/or VEP cache named by tools before annotating (into the run's outdir). Large downloads.",
+      "change_when": [
+        {"value": true, "when": "Annotation is wanted, the user has no cache on Luria and agrees to the download.", "evidence": "the question"}
+      ]
+    },
+    "snpeff_cache": {
+      "type": "path", "ask_only": true, "default": "s3://annotation-cache/snpeff_cache/", "risk": "fails",
+      "does": "Root of the snpEff cache; the database sits in a subfolder named after snpeff_db.",
+      "change_when": [
+        {"value": "ask", "when": "tools includes snpeff or merge without download_cache: ask for the cache root on Luria.", "evidence": "as for tools"}
+      ]
+    },
+    "snpeff_db": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "snpEff database (genome.version). Filled from iGenomes only when the run uses an iGenomes key; with Luria's local references it is unset.",
+      "change_when": [
+        {"value": "GRCh38.99", "when": "snpEff annotation of human GRCh38 calls (the docs give 99 as the current default version). Use the database the user's cache holds.", "evidence": "the species, the user's cache"}
+      ]
+    },
+    "vep_cache": {
+      "type": "path", "ask_only": true, "default": "s3://annotation-cache/vep_cache/", "risk": "fails",
+      "does": "Root of the VEP cache (species/version_genome subfolders).",
+      "change_when": [
+        {"value": "ask", "when": "tools includes vep or merge without download_cache: ask for the cache root on Luria.", "evidence": "as for tools"}
+      ]
+    },
+    "vep_species": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "VEP species name, as in the cache folder.",
+      "change_when": [
+        {"value": "homo_sapiens", "when": "VEP runs on human calls.", "evidence": "the species"},
+        {"value": "mus_musculus", "when": "VEP runs on mouse calls.", "evidence": "the species"}
+      ]
+    },
+    "vep_genome": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "VEP genome assembly, as in the cache folder.",
+      "change_when": [
+        {"value": "GRCh38", "when": "VEP runs on human GRCh38 calls.", "evidence": "the species and genome build"},
+        {"value": "GRCm39", "when": "VEP runs on mouse GRCm39 calls.", "evidence": "the species and genome build"}
+      ]
+    },
+    "vep_cache_version": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "VEP cache version, as in the cache folder (for example 110 for 110_GRCh38).",
+      "change_when": [
+        {"value": "110", "when": "VEP runs and the user's cache folder is version 110. Use the version the cache on disk carries; ask if unknown.", "evidence": "the user's cache"}
+      ]
+    },
+    "vep_custom_args": {
+      "type": "string", "default": "--everything --filter_common --per_gene --total_length --offline --format vcf", "risk": "silent",
+      "does": "Arguments passed to VEP. --filter_common drops variants common in population databases.",
+      "change_when": [
+        {"value": "--everything --per_gene --total_length --offline --format vcf", "when": "VEP runs and common variants matter to the question (germline genotyping, allele-specific expression at common SNPs, eQTL work).", "evidence": "the question"}
+      ]
+    },
+    "vep_dbnsfp": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Adds dbNSFP pathogenicity scores through the VEP plugin. Needs dbnsfp and dbnsfp_tbi.",
+      "change_when": [
+        {"value": true, "when": "VEP runs, the question is about variant pathogenicity, and the user supplies a dbNSFP file.", "evidence": "the question"}
+      ]
+    },
+    "dbnsfp": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Processed dbNSFP file for the VEP plugin.",
+      "change_when": [
+        {"value": "ask", "when": "vep_dbnsfp is turned on: ask for the file on Luria.", "evidence": "as for vep_dbnsfp"}
+      ]
+    },
+    "dbnsfp_tbi": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Tabix index of the dbNSFP file.",
+      "change_when": [
+        {"value": "ask", "when": "dbnsfp is given: ask for its index.", "evidence": "as for dbnsfp"}
+      ]
+    },
+    "dbnsfp_consequence": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Limits dbNSFP annotation to variants with this consequence.",
+      "change_when": [
+        {"value": "missense_variant", "when": "vep_dbnsfp is on and the user wants scores on missense variants only.", "evidence": "the question"}
+      ]
+    },
+    "dbnsfp_fields": {
+      "type": "string", "default": "rs_dbSNP,HGVSc_VEP,HGVSp_VEP,1000Gp3_EAS_AF,1000Gp3_AMR_AF,LRT_score,GERP++_RS,gnomAD_exomes_AF", "risk": "output",
+      "does": "dbNSFP columns added to the annotation.",
+      "change_when": [
+        {"value": "rs_dbSNP,HGVSc_VEP,HGVSp_VEP,gnomAD_exomes_AF,CADD_phred,REVEL_score", "when": "vep_dbnsfp is on and the user names other scores (for example CADD or REVEL).", "evidence": "the question"}
+      ]
+    },
+    "vep_loftee": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Adds LOFTEE loss-of-function confidence through the VEP plugin.",
+      "change_when": [
+        {"value": true, "when": "VEP runs on human calls and the question is about loss-of-function variants.", "evidence": "the question, the species"}
+      ]
+    },
+    "vep_spliceai": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Adds SpliceAI splice-altering predictions through the VEP plugin. Needs the four spliceai_* files.",
+      "change_when": [
+        {"value": true, "when": "VEP runs, the question is about splice-altering variants, and the user supplies SpliceAI score files.", "evidence": "the question"}
+      ]
+    },
+    "spliceai_snv": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "SpliceAI raw scores for SNVs.",
+      "change_when": [
+        {"value": "ask", "when": "vep_spliceai is turned on.", "evidence": "as for vep_spliceai"}
+      ]
+    },
+    "spliceai_snv_tbi": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Index of the SpliceAI SNV scores.",
+      "change_when": [
+        {"value": "ask", "when": "vep_spliceai is turned on.", "evidence": "as for vep_spliceai"}
+      ]
+    },
+    "spliceai_indel": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "SpliceAI raw scores for indels.",
+      "change_when": [
+        {"value": "ask", "when": "vep_spliceai is turned on.", "evidence": "as for vep_spliceai"}
+      ]
+    },
+    "spliceai_indel_tbi": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Index of the SpliceAI indel scores.",
+      "change_when": [
+        {"value": "ask", "when": "vep_spliceai is turned on.", "evidence": "as for vep_spliceai"}
+      ]
+    },
+    "vep_spliceregion": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Adds finer splice-region consequence terms through the VEP SpliceRegion plugin.",
+      "change_when": [
+        {"value": true, "when": "VEP runs and the question is about variants near splice sites.", "evidence": "the question"}
+      ]
+    },
+    "bcftools_annotations": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Bgzipped VCF of custom annotations for bcftools annotate (tools bcfann).",
+      "change_when": [
+        {"value": "ask", "when": "tools includes bcfann: ask for the VCF on Luria.", "evidence": "as for tools"}
+      ]
+    },
+    "bcftools_annotations_tbi": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Index of bcftools_annotations.",
+      "change_when": [
+        {"value": "ask", "when": "tools includes bcfann.", "evidence": "as for tools"}
+      ]
+    },
+    "bcftools_header_lines": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Text file with the VCF header lines of the custom annotations (mandatory for bcfann).",
+      "change_when": [
+        {"value": "ask", "when": "tools includes bcfann.", "evidence": "as for tools"}
+      ]
+    },
+    "bcftools_columns": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "Optional text file naming which columns of the custom annotations to transfer, one per line.",
+      "change_when": [
+        {"value": "ask", "when": "tools includes bcfann and the user wants only some of its columns.", "evidence": "the question"}
+      ]
+    },
+    "save_reference": {
+      "type": "boolean", "default": true, "upstream_default": false, "risk": "output",
+      "does": "Keeps the STAR index and GATK reference files the pipeline builds, for reuse.",
+      "change_when": []
+    },
+    "save_merged_fastq": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps FASTQs merged from several runs of one sample.",
+      "change_when": [
+        {"value": true, "when": "Samples were sequenced over several runs or lanes and the user wants one FASTQ per sample.", "evidence": "repeated sample rows, the question"}
+      ]
+    },
+    "save_unaligned": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the reads STAR did not align.",
+      "change_when": [
+        {"value": true, "when": "The question is about reads outside the host genome (viral, microbial, transgene sequences).", "evidence": "the question"}
+      ]
+    },
+    "save_align_intermeds": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the intermediate BAMs from alignment.",
+      "change_when": [
+        {"value": true, "when": "The user wants the raw alignments for their own tools.", "evidence": "the question"}
+      ]
+    },
+    "skip_multiqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the MultiQC summary report.",
+      "change_when": []
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU RNA variants", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

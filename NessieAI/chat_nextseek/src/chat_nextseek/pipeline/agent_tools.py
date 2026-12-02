@@ -4,7 +4,9 @@ Anthropic-style tools driven by BedrockClient.chat_with_tools (submit tools expo
   - select_pipeline:   samples' own metadata/protocols + the question -> a pipeline verdict
   - resolve_samples:   UIDs/last-search -> compact leaf table (+ caches refs)
   - write_samplesheet: agent-built cohorts -> validated samplesheet CSV (CSV only)
-  - configure_run:     curated params + species references -> params.yml + launch.yml
+  - choose_params:     samples' own metadata/protocols + the question -> parameter changes, for a
+                       pipeline with a parameter menu (seqera/param_menus/)
+  - configure_run:     curated params + chosen params + species references -> params.yml + launch.yml
   - submit_to_luria:   submit the built run to MIT's Luria SLURM cluster
   - submit_to_luria:   submit the built launch artifacts to the Luria SLURM cluster
   - conclude:          terminate the conversation (control tool, intercepted by the loop)
@@ -88,7 +90,8 @@ from ..helpers.uid_check import expand_uid_prefixes, is_uid_prefix
 
 import concurrent.futures
 
-from . import selection
+from . import param_choice, selection
+from ..seqera.param_menu import has_menu, menu_params, unchosen
 from .sample_digest import DigestError, build_sample_digest
 from .selection_context import PayloadTooLargeError, build_selection_context
 from ..seqera.nfcore_atlas import load_atlas
@@ -186,10 +189,32 @@ PIPELINE_TOOL_SCHEMAS: list[dict[str, Any]] = [
         },
     },
     {
+        "name": "choose_params",
+        "description": (
+            "Choose this run's parameters from the samples' own metadata and protocols plus the "
+            "user's question. Call it AFTER write_samplesheet and BEFORE configure_run whenever "
+            "resolve_samples said parameter_choice='choose_params' for the pipeline. Returns the "
+            "parameters it changes from the defaults, each with its reason and the evidence, and any "
+            "questions the user must answer first. configure_run applies the changes itself: do not "
+            "re-send them, only send what the user asks to change. When it returns questions, relay "
+            "them in plain text and STOP before configure_run."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "question": {"type": "string",
+                             "description": ("The user's request in their own words, VERBATIM (what they "
+                                             "want to learn or run). Do not paraphrase it.")},
+            },
+            "required": ["question"],
+        },
+    },
+    {
         "name": "configure_run",
         "description": (
             "Build the Luria run config (params.yml + launch.yml) for the run. Call AFTER "
-            "write_samplesheet. Set pipeline params from the param_menu returned by resolve_samples; "
+            "write_samplesheet (and after choose_params, when the pipeline uses it). Set pipeline "
+            "params from the param_menu returned by resolve_samples; "
             "genome/reference defaults come from the samples' detected species. Returns the resolved "
             "params + reference_status so you can show the user and let them steer; re-call to change "
             "params. Does NOT submit. If a param is rejected, fix it and call again."
@@ -303,6 +328,7 @@ def build_pipeline_tool_schemas(config) -> list[dict[str, Any]]:
         _SCHEMA_BY_NAME["select_pipeline"],
         _SCHEMA_BY_NAME["resolve_samples"],
         _SCHEMA_BY_NAME["write_samplesheet"],
+        _SCHEMA_BY_NAME["choose_params"],
         _SCHEMA_BY_NAME["configure_run"],
     ]
     # Tower/Seqera retired: Luria is the only exposed launch target. tool_submit_to_tower
@@ -566,6 +592,12 @@ def tool_resolve_samples(config: "ChatConfig", session, state: dict, tool_input:
         }} if gdc_leaves else {}),
         "detected_species": detected_species,
         "bundle_key": bundle_key,
+        **({"parameter_choice": "choose_params",
+            "parameter_choice_note": ("This pipeline's parameters are chosen by choose_params, from the "
+                                      "samples' metadata and protocols, after write_samplesheet. param_menu "
+                                      "lists only Nessie's curated settings; leave them to choose_params "
+                                      "unless the user asks for a value.")}
+           if has_menu(pipeline_key) else {}),
         "param_menu": ctx.get("params", {}),
         "reference_resources": ctx.get("reference_resources", []),
         **({"data_driven_params": ddp} if ddp else {}),
@@ -764,10 +796,13 @@ def tool_write_samplesheet(config: "ChatConfig", state: dict, tool_input: dict, 
     # A rebuilt sheet is asked about afresh: the old pairing confirmation was for the old rows.
     state.pop("pairing_asked_at_user_msgs", None)
     state.pop("pairing_confirmed_for", None)
+    # The parameters were chosen for the old rows too.
+    state.pop("param_choice", None)
 
     return json.dumps({
         "ok": True,
         "pipeline_key": pipeline_key,
+        **({"next": "choose_params"} if has_menu(pipeline_key) else {}),
         "samplesheet": result.saved_files.get("samplesheet"),
         "total_rows": result.samplesheet_row_count,
         "grouped_by_cohort": grouped,
@@ -830,6 +865,12 @@ def tool_configure_run(config: "ChatConfig", state: dict, tool_input: dict, log_
                            "ask_the_user": ask,
                            "message": ("Relay `ask_the_user` to the user in plain text and STOP. "
                                        "Do not call conclude, and do not invent values.")})
+
+    # A pipeline with a parameter menu runs with the parameters choose_params chose from the
+    # cohort's evidence, unless the agent sent a value of its own (the user steering).
+    chosen_params, overridden_params, refusal = _apply_param_choice(state, pipeline_key, samplesheet, agent_params)
+    if refusal:
+        return refusal
 
     # The comparison the user stated becomes a contrasts CSV in the run folder, which
     # submit_to_luria stages beside the samplesheet; an absolute path is the user's
@@ -1081,7 +1122,8 @@ def tool_configure_run(config: "ChatConfig", state: dict, tool_input: dict, log_
     #     -> supplied/hard error, correctly, since the agent chose that literal value.
     revision = (tool_input.get("revision")
                 or (NFCORE_PIPELINE_CATALOG.get(pipeline_key) or {}).get("default_revision"))
-    sent_by_model = set(tool_input.get("params") or {})
+    # choose_params' changes count as sent: the agent can correct one by sending another value.
+    sent_by_model = set(tool_input.get("params") or {}) | set(chosen_params)
     supplied = {k: v for k, v in merged.items() if k in agent_params and k in sent_by_model}
     curated = {k: v for k, v in merged.items() if k not in supplied}
 
@@ -1102,6 +1144,18 @@ def tool_configure_run(config: "ChatConfig", state: dict, tool_input: dict, log_
         by_genome = [n for n in unset if n in genome_fills(pipeline_key, revision)]
         if by_genome:
             return _ask_for_genome(pipeline_key, by_genome, reference_status, bundle_key)
+        # A required file path only the user can give (an ask_only menu entry such as rnafusion's
+        # genomes_base): ask for it, since a run built without it fails on the cluster.
+        user_paths = [n for n in unset if (menu_params(pipeline_key).get(n) or {}).get("ask_only")]
+        if user_paths:
+            return json.dumps({
+                "ok": False,
+                "needs_user_input": user_paths,
+                "ask_the_user": "\n".join(
+                    f"- {n}: {menu_params(pipeline_key)[n]['does']} Where is it on Luria?" for n in user_paths),
+                "message": ("Relay `ask_the_user` in plain words and STOP. Pass the path the user gives in "
+                            "configure_run's params; never invent one."),
+            })
         sendable = agent_param_names(pipeline_key)
         schema_errors = [required_message(pipeline_key, revision, n) for n in unset if n in sendable]
         required_warnings = [required_message(pipeline_key, revision, n) for n in unset
@@ -1168,6 +1222,11 @@ def tool_configure_run(config: "ChatConfig", state: dict, tool_input: dict, log_
         "launch_yml": result.saved_files.get("launch"),
         # Echo it back to the user before submit: which way round is their call.
         **({"contrasts_written": contrasts_rows} if contrasts_rows else {}),
+        # Show the user each before they confirm: what changed from the default, and why.
+        **({"param_changes": [{"param": name, "value": ch.get("value"), "reason": ch.get("reason"),
+                               "evidence": ch.get("evidence")} for name, ch in chosen_params.items()]}
+           if chosen_params else {}),
+        **({"param_changes_overridden": overridden_params} if overridden_params else {}),
         # Echoed so the user sees which databases (and so which classifiers) the run uses.
         **({"databases_written": databases_rows} if databases_rows else {}),
         **({"user_confirmed": confirmed} if (confirmed := {
@@ -2318,6 +2377,171 @@ def tool_select_pipeline(config: "ChatConfig", session, state: dict, tool_input:
                          digest.get("protocol_text_status") if isinstance(digest, dict) else None)
 
 
+def _bounded(fn, timeout: float, **kwargs):
+    """``fn(**kwargs)`` on a worker thread, or raise TimeoutError after ``timeout`` seconds.
+
+    Not ``with ThreadPoolExecutor(...)``: its __exit__ waits for the call to finish, which
+    would turn the timeout into a no-op (see tool_select_pipeline). The abandoned call runs
+    on to its own request timeouts and holds no locks.
+    """
+    pool = concurrent.futures.ThreadPoolExecutor(max_workers=1)
+    try:
+        return pool.submit(fn, **kwargs).result(timeout=timeout)
+    finally:
+        pool.shutdown(wait=False)
+
+
+_PARAM_CHOICE_UNAVAILABLE = (
+    "No parameters were chosen from the evidence ({reason}). Call configure_run with the "
+    "defaults, setting a param only where the user asked for it or the resolve_samples evidence "
+    "plainly calls for it, and tell the user the parameters were not checked against the "
+    "samples' protocols."
+)
+_PARAM_CHOICE_ASK = (
+    "Ask the user these questions in plain text, together with the changes above and their "
+    "reasons, and STOP. Do not call configure_run until they reply. Pass the values they give "
+    "in configure_run's params; when they decline, call configure_run without them."
+)
+_PARAM_CHOICE_NEXT = (
+    "Call configure_run next: it applies these changes itself. When you show the user the run "
+    "before they confirm it, list each change with its reason in one short line."
+)
+
+
+def _record_param_choice(state: dict, pipeline_key: str, samplesheet: str,
+                         choice: "param_choice.ParamChoice", n_uids: int) -> str:
+    state["param_choice"] = {
+        "pipeline_key": pipeline_key,
+        "samplesheet": samplesheet,
+        "ok": choice.ok,
+        "changes": choice.changes,
+        "asks": choice.asks,
+        "asked_at_user_msgs": _user_msg_count(state) if choice.asks else None,
+    }
+    if not choice.ok:
+        print(f"[DEBUG][PIPELINE_AGENT] choose_params unavailable: {choice.error}")
+        return json.dumps({"ok": True, "status": "unavailable", "reason": choice.error, "n_uids": n_uids,
+                           "message": _PARAM_CHOICE_UNAVAILABLE.format(reason=choice.error)})
+    defaults = {name: spec.get("default") for name, spec in param_choice.load_menu(pipeline_key)["params"].items()}
+    return json.dumps({
+        "ok": True,
+        "status": "chosen",
+        "n_uids": n_uids,
+        "summary": choice.summary,
+        "changes": [{"param": name, "value": ch["value"], "default": defaults.get(name),
+                     "reason": ch["reason"], "evidence": ch["evidence"]}
+                    for name, ch in choice.changes.items()],
+        "asks": choice.asks,
+        **({"dropped": choice.dropped} if choice.dropped else {}),
+        "message": _PARAM_CHOICE_ASK if choice.asks else _PARAM_CHOICE_NEXT,
+    })
+
+
+def tool_choose_params(config: "ChatConfig", state: dict, tool_input: dict) -> str:
+    """Choose the run's parameters from the cohort's evidence and the user's question.
+
+    Like select_pipeline, it makes its own model call: the evidence (metadata summary and full
+    protocol text) lives and dies inside the call, and only the chosen changes come back. Never
+    returns ok=false for a failure to choose: that becomes status 'unavailable', which puts the
+    agent back on the defaults. ok=false is for a call made out of order.
+    """
+    question = (tool_input.get("question") or "").strip()
+    if not question:
+        return json.dumps({"ok": False, "error": (
+            "choose_params requires 'question': the user's request, verbatim.")})
+    pipeline_key = state.get("pipeline_key") or ""
+    if not has_menu(pipeline_key):
+        return json.dumps({"ok": False, "error": (
+            f"{pipeline_key or 'this pipeline'} has no parameter menu yet: set its params from the "
+            "param_menu resolve_samples returned, and call configure_run.")})
+    samplesheet = (state.get("artifacts") or {}).get("samplesheet")
+    if not samplesheet:
+        return json.dumps({"ok": False, "error": "Build the samplesheet first with write_samplesheet."})
+
+    rows = _samplesheet_rows(state)
+    uids = list(dict.fromkeys(str(r.get("sample") or "").strip() for r in rows if str(r.get("sample") or "").strip()))
+    if not uids:
+        return _record_param_choice(state, pipeline_key, samplesheet, param_choice.failed(
+            "the samplesheet names no NExtSEEK samples to profile"), 0)
+    if len(uids) > MAX_SELECTION_UIDS:
+        return _record_param_choice(state, pipeline_key, samplesheet, param_choice.failed(
+            f"{len(uids)} samples is past the {MAX_SELECTION_UIDS}-sample limit for profiling a cohort"), len(uids))
+
+    try:
+        digest = _bounded(build_sample_digest, DIGEST_TIMEOUT_SECONDS, config=config, uids=uids)
+    except concurrent.futures.TimeoutError:
+        return _record_param_choice(state, pipeline_key, samplesheet, param_choice.failed(
+            f"profiling these samples timed out after {DIGEST_TIMEOUT_SECONDS:.0f}s"), len(uids))
+    except Exception as exc:  # noqa: BLE001 - degrade, never block
+        return _record_param_choice(state, pipeline_key, samplesheet, param_choice.failed(
+            f"these samples could not be profiled: {type(exc).__name__}: {exc}"), len(uids))
+
+    try:
+        payload = param_choice.build_payload(pipeline_key, digest, param_choice.run_facts(rows))
+        client, model_name, budget = config.get_agent_model("pipeline_agent")
+        choice = _bounded(param_choice.decide, SELECTION_MODEL_TIMEOUT_SECONDS, client=client,
+                          model=model_name, budget=budget, pipeline_key=pipeline_key, payload=payload,
+                          question=question)
+    except concurrent.futures.TimeoutError:
+        choice = param_choice.failed(
+            f"choosing parameters timed out after {SELECTION_MODEL_TIMEOUT_SECONDS:.0f}s")
+    except Exception as exc:  # noqa: BLE001
+        choice = param_choice.failed(f"the parameter model could not be run: {type(exc).__name__}: {exc}")
+    return _record_param_choice(state, pipeline_key, samplesheet, choice, len(uids))
+
+
+def _apply_param_choice(state: dict, pipeline_key: str, samplesheet: str,
+                        agent_params: dict) -> tuple[dict[str, dict], list[dict], str | None]:
+    """Fold choose_params' changes into ``agent_params`` (a value the agent sent wins: that is the
+    user steering). Returns (applied, overridden, refusal): a refusal when the pipeline has a menu
+    and choose_params has not run for this samplesheet, or its questions are unanswered."""
+    if not has_menu(pipeline_key):
+        return {}, [], None
+    choice = state.get("param_choice") or {}
+    if choice.get("pipeline_key") != pipeline_key or choice.get("samplesheet") != samplesheet:
+        return {}, [], json.dumps({"ok": False, "error": (
+            f"Call choose_params first: {pipeline_key}'s parameters are chosen from the samples' "
+            "metadata and protocols before the run is configured.")})
+    asked_at = choice.get("asked_at_user_msgs")
+    if choice.get("asks") and asked_at is not None and _user_msg_count(state) <= asked_at:
+        return {}, [], json.dumps({
+            "ok": False,
+            "needs_user_input": [a.get("param") for a in choice["asks"] if a.get("param")],
+            "ask_the_user": "\n".join(f"- {a['question']}" for a in choice["asks"]),
+            "message": ("choose_params left questions for the user. Relay `ask_the_user` in plain text "
+                        "and STOP; call configure_run after they reply."),
+        })
+    # What the agent sent for a menu parameter is the user steering: keep it for later calls, so
+    # changing one setting does not drop an answer given earlier (a re-sent value replaces it).
+    menu = menu_params(pipeline_key)
+    kept = choice.setdefault("sent", {})
+    kept.update({k: v for k, v in agent_params.items() if k in menu})
+    for name, value in kept.items():
+        agent_params.setdefault(name, value)
+    applied: dict[str, dict] = {}
+    overridden: list[dict] = []
+    for name, change in (choice.get("changes") or {}).items():
+        if name in agent_params:
+            if agent_params[name] != change.get("value"):
+                overridden.append({"param": name, "chosen": change.get("value"), "sent": agent_params[name]})
+            continue
+        agent_params[name] = change.get("value")
+        applied[name] = change
+    # A must_choose parameter nobody set would stop the run or silently change its result: ask,
+    # whatever choose_params managed (it may have been unavailable).
+    missing = unchosen(pipeline_key, agent_params)
+    if missing:
+        return {}, [], json.dumps({
+            "ok": False,
+            "needs_user_input": [name for name, _ in missing],
+            "ask_the_user": "\n".join(f"- {name}: {why} Which value should this run use?" for name, why in missing),
+            "message": ("These settings must be chosen and the samples' evidence did not settle them. Relay "
+                        "`ask_the_user` in plain words, with the options the menu allows, and STOP; pass the "
+                        "user's answer in configure_run's params."),
+        })
+    return applied, overridden, None
+
+
 def dispatch_pipeline_tool_call(*, config, session, state: dict, name: str, tool_input: dict,
                                 log_dir: str, send_event=None) -> str:
     """Route a non-control tool to its implementation. 'conclude' is intercepted by the loop."""
@@ -2330,6 +2554,8 @@ def dispatch_pipeline_tool_call(*, config, session, state: dict, name: str, tool
     if name == "write_samplesheet":
         state["pipeline_key"] = tool_input.get("pipeline_key") or state.get("pipeline_key")
         return tool_write_samplesheet(config, state, tool_input, log_dir)
+    if name == "choose_params":
+        return tool_choose_params(config, state, tool_input)
     if name == "configure_run":
         state["pipeline_key"] = tool_input.get("pipeline_key") or state.get("pipeline_key")
         out = tool_configure_run(config, state, tool_input, log_dir)
