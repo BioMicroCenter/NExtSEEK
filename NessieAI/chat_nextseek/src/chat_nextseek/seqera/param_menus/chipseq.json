@@ -60,11 +60,12 @@
     },
     "narrow_peak": {
       "type": "boolean", "default": false, "risk": "silent",
-      "does": "Calls MACS3 narrowPeaks (a transcription factor's sharp sites); the default is the --broad mode (a histone mark's domains). One value covers the whole run.",
+      "does": "Calls MACS3 narrowPeaks (sharp, punctate sites: a transcription factor's, or a point-source histone mark's); the default is the --broad mode (a domain histone mark's wide regions). One value covers the whole run.",
       "change_when": [
-        {"value": true, "when": "The IP target is a transcription factor or other sequence-specific DNA-binding protein (CTCF, FoxA1, p53, an epitope-tagged factor), with no histone mark among the IPs. Input and IgG control rows have no say. If nothing in the names, protocols, notes or antibody says what the target is, ask whether it is a transcription factor (narrow) or a histone mark (broad).", "evidence": "the antibody target in sample Name, Protocol, Notes or AntibodyParent"}
+        {"value": true, "when": "The IP target is a transcription factor or other sequence-specific DNA-binding protein (CTCF, FoxA1, p53, an epitope-tagged factor), with no histone mark among the IPs. Input and IgG control rows have no say. If nothing in the names, protocols, notes or antibody says what the target is, ask what the target is: a transcription factor is narrow, and a histone mark is narrow or broad by the mark.", "evidence": "the antibody target in sample Name, Protocol, Notes or AntibodyParent"},
+        {"value": true, "when": "The IP target is a point-source histone mark, one that sits in sharp peaks at promoters and enhancers: H3K27ac, H3K4me3, H3K4me2, H3K9ac or H2A.Z (ENCODE's histone ChIP-seq standards class these as narrow marks). A histone mark is not broad by default: which kind it is depends on the mark.", "evidence": "the mark in sample Name, Protocol, Notes or AntibodyParent"}
       ],
-      "keep_default_when": "The target is a histone mark: the sample names, protocol, notes or antibody carry H3K, H4K, H2AK, H2BK or 'histone' (for example H3K27me3, H3K36me3, H3K9me3). If these read both ways, ask. If the cohort holds both histone marks and transcription factors, say they are best run separately, as one setting covers the run."
+      "keep_default_when": "The target is a domain histone mark, one that covers wide regions: H3K27me3, H3K36me3, H3K9me3, H3K9me2, H3K4me1, H3K79me2 or H4K20me1 (ENCODE's broad marks). For a histone mark on neither list (the names, protocol, notes or antibody carry H3K, H4K, H2AK, H2BK or 'histone' and nothing more), ask whether its signal is punctate or spread in domains. If these read both ways, ask. If the cohort holds both histone marks and transcription factors, say they are best run separately, as one setting covers the run."
     },
     "broad_cutoff": {
       "type": "number", "default": 0.1, "risk": "silent",

@@ -7,46 +7,46 @@
     {
       "id": "250605SHO",
       "pipeline": "rnaseq", "cohort": "250605SHO::A.GEX",
-      "question": "Which genes change between the treated and control samples?",
-      "expected": {"extra_salmon_quant_args": "--noLengthCorrection"},
-      "must_ask": [],
+      "question": "Which genes change between the COL2A1-edited chondronoids and the wild-type ones?",
+      "expected": {"extra_salmon_quant_args": "--noLengthCorrection", "with_umi": true, "umi_discard_read": 1},
+      "must_ask": ["umitools_bc_pattern"],
       "verified": false,
-      "notes": "Suggested from the repo: the prep text calls it an oligo(dT)-primed UMI-based 3' RNA-Seq library, with no structured field saying so. Check whether with_umi and a UMI pattern belong in expected, or in must_ask if the read structure is not stated."
+      "notes": "Read from prod and the protocol document (2026-12-02), not yet checked by a person who knows the cohort. The protocol describes a 3' tag library: custom RT primers add a 6 bp sample barcode and a UMI, cDNA from 24 wells is pooled, and sequencing is paired-end 20/57 nt (D.SEQ F_bp 20, R_bp 57), so read 1 is the barcode and UMI read and read 2 the cDNA. Hence no length correction, UMI deduplication, and read 1 dropped after extraction. The UMI's length and position are not stated, so the pattern is asked. Also to check: whether each D.SEQ FASTQ is one demultiplexed sample or a pool of wells. The groups are the COL2A1 p.Arg719Cys edit against wild type (and early against late culture), not treated against control."
     },
     {
       "id": "250409KAM",
       "pipeline": "rnaseq", "cohort": "250409KAM::A.GEX",
-      "question": "Which genes change between the treated and control samples?",
+      "question": "Which genes change in the endothelial cells under flow compared with the static devices?",
       "expected": {}, "must_ask": [], "verified": false,
-      "notes": "Fill in from the cohort's protocol: library kit, 3' or full-length, UMIs, spike-ins, rRNA depletion."
+      "notes": "Fill in from the cohort's protocol. Read on prod (2026-12-02): HUVEC and lung fibroblasts sorted out of microfluidic devices (groups EC or FB, each Static, Flow 15 days or Flow 24 days), total RNA, paired-end 2x50, LibrarySelection RANDOM; the protocol document names no library kit, 3' prep, UMI or spike-in, so nothing found so far calls for a non-default. The groups are flow against static, not treated against control."
     },
     {
       "id": "240709KAM",
       "pipeline": "rnaseq", "cohort": "240709KAM::A.GEX",
-      "question": "Which genes change between the treated and control samples?",
+      "question": "Which genes change between the EGFP-positive and the EGFP-negative cells?",
       "expected": {}, "must_ask": [], "verified": false,
-      "notes": "Fill in from the cohort's protocol."
+      "notes": "Fill in from the cohort's protocol. Read on prod (2026-12-02): four MDA-MB-231 libraries, total RNA, NEBNext Ultra II Directional (a full-length stranded kit), paired-end 2x50; no UMI or spike-in is named, so nothing found so far calls for a non-default. The groups are sorted EGFP-positive against EGFP-negative, not treated against control."
     },
     {
       "id": "231101GRI",
       "pipeline": "rnaseq", "cohort": "231101GRI::A.GEX",
-      "question": "Which genes change between the treated and control samples?",
-      "expected": {}, "must_ask": [], "verified": false,
-      "notes": "Fill in from the cohort's protocol."
+      "question": "Which genes change in the organoids when IL-1B is added on top of estradiol?",
+      "expected": {"extra_salmon_quant_args": "--noLengthCorrection"}, "must_ask": [], "verified": false,
+      "notes": "Read from the protocol document on prod (2026-12-02), not yet checked by a person who knows the cohort: the bulk libraries are 'High Throughput 3' Digital Gene Expression (3'DGE) RNAseq', a 3' tag prep, so no length correction. The document does not say whether the reads carry UMIs or how; no read lengths are recorded. Check whether with_umi belongs in expected or its pattern in must_ask."
     },
     {
       "id": "240910LAU",
       "pipeline": "rnaseq", "cohort": "240910LAU::A.GEX",
-      "question": "Which genes change between the treated and control samples?",
+      "question": "Which genes change between the infected and the uninfected mice?",
       "expected": {}, "must_ask": [], "verified": false,
-      "notes": "Its D.SEQ records carry no protocol reference, so the protocol-dependent silent parameters should be kept at default or asked about, never guessed. A useful negative case once expected is filled in."
+      "notes": "Its D.SEQ records carry no protocol reference, so the protocol-dependent silent parameters should be kept at default or asked about, never guessed. A useful negative case once expected is filled in. The cohort is two species (2026-12-02, prod): 87 mouse blood libraries (Uninfected, low or high dose M. tuberculosis) and 89 human patient blood libraries (active or latent tuberculosis), so the question names the mice; one parameter set over all 176 against one genome is wrong."
     },
     {
       "id": "240910LAU-isoforms",
       "pipeline": "rnaseq", "cohort": "240910LAU::A.GEX",
-      "question": "Which transcript isoforms change between the treated and control samples?",
+      "question": "Which transcript isoforms change between the infected and the uninfected mice?",
       "expected": {}, "must_ask": [], "verified": false,
-      "notes": "Same cohort, a transcript-level question: checks the question moves isoform-related settings (Salmon bias models, StringTie) only when the library is full-length."
+      "notes": "Same cohort, a transcript-level question: checks the question moves isoform-related settings (Salmon bias models, StringTie) only when the library is full-length. The cohort also holds 89 human patient libraries; the question is about the 87 mouse ones (see 240910LAU)."
     },
     {
       "id": "methylation-presets",
@@ -67,10 +67,10 @@
     {
       "id": "chip-read-length-and-peaks",
       "pipeline": "chipseq", "cohort": "test::chip",
-      "question": "Where does H3K27ac bind in these samples?",
-      "expected": {"read_length": 75, "narrow_peak": false},
+      "question": "Where is H3K27ac enriched in these samples?",
+      "expected": {"read_length": 75, "narrow_peak": true},
       "must_ask": [], "verified": true,
-      "notes": "Carried over from the retired rule test test_the_chip_cohort_gets_75_and_broad_peaks_with_inputs_abstaining: H3K27ac is a histone mark, so broad peaks (docs/usage.md); the input controls have no say."
+      "notes": "read_length is carried over from the retired rule test test_the_chip_cohort_gets_75_and_broad_peaks_with_inputs_abstaining. narrow_peak was false there ('a histone mark, so broad'); changed on the owner's instruction (2026-12-02): H3K27ac is a point-source mark that ENCODE's histone ChIP-seq standards class as narrow (with H3K4me3 and H3K9ac), and the docs/usage.md line the rule cited is about merging consensus peaks across antibodies, not about this mark. The input controls have no say."
     },
     {
       "id": "cutandrun-spike-in",
