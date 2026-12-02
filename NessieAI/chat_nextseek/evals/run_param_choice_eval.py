@@ -12,7 +12,9 @@ Cases come from two places:
   - the owner-ruled pipeline-scenario stories (`NessieAI/tests/pipeline_scenarios/stories/`): every
     ruled story with one acceptable pipeline, a built launch and `launch.must_match` settings becomes
     a verified case. Parameters only the user can supply (the template's `required_user_params`) are
-    left out: configure_run asks for those, not choose_params. `--no-stories` skips them.
+    left out: configure_run asks for those, not choose_params. A parameter the cases file's
+    `cohort_asks` names for the story's cohort becomes must_ask: the story's value is where the
+    conversation ends once the user answers. `--no-stories` skips them.
 
 The eval builds each cohort's digest against the live instance (a test cohort only on a stack it
 was uploaded to), makes the same call production makes (`pipeline.param_choice.decide`, on the
@@ -61,8 +63,13 @@ def _stories():
     return stories
 
 
-def story_cases() -> list[dict[str, Any]]:
-    """A verified case per ruled story that pins launch settings on one menu pipeline."""
+def story_cases(cohort_asks: dict[str, Any] | None = None) -> list[dict[str, Any]]:
+    """A verified case per ruled story that pins launch settings on one menu pipeline.
+
+    ``cohort_asks`` (from the cases file) names, per cohort, parameters the call must ask about rather
+    than set: the story's launch value is where the conversation ends once the user has answered, so on
+    that cohort the parameter moves from ``expected`` to ``must_ask``."""
+    cohort_asks = cohort_asks or {}
     out = []
     for story in _stories().load_stories():
         must = (story.launch or {}).get("must_match") or {}
@@ -73,10 +80,11 @@ def story_cases() -> list[dict[str, Any]]:
         if not has_menu(pipeline):
             continue
         user_only = {s["name"] for s in required_user_params(pipeline)}
-        expected = {k: v for k, v in must.items() if k not in user_only}
-        if expected:
+        asks = [p for p in (cohort_asks.get(story.cohort) or {}).get("params") or [] if p in must]
+        expected = {k: v for k, v in must.items() if k not in user_only and k not in asks}
+        if expected or asks:
             out.append({"id": f"story:{story.id}", "pipeline": pipeline, "cohort": story.cohort,
-                        "question": story.question, "expected": expected, "must_ask": [],
+                        "question": story.question, "expected": expected, "must_ask": asks,
                         "verified": True, "notes": f"owner-ruled story {story.id}"})
     return out
 
@@ -120,16 +128,19 @@ def main() -> int:
     parser.add_argument("--case", action="append", default=None, help="Run only these case ids (repeatable).")
     parser.add_argument("--pipeline", action="append", default=None, help="Run only these pipelines (repeatable).")
     parser.add_argument("--no-stories", action="store_true", help="Leave out the owner-ruled story cases.")
+    parser.add_argument("--verified-only", action="store_true", help="Run only the cases a person has checked.")
     parser.add_argument("--dry-run", action="store_true", help="List the cases and stop; no model calls.")
     parser.add_argument("--repeats", type=int, default=1,
                         help="Ask each case N times; a case passes only if it passes every time.")
     args = parser.parse_args()
 
-    cases = json.loads(args.cases.read_text())["cases"]
+    case_file = json.loads(args.cases.read_text())
+    cases = case_file["cases"]
     if not args.no_stories:
-        cases += story_cases()
+        cases += story_cases(case_file.get("cohort_asks"))
     cases = [c for c in cases if (not args.case or c["id"] in args.case)
-             and (not args.pipeline or c["pipeline"] in args.pipeline)]
+             and (not args.pipeline or c["pipeline"] in args.pipeline)
+             and (not args.verified_only or c.get("verified"))]
     if args.dry_run:
         for c in cases:
             print(f"  {c['id']:40} {c['pipeline']:20} {c['cohort']:24} "

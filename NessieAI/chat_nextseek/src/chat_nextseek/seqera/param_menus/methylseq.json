@@ -50,7 +50,7 @@
       "change_when": [
         {"value": true, "when": "The kit or method is RRBS: ExpressionKit names RRBS or reduced representation, corroborated by SequencingType (rrbs, reduced representation), the Protocol field (rrbs, reduced representation, MspI), LibrarySelection (Reduced Representation), the sample Name (rrbs) or protocol text such as 'reduced representation bisulfite' or 'MspI digest'. Zymo-Seq RRBS libraries count. If these fields disagree about whether the libraries are RRBS, ask which is right.", "evidence": "ExpressionKit, SequencingType, Protocol, LibrarySelection, Name, protocol text"}
       ],
-      "keep_default_when": "Nothing names RRBS or an MspI digest: the preset stays off. Tecan (NuGEN) Ovation RRBS Methyl-Seq libraries carry diversity bases that need the kit's own trimming, and Trim Galore's guide says not to use --rrbs for them: ask the user how they want those trimmed rather than turning this on."
+      "keep_default_when": "Nothing names RRBS or an MspI digest: the preset stays off. Tecan (NuGEN) Ovation RRBS Methyl-Seq libraries are the exception to change_when: the kit adds 0-3 bases after each MspI site, so Trim Galore's RRBS guide says not to use --rrbs for it (the 2 bp trim lands in the wrong place), and this pipeline cannot run Tecan's own diversity trimming. Neither setting is clean, so set neither rrbs nor skip_deduplication for these libraries: ask the user, in one question, whether to turn rrbs on (the 2 bp trim, and no deduplication) or keep it off and skip deduplication only (RRBS reads share MspI start positions, so deduplication would discard real reads), and say that Tecan's trimming step is not run either way."
     },
     "em_seq": {
       "type": "boolean", "default": false, "risk": "silent",
@@ -368,7 +368,7 @@
       "change_when": [
         {"value": true, "when": "Amplicon (targeted PCR) bisulfite sequencing: every read of an amplicon starts at the same place, so deduplication would discard nearly all of it.", "evidence": "amplicon or targeted PCR in the protocol, LibrarySelection PCR"}
       ],
-      "keep_default_when": "Whole-genome and capture libraries: PCR duplicates inflate coverage and bias the calls."
+      "keep_default_when": "Whole-genome and capture libraries: PCR duplicates inflate coverage and bias the calls. Tecan Ovation RRBS libraries: ask, as rrbs says, rather than set this."
     },
     "skip_fastqc": {
       "type": "boolean", "default": false, "risk": "output",

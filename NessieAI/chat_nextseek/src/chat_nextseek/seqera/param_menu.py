@@ -56,6 +56,10 @@ def _check(pipeline_key: str, menu: dict[str, Any]) -> None:
             unknown = [p for p in must.get("unless_set") or [] if p not in params]
             if unknown:
                 raise ParamMenuError(f"{where}: must_choose.unless_set names params not in the menu: {unknown}")
+    excluded = {p for names in (menu.get("excluded") or {}).values() for p in names}
+    both = sorted(excluded & set(params))
+    if both:
+        raise ParamMenuError(f"{pipeline_key}: both in the menu and excluded: {', '.join(both)}")
 
 
 def unchosen(pipeline_key: str, params: dict[str, Any]) -> list[tuple[str, str]]:
@@ -70,10 +74,6 @@ def unchosen(pipeline_key: str, params: dict[str, Any]) -> list[tuple[str, str]]
             continue
         out.append((name, must["why"]))
     return out
-    excluded = {p for names in (menu.get("excluded") or {}).values() for p in names}
-    both = sorted(excluded & set(params))
-    if both:
-        raise ParamMenuError(f"{pipeline_key}: both in the menu and excluded: {', '.join(both)}")
 
 
 @lru_cache(maxsize=None)
