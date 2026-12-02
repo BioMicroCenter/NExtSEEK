@@ -1,0 +1,902 @@
+{
+  "pipeline": "mag",
+  "revision": "5.5.0",
+  "source": "nf-core/mag 5.5.0 nextflow_schema.json, docs/usage.md, nextflow.config, conf/igenomes.config and the parameter checks in subworkflows/local/utils_nfcore_mag_pipeline/main.nf; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's). This launch writes short-read rows only (sample, group, short_reads_1, short_reads_2, short_reads_platform) and keeps bin QC and GTDB-Tk off because their databases are not staged on Luria.",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them.",
+    "mag assembles de novo: no genome is set. This launch writes short-read rows only, so long-read, hybrid and pre-computed-assembly settings are excluded. A Nanopore or PacBio cohort is not a run to tune here: say the launch does not take long reads.",
+    "The samplesheet's group column, set per row, decides which samples are binned together (and, with coassemble_group, assembled together). By default each sample is its own group. Change the grouping or coassemble_group only when the user asks for co-assembly or co-binning, and say which grouping was used.",
+    "Bin QC (BUSCO, CheckM, CheckM2) and GTDB-Tk are off (skip_binqc and skip_gtdbtk true) because their databases are not staged on Luria and the pipeline would otherwise download them mid-run (GTDB is about 110 GB). While skip_binqc is true, run_busco, run_checkm and run_checkm2 must all stay false: mag stops at validation on the combination. When the question needs MAG completeness, contamination or GTDB taxonomy, ask for the database paths (busco_db, checkm2_db, gtdb_db) rather than switching on a download nobody chose. GTDB-Tk also needs bin QC on.",
+    "Host-associated samples (human stool, swabs, tissue; mouse gut) should have host reads removed before assembly (host_genome, from the Species or host field): host reads waste assembly and, for human samples, are personal data.",
+    "Runs are on Luria: never skip an assembler, binner or annotation step only to save time."
+  ],
+  "excluded": {
+    "long-read and hybrid settings (this launch writes short-read columns only: no long_reads, so long-read QC, Flye, metaMDBG, SPAdes hybrid and PyPOLCA never run)": [
+      "skip_adapter_trimming", "skip_longread_filtering", "skip_longread_qc", "longreads_min_length",
+      "longreads_min_quality", "longreads_keep_percent", "longreads_length_weight", "keep_lambda",
+      "lambda_reference", "save_lambdaremoved_reads", "save_porechop_reads", "save_filtered_longreads",
+      "longread_adaptertrimming_tool", "longread_filtering_tool", "filtlong_filtering_by_shortreads",
+      "skip_spadeshybrid", "spadeshybrid_fix_cpus", "skip_metamdbg", "skip_flye", "run_pypolca",
+      "longread_percentidentity"
+    ],
+    "pre-computed assemblies (not offered: Nessie writes read samplesheets only)": [
+      "assembly_input"
+    ],
+    "compute, scheduling and file-count settings that do not change results (a pre-built host index only saves the build mag does from host_fasta)": [
+      "gtdbtk_pplacer_cpus", "gtdbtk_pplacer_useram", "gtdbtk_single_job", "busco_clean",
+      "bin_seqkit_stats_max_forks", "genomad_splits", "host_fasta_bowtie2index"
+    ],
+    "database download sources (upstream's pinned versions; a staged database goes in checkm_db or checkm2_db instead)": [
+      "checkm_download_url", "checkm2_db_version"
+    ],
+    "deprecated or single-option settings (skip_metaeuk has no effect, gtdbtk_skip_aniscreen is replaced by gtdbtk_place_species, tiara is the only domain classifier)": [
+      "skip_metaeuk", "gtdbtk_skip_aniscreen", "bin_domain_classification_tool"
+    ],
+    "iGenomes plumbing (mag declares no genome; the iGenomes config only serves host_genome)": [
+      "igenomes_ignore", "igenomes_base"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "version", "publish_dir_mode", "validate_params", "pipelines_testdata_base_path",
+      "multiqc_config", "multiqc_logo", "multiqc_methods_description", "custom_config_version",
+      "custom_config_base", "config_profile_name", "config_profile_description", "config_profile_contact",
+      "config_profile_url", "trace_report_suffix", "help", "help_full", "show_hidden"
+    ]
+  },
+  "params": {
+    "single_end": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Treats the short reads as single-end. mag takes either single- or paired-end reads in one run, never both, and stops on a single-end samplesheet without this flag (and on paired-end rows with it). metaSPAdes does not support single-end data, so SPAdes is skipped and only MEGAHIT assembles.",
+      "change_when": [
+        {"value": true, "when": "The libraries have no read 2.", "evidence": "the RUN read layout (single-end rows), LibraryLayout SINGLE"}
+      ],
+      "keep_default_when": "Paired-end reads. If the cohort mixes single- and paired-end libraries, say it must be split into separate runs."
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU metagenome assembly", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    },
+    "megahit_fix_cpu_1": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Runs MEGAHIT single-threaded, the only way its assemblies are reproducible run to run; slower, and the CPUs are not raised on retries.",
+      "change_when": [
+        {"value": true, "when": "The user needs assemblies that are exactly reproducible (a benchmark, a re-run that must match).", "evidence": "the question"}
+      ]
+    },
+    "spades_fix_cpus": {
+      "type": "integer", "default": -1, "risk": "output",
+      "does": "Fixes the number of CPUs SPAdes uses (deterministic for a given thread count) so assemblies are reproducible; -1 lets the config set it and raise it on retries.",
+      "change_when": [
+        {"value": 8, "when": "The user needs exactly reproducible SPAdes assemblies (use the CPU count they want fixed).", "evidence": "the question"}
+      ]
+    },
+    "metabat_rng_seed": {
+      "type": "integer", "default": 1, "risk": "output",
+      "does": "Seed for MetaBAT2; fixed by default so binning is reproducible. 0 means a random seed.",
+      "change_when": [
+        {"value": 2, "when": "The user wants to reproduce an earlier run that used another seed (use theirs).", "evidence": "the question"}
+      ]
+    },
+    "clip_tool": {
+      "type": "enum", "allowed": ["fastp", "adapterremoval", "trimmomatic"], "default": "fastp", "risk": "silent",
+      "does": "Tool for adapter clipping and quality trimming of the short reads.",
+      "change_when": [
+        {"value": "adapterremoval", "when": "Ancient or very short-insert DNA (ancient_dna), where AdapterRemoval's handling of short inserts is preferred, or the user asks for it.", "evidence": "ancient or degraded samples in the metadata, the question"}
+      ]
+    },
+    "save_clipped_reads": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the clipped FASTQ files to the results.",
+      "change_when": [
+        {"value": true, "when": "The user wants the cleaned reads back.", "evidence": "the question"}
+      ]
+    },
+    "reads_minlength": {
+      "type": "integer", "default": 15, "risk": "silent",
+      "does": "Reads shorter than this after clipping are discarded.",
+      "change_when": [
+        {"value": 30, "when": "Ancient DNA, where very short reads map spuriously, and the user wants a higher floor; or the user names a value.", "evidence": "ancient samples, the question"}
+      ]
+    },
+    "fastp_qualified_quality": {
+      "type": "integer", "default": 15, "risk": "silent",
+      "does": "fastp: minimum Phred quality for a base to count as qualified.",
+      "change_when": [
+        {"value": 20, "when": "The user asks for stricter quality filtering.", "evidence": "the question"}
+      ]
+    },
+    "fastp_cut_mean_quality": {
+      "type": "integer", "default": 15, "risk": "silent",
+      "does": "fastp: mean quality required in the sliding window used to cut reads.",
+      "change_when": [
+        {"value": 20, "when": "The user asks for stricter quality trimming.", "evidence": "the question"}
+      ]
+    },
+    "fastp_save_trimmed_fail": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves reads that fail fastp filtering in a separate file (not used downstream).",
+      "change_when": [
+        {"value": true, "when": "The user wants to inspect what fastp discarded.", "evidence": "the question"}
+      ]
+    },
+    "fastp_trim_polyg": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Detects and trims poly-G tails, which Illumina two-colour chemistry writes where no light is emitted; untrimmed they assemble into artefact contigs.",
+      "change_when": [
+        {"value": true, "when": "The reads come from a two-colour Illumina instrument (NovaSeq 6000 or X, NextSeq, iSeq).", "evidence": "Sequencer or instrument model in the metadata"}
+      ],
+      "keep_default_when": "Four-colour instruments (MiSeq, HiSeq 2500) or another platform."
+    },
+    "adapterremoval_minquality": {
+      "type": "integer", "default": 2, "risk": "silent",
+      "does": "AdapterRemoval: minimum base quality for trimming low-quality bases (used only with clip_tool adapterremoval).",
+      "change_when": [
+        {"value": 20, "when": "clip_tool is adapterremoval and the user asks for stricter trimming.", "evidence": "the question"}
+      ]
+    },
+    "adapterremoval_trim_quality_stretch": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "AdapterRemoval: trims by consecutive stretches of low-quality bases instead of by window (used only with clip_tool adapterremoval).",
+      "change_when": [
+        {"value": true, "when": "clip_tool is adapterremoval and the user asks for stretch-based trimming.", "evidence": "the question"}
+      ]
+    },
+    "adapterremoval_adapter1": {
+      "type": "string", "default": "AGATCGGAAGAGCACACGTCTGAACTCCAGTCACNNNNNNATCTCGTATGCCGTCTTCTGCTTG", "risk": "silent",
+      "does": "Forward-read adapter trimmed by AdapterRemoval (default: Illumina TruSeq). Used only with clip_tool adapterremoval.",
+      "change_when": [
+        {"value": "CTGTCTCTTATACACATCT", "when": "clip_tool is adapterremoval and the libraries were built with Nextera or another Tn5 kit (Nextera XT, Illumina DNA Prep), whose adapter differs from TruSeq.", "evidence": "the library kit in the protocol"}
+      ]
+    },
+    "adapterremoval_adapter2": {
+      "type": "string", "default": "AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTAGATCTCGGTGGTCGCCGTATCATT", "risk": "silent",
+      "does": "Reverse-read adapter trimmed by AdapterRemoval for paired-end data (default: Illumina TruSeq). Used only with clip_tool adapterremoval.",
+      "change_when": [
+        {"value": "CTGTCTCTTATACACATCT", "when": "clip_tool is adapterremoval and the libraries were built with Nextera or another Tn5 kit.", "evidence": "the library kit in the protocol"}
+      ]
+    },
+    "host_genome": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "iGenomes key of the host whose reads are removed with Bowtie2 before assembly; the FASTA and Bowtie2 index come from AWS iGenomes on first use. Must be a key in mag's iGenomes config that has a Bowtie2 index (GRCh38, GRCh37, GRCm38 and others; there is no GRCm39): an unknown key stops the run at validation. Never set together with host_fasta. Unset, no host removal.",
+      "change_when": [
+        {"value": "GRCh38", "when": "Human-associated samples (stool, oral or skin swabs, biopsies, blood).", "evidence": "Species or host Homo sapiens, human sample sources in the metadata"},
+        {"value": "GRCm38", "when": "Mouse-associated samples (faeces, gut contents, tissue).", "evidence": "Species or host Mus musculus in the metadata"}
+      ],
+      "keep_default_when": "Environmental samples with no host (soil, water, sediment, bioreactors). For another host, ask for its genome FASTA (host_fasta) rather than guessing an iGenomes key."
+    },
+    "host_fasta": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Host genome FASTA (may be masked) whose reads are removed with Bowtie2 before assembly; mag builds the index. Never set together with host_genome.",
+      "change_when": [
+        {"value": "ask", "when": "Host-associated samples whose host has no iGenomes key with a Bowtie2 index (plants, insects, fish, livestock breeds), or the user wants a specific host assembly (for example GRCm39): ask for the host FASTA on Luria.", "evidence": "Species or host in the metadata"}
+      ]
+    },
+    "host_removal_verysensitive": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Bowtie2 --very-sensitive instead of --sensitive for host removal: removes more host reads at more run time. Read only with host_genome or host_fasta.",
+      "change_when": [
+        {"value": true, "when": "The host fraction is high (tissue or biopsy metagenomes, low-biomass swabs) and residual host reads matter more than run time.", "evidence": "sample type in the metadata, the question"}
+      ]
+    },
+    "host_removal_save_ids": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the IDs of the reads removed as host.",
+      "change_when": [
+        {"value": true, "when": "The user wants a record of which reads were removed as host.", "evidence": "the question"}
+      ]
+    },
+    "save_hostremoved_reads": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the FASTQ files with host reads removed.",
+      "change_when": [
+        {"value": true, "when": "The user wants host-depleted reads back (for sharing or other analyses).", "evidence": "the question"}
+      ]
+    },
+    "keep_phix": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Keeps reads matching Illumina's PhiX spike-in. By default they are removed against the bundled PhiX genome (GCA_002596845.1).",
+      "change_when": [
+        {"value": true, "when": "The samples genuinely contain PhiX-like phage (phage or virome studies where PhiX relatives are real community members).", "evidence": "the question, virome or phage sample types"}
+      ]
+    },
+    "phix_reference": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Genome used to remove PhiX reads; unset, the bundled PhiX genome (GCA_002596845.1) is used.",
+      "change_when": [
+        {"value": "ask", "when": "The user wants a different spike-in or control genome removed instead of PhiX: ask for its FASTA on Luria.", "evidence": "the question, the protocol's spike-in"}
+      ]
+    },
+    "skip_clipping": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips adapter clipping and quality trimming with fastp or AdapterRemoval. Adapter sequence left in the reads produces chimeric contigs.",
+      "change_when": [
+        {"value": true, "when": "The reads were already adapter-trimmed and quality-filtered (the protocol or user says so) and the user wants them used as they are.", "evidence": "the protocol, the question"}
+      ],
+      "keep_default_when": "Raw reads, or it is not stated that they were cleaned."
+    },
+    "skip_shortread_qc": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips all default short-read QC (adapter trimming, PhiX removal).",
+      "change_when": [
+        {"value": true, "when": "The reads were fully cleaned before upload and the user wants no further processing.", "evidence": "the protocol, the question"}
+      ],
+      "keep_default_when": "Raw reads."
+    },
+    "skip_fastqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips FastQC before and after QC.",
+      "change_when": [],
+      "keep_default_when": "Always, unless the user asks."
+    },
+    "save_phixremoved_reads": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the FASTQ files with PhiX reads removed.",
+      "change_when": [
+        {"value": true, "when": "The user wants the PhiX-filtered reads back.", "evidence": "the question"}
+      ]
+    },
+    "bbnorm": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "BBnorm digital normalisation of read depth before assembly (to bbnorm_target, dropping reads under bbnorm_min). It discards reads, so coverage-based steps see less data; meant for very deep or very uneven libraries that would otherwise exhaust assembler memory.",
+      "change_when": [
+        {"value": true, "when": "Very deep libraries (hundreds of millions of read pairs per sample) or co-assembly of many samples, where the assemblers would run out of memory, or an earlier run did.", "evidence": "read counts in the metadata, the question"}
+      ]
+    },
+    "bbnorm_target": {
+      "type": "integer", "default": 100, "risk": "silent",
+      "does": "BBnorm target maximum depth (with bbnorm).",
+      "change_when": [
+        {"value": 50, "when": "bbnorm is on and the user names a target depth.", "evidence": "the question"}
+      ]
+    },
+    "bbnorm_min": {
+      "type": "integer", "default": 5, "risk": "silent",
+      "does": "BBnorm minimum depth: reads below it are discarded (with bbnorm). Lowering keeps more rare organisms.",
+      "change_when": [
+        {"value": 2, "when": "bbnorm is on and rare community members matter to the question.", "evidence": "the question"}
+      ]
+    },
+    "save_bbnorm_reads": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the normalised reads.",
+      "change_when": [
+        {"value": true, "when": "bbnorm is on and the user wants the normalised reads back.", "evidence": "the question"}
+      ]
+    },
+    "cat_db": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "CAT/BAT database (zipped, or a directory holding the *taxonomy* and *database* folders) for taxonomic classification of bins (and unbinned contigs with cat_classify_unbinned). CAT runs only when this or cat_db_generate is set. Not with cat_db_generate.",
+      "change_when": [
+        {"value": "ask", "when": "The question needs a taxonomic label for each bin and the user has a CAT database (about 200 GB, NCBI nr based) on Luria: ask for its path.", "evidence": "the question"}
+      ]
+    },
+    "cat_db_generate": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Builds a CAT database from the latest NCBI taxonomy and nr: a download over 200 GB and several hours of processing. Not with cat_db.",
+      "change_when": [
+        {"value": true, "when": "The question needs CAT bin classification, the user has no CAT database, and they agree to the 200 GB download and build. Ask before setting it.", "evidence": "the question"}
+      ]
+    },
+    "save_cat_db": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the CAT database built with cat_db_generate (mag stops if set without it).",
+      "change_when": [
+        {"value": true, "when": "cat_db_generate is on and the user wants to reuse the database.", "evidence": "the question"}
+      ]
+    },
+    "cat_allow_unofficial_lineages": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Lets CAT report non-standard ranks (useful with custom databases); disables CAT's summary.",
+      "change_when": [
+        {"value": true, "when": "cat_db is a custom database with non-Linnaean ranks.", "evidence": "the user's database"}
+      ]
+    },
+    "cat_classify_unbinned": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Also classifies all unbinned contigs with CAT (contig mode), not just bins. Can extend run time a lot.",
+      "change_when": [
+        {"value": true, "when": "CAT runs and the question also asks what the unbinned contigs are (overall composition beyond the bins).", "evidence": "the question"}
+      ]
+    },
+    "cat_no_suggestive_asterisks": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Stops CAT marking the most probable hit with an asterisk when several are possible.",
+      "change_when": [
+        {"value": true, "when": "The user wants CAT tables without the asterisk markers.", "evidence": "the question"}
+      ]
+    },
+    "skip_gtdbtk": {
+      "type": "boolean", "default": true, "upstream_default": false, "risk": "output",
+      "does": "Skips GTDB-Tk classification of bins. True by the curated default: otherwise GTDB-Tk downloads its database (about 110 GB) mid-run, which nobody provisioned. GTDB-Tk also needs bin QC (skip_binqc false with a run_* tool); with skip_binqc true it is skipped anyway and the GTDB database is not staged.",
+      "change_when": [
+        {"value": false, "when": "The question needs GTDB taxonomy of the MAGs and the user gives a GTDB-Tk database on Luria (gtdb_db), with bin QC turned on.", "evidence": "the question"}
+      ],
+      "keep_default_when": "No GTDB database is given. Do not turn it on to accept a 110 GB download the user has not agreed to."
+    },
+    "gtdb_db": {
+      "type": "path", "ask_only": true, "default": "https://data.gtdb.aau.ecogenomic.org/releases/release232/232.0/auxillary_files/gtdbtk_package/full_package/gtdbtk_r232_data.tar.gz", "risk": "silent",
+      "does": "GTDB-Tk database: an uncompressed directory or .tar.gz. The default is the remote GTDB R232 package (about 110 GB, more than 200k files once unpacked), downloaded when GTDB-Tk runs.",
+      "change_when": [
+        {"value": "ask", "when": "The question needs GTDB taxonomy of the MAGs: ask for a GTDB-Tk database on Luria (and its release), and turn bin QC and GTDB-Tk on with it.", "evidence": "the question"}
+      ]
+    },
+    "gtdbtk_min_completeness": {
+      "type": "number", "default": 50.0, "risk": "silent",
+      "does": "Minimum bin completeness (%) from any bin QC tool for GTDB-Tk to classify the bin. Too low gives unreliable classifications from too few marker genes.",
+      "change_when": [
+        {"value": 70.0, "when": "GTDB-Tk runs and the user wants only medium- or high-quality MAGs classified (use their threshold).", "evidence": "the question"}
+      ]
+    },
+    "gtdbtk_max_contamination": {
+      "type": "number", "default": 10.0, "risk": "silent",
+      "does": "Maximum bin contamination (%) from any bin QC tool for GTDB-Tk to classify the bin.",
+      "change_when": [
+        {"value": 5.0, "when": "GTDB-Tk runs and the user wants only high-quality (MIMAG) MAGs classified.", "evidence": "the question"}
+      ]
+    },
+    "gtdbtk_min_perc_aa": {
+      "type": "number", "default": 10.0, "risk": "silent",
+      "does": "GTDB-Tk: minimum percentage of amino acids in the multiple alignment for a bin to be kept.",
+      "change_when": [
+        {"value": 20.0, "when": "GTDB-Tk runs and the user names a stricter threshold.", "evidence": "the question"}
+      ]
+    },
+    "gtdbtk_min_af": {
+      "type": "number", "default": 0.65, "risk": "silent",
+      "does": "GTDB-Tk: minimum alignment fraction to consider the closest genome (species assignment).",
+      "change_when": [
+        {"value": 0.5, "when": "GTDB-Tk runs and the user names a different alignment fraction.", "evidence": "the question"}
+      ]
+    },
+    "gtdbtk_use_full_tree": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "GTDB-Tk uses the full bacterial tree instead of the split tree (needs much more memory).",
+      "change_when": [
+        {"value": true, "when": "GTDB-Tk runs and the user asks for full-tree placement.", "evidence": "the question"}
+      ]
+    },
+    "gtdbtk_place_species": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Disables GTDB-Tk's fast ANI screen with skani, so every genome is placed in the tree.",
+      "change_when": [
+        {"value": true, "when": "GTDB-Tk runs and the user wants tree placement for all genomes rather than ANI shortcuts.", "evidence": "the question"}
+      ]
+    },
+    "coassemble_group": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Co-assembles the samples that share a group value instead of assembling each sample alone (by default groups are used only for co-binning). Co-assembly recovers low-abundance genomes shared across samples but merges strains and costs much more memory. Not with binning_map_mode own. All samples of a group must share a sequencing platform.",
+      "change_when": [
+        {"value": true, "when": "The user asks for co-assembly, for example of a time series or replicate samples from one site where rare members only reach assemblable depth when pooled; the group column must then carry their grouping.", "evidence": "the question"}
+      ],
+      "keep_default_when": "No one asked for co-assembly (the template's rule: individual assembly by default)."
+    },
+    "spades_options": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra options for metaSPAdes, for example a k-mer list. Not --meta, -t, -m, -o or --out-prefix, which the pipeline sets.",
+      "change_when": [
+        {"value": "-k 21,33,55,77", "when": "The user asks for specific k-mer sizes (use theirs), for example for short reads.", "evidence": "the question"}
+      ]
+    },
+    "spades_downstreaminput": {
+      "type": "enum", "allowed": ["scaffolds", "contigs"], "default": "scaffolds", "risk": "silent",
+      "does": "Which SPAdes output goes to binning and the rest: scaffolds (longer, SPAdes' recommendation, more risk of misassemblies and chimeras) or contigs.",
+      "change_when": [
+        {"value": "contigs", "when": "The user wants to avoid scaffolding gaps and chimeras (strain-level or gene-context questions).", "evidence": "the question"}
+      ]
+    },
+    "megahit_options": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra options for MEGAHIT, for example a preset or k-mer list.",
+      "change_when": [
+        {"value": "--presets meta-large", "when": "Large and complex metagenomes (soil, sediment) where MEGAHIT's meta-large preset is recommended.", "evidence": "sample type in the metadata, the question"},
+        {"value": "--k-min 27", "when": "An earlier MEGAHIT run failed with too many vertices in the unitig graph (raise the minimum k).", "evidence": "the question"}
+      ]
+    },
+    "skip_spades": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips metaSPAdes assembly (short reads). mag runs both MEGAHIT and SPAdes by default and bins each; SPAdes is skipped anyway for single-end reads.",
+      "change_when": [
+        {"value": true, "when": "The user wants MEGAHIT assemblies only.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Unless the user asks: never skip an assembler to save time, and never skip both."
+    },
+    "skip_megahit": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips MEGAHIT assembly. mag runs both MEGAHIT and SPAdes by default and bins each.",
+      "change_when": [
+        {"value": true, "when": "The question needs one assembler's result and the user wants SPAdes alone.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Unless the user asks. Never skip both assemblers; with single-end reads MEGAHIT is the only one."
+    },
+    "skip_ale": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips ALE assembly-likelihood evaluation.",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks."
+    },
+    "ale_per_base_output": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Writes ALE's per-base output, which can be tens of GB.",
+      "change_when": [
+        {"value": true, "when": "The user wants per-base assembly likelihoods.", "evidence": "the question"}
+      ]
+    },
+    "skip_quast": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips metaQUAST assembly statistics.",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks."
+    },
+    "skip_prodigal": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips Prodigal gene prediction on the assemblies.",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks."
+    },
+    "prokka_with_compliance": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Prokka compliance mode: truncates contig names for NCBI/ENA compatibility (metaSPAdes names can be too long and make Prokka fail). Needs prokka_compliance_centre, or mag stops.",
+      "change_when": [
+        {"value": true, "when": "The user wants NCBI/ENA-compatible annotation files, or an earlier run's Prokka failed on long contig names; set prokka_compliance_centre with it.", "evidence": "the question"}
+      ]
+    },
+    "prokka_compliance_centre": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "Sequencing centre name Prokka's compliance mode requires.",
+      "change_when": [
+        {"value": "CENTRE", "when": "prokka_with_compliance is on: the centre name the user gives.", "evidence": "the question"}
+      ]
+    },
+    "skip_prokka": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips Prokka annotation of the bins.",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks."
+    },
+    "prokka_fast_mode": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Prokka --fast: skips CDS product searching, so genes come without functional names.",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks: run time is not a reason on Luria."
+    },
+    "metaeuk_mmseqs_db": {
+      "type": "enum",
+      "allowed": [null, "UniRef100", "UniRef90", "UniRef50", "UniProtKB", "UniProtKB/TrEMBL", "UniProtKB/Swiss-Prot", "NR", "NT", "GTDB", "PDB", "PDB70", "Pfam-A.full", "Pfam-A.seed", "Pfam-B", "CDD", "eggNOG", "VOGDB", "dbCAN2", "SILVA", "Resfinder", "Kalamari"],
+      "default": null, "risk": "output",
+      "does": "MMseqs2 database downloaded for MetaEuk annotation of eukaryotic bins. MetaEuk runs only when this or metaeuk_db is set. MetaEuk needs protein (amino-acid or profile) databases, so NT, SILVA and other nucleotide sets are wrong choices. Not with metaeuk_db.",
+      "change_when": [
+        {"value": "UniProtKB/Swiss-Prot", "when": "The samples likely hold eukaryotes (protists, fungi, algae) and the question asks for their genes, and the user has no MetaEuk database of their own.", "evidence": "sample type (marine, soil, eukaryote-rich), the question"}
+      ]
+    },
+    "metaeuk_db": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "Protein FASTA or MMseqs2 database directory for MetaEuk annotation of eukaryotic bins. Not with metaeuk_mmseqs_db.",
+      "change_when": [
+        {"value": "ask", "when": "Eukaryotic gene annotation is wanted and the user has a protein database (for example the MetaEuk publication's marine set): ask for its path on Luria.", "evidence": "the question"}
+      ]
+    },
+    "save_mmseqs_db": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the MMseqs2 database downloaded for metaeuk_mmseqs_db (mag stops if set without it).",
+      "change_when": [
+        {"value": true, "when": "metaeuk_mmseqs_db is set and the user wants to reuse the download.", "evidence": "the question"}
+      ]
+    },
+    "run_virus_identification": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Identifies viral sequences in the assemblies with geNomad. Without genomad_db the pipeline downloads the geNomad database.",
+      "change_when": [
+        {"value": true, "when": "The question asks about viruses or phages in the metagenome (virome, phage-host questions).", "evidence": "the question, virome sample types"}
+      ]
+    },
+    "genomad_db": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "Directory (or .tar.gz) of the geNomad database; unset, it is downloaded when virus identification runs.",
+      "change_when": [
+        {"value": "ask", "when": "run_virus_identification is on: ask whether the user has a geNomad database on Luria, else the pipeline downloads it.", "evidence": "the question"}
+      ]
+    },
+    "genomad_min_score": {
+      "type": "number", "default": 0.7, "risk": "silent",
+      "does": "Minimum geNomad score for a sequence to be called viral.",
+      "change_when": [
+        {"value": 0.9, "when": "Virus identification runs and the user wants a conservative viral call set.", "evidence": "the question"}
+      ]
+    },
+    "binning_map_mode": {
+      "type": "enum", "allowed": ["all", "group", "own"], "default": "group", "risk": "silent",
+      "does": "Which samples' reads are mapped to each assembly for the co-abundance binning uses: group (the samples of the assembly's group), all (every sample; n squared mappings without coassemble_group) or own (the sample itself). own is not allowed with coassemble_group. group and all need one sequencing platform per group or run.",
+      "change_when": [
+        {"value": "all", "when": "The samples share one community (a time series of one site, replicate samples), so co-abundance across all of them helps binning.", "evidence": "sampling design in the metadata, the question"},
+        {"value": "own", "when": "Unrelated samples assembled alone, or ancient_dna is on (nf-core recommends own there for reproducible PyDamage results).", "evidence": "sampling design, ancient samples"}
+      ]
+    },
+    "skip_binning": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips binning altogether: the run ends at the assemblies and their gene predictions.",
+      "change_when": [
+        {"value": true, "when": "The question asks for contigs or genes, not genomes.", "evidence": "the question"}
+      ]
+    },
+    "skip_metabat2": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips MetaBAT2 binning.",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks: each binner adds bins and DAS Tool refinement needs at least two."
+    },
+    "skip_maxbin2": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips MaxBin2 binning.",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks."
+    },
+    "skip_concoct": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips CONCOCT binning.",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks."
+    },
+    "skip_comebin": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips COMEBin binning.",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks."
+    },
+    "skip_metabinner": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips MetaBinner binning.",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks."
+    },
+    "bin_metabinner_scale": {
+      "type": "enum", "allowed": ["small", "large", "huge"], "default": "large", "risk": "silent",
+      "does": "MetaBinner's dataset scale; huge runs it on very large datasets with lower memory.",
+      "change_when": [
+        {"value": "huge", "when": "Very large assemblies (co-assembly of many deep samples) where MetaBinner ran out of memory.", "evidence": "the question"},
+        {"value": "small", "when": "Small, low-complexity datasets (a few low-depth samples).", "evidence": "read counts, the question"}
+      ]
+    },
+    "skip_semibin": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips SemiBin2 binning.",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks."
+    },
+    "semibin_rng_seed": {
+      "type": "integer", "default": 1, "risk": "output",
+      "does": "Seed for SemiBin2; fixed by default so binning is reproducible. 0 means random.",
+      "change_when": [
+        {"value": 2, "when": "The user wants to reproduce an earlier run that used another seed.", "evidence": "the question"}
+      ]
+    },
+    "semibin_environment": {
+      "type": "enum", "allowed": ["human_gut", "dog_gut", "ocean", "soil", "cat_gut", "human_oral", "mouse_gut", "pig_gut", "built_environment", "wastewater", "chicken_caecum", "global"], "default": "global", "risk": "silent",
+      "does": "Pre-trained SemiBin2 model, used only for single-sample assemblies binned alone (no coassemble_group, binning_map_mode own); ignored otherwise. global is the generic model.",
+      "change_when": [
+        {"value": "human_gut", "when": "binning_map_mode is own and the samples are human stool or gut.", "evidence": "Species or host Homo sapiens and a stool or gut sample source"},
+        {"value": "mouse_gut", "when": "binning_map_mode is own and the samples are mouse faeces or gut contents.", "evidence": "Species or host Mus musculus and a gut sample source"},
+        {"value": "human_oral", "when": "binning_map_mode is own and the samples are human oral (saliva, plaque, tongue).", "evidence": "sample source in the metadata"},
+        {"value": "soil", "when": "binning_map_mode is own and the samples are soil.", "evidence": "sample source in the metadata"},
+        {"value": "ocean", "when": "binning_map_mode is own and the samples are marine water.", "evidence": "sample source in the metadata"},
+        {"value": "wastewater", "when": "binning_map_mode is own and the samples are wastewater or activated sludge.", "evidence": "sample source in the metadata"}
+      ],
+      "keep_default_when": "binning_map_mode is group or all, or the environment matches none of the models."
+    },
+    "min_contig_size": {
+      "type": "integer", "default": 1500, "risk": "silent",
+      "does": "Minimum contig length considered for binning and bin QC (MetaBAT2 never goes below 1500).",
+      "change_when": [
+        {"value": 2500, "when": "The user wants only longer contigs binned, for cleaner bins (use their value).", "evidence": "the question"},
+        {"value": 1000, "when": "Short-read assemblies of a complex community with few long contigs, and the user wants more of them binned (MetaBAT2 still uses 1500).", "evidence": "the question"}
+      ]
+    },
+    "min_length_unbinned_contigs": {
+      "type": "integer", "default": 1000000, "risk": "output",
+      "does": "Unbinned contigs at least this long are reported as genomes of their own (with max_unbinned_contigs); the rest are pooled.",
+      "change_when": [
+        {"value": 500000, "when": "The question cares about long unbinned contigs such as plasmids, phages or small genomes (use the user's value).", "evidence": "the question"}
+      ]
+    },
+    "max_unbinned_contigs": {
+      "type": "integer", "default": 100, "risk": "output",
+      "does": "Maximum number of unbinned contigs reported as genomes of their own.",
+      "change_when": [
+        {"value": 200, "when": "The user wants more of the long unbinned contigs reported individually.", "evidence": "the question"}
+      ]
+    },
+    "bin_min_size": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bins shorter than this (bp) are dropped before downstream steps; 0 means no limit. nf-core suggests raising min_length_unbinned_contigs with it.",
+      "change_when": [
+        {"value": 200000, "when": "The user wants nonsense bins (one or a few short contigs) removed, or targets organisms of known genome size.", "evidence": "the question"}
+      ]
+    },
+    "bin_max_size": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Bins longer than this (bp) are dropped before downstream steps; unset means no limit.",
+      "change_when": [
+        {"value": 15000000, "when": "The user wants implausibly large (merged) bins removed.", "evidence": "the question"}
+      ]
+    },
+    "bin_concoct_chunksize": {
+      "type": "integer", "default": 10000, "risk": "silent",
+      "does": "Length of the sub-contigs contigs are cut into before CONCOCT.",
+      "change_when": [
+        {"value": 5000, "when": "The user names a different chunk size.", "evidence": "the question"}
+      ]
+    },
+    "bin_concoct_overlap": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Overlap between CONCOCT sub-contigs.",
+      "change_when": [
+        {"value": 500, "when": "The user names an overlap.", "evidence": "the question"}
+      ]
+    },
+    "bin_concoct_donotconcatlast": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Does not append the last piece shorter than the chunk size to the previous sub-contig before CONCOCT.",
+      "change_when": [
+        {"value": true, "when": "The user asks for it.", "evidence": "the question"}
+      ]
+    },
+    "bowtie2_mode": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Bowtie2 settings for mapping reads back to the assembly (for depth and binning). Unset, Bowtie2's defaults (end-to-end, sensitive).",
+      "change_when": [
+        {"value": "--very-sensitive", "when": "The user wants more sensitive read mapping for coverage (divergent strains, short or damaged reads).", "evidence": "the question, ancient samples"}
+      ]
+    },
+    "save_assembly_mapped_reads": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the BAM and BAI files of reads mapped back to the contigs.",
+      "change_when": [
+        {"value": true, "when": "The user wants the read-to-contig alignments (coverage, strain or variant analyses afterwards).", "evidence": "the question"}
+      ]
+    },
+    "bin_domain_classification": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Classifies bins as prokaryote or eukaryote with Tiara, so prokaryote-only steps get only prokaryotic bins and eukaryote steps eukaryotic ones; may also improve DAS Tool.",
+      "change_when": [
+        {"value": true, "when": "The samples are likely to mix prokaryotic and eukaryotic genomes (marine, soil, freshwater, protist-rich samples) or the question concerns eukaryotes.", "evidence": "sample source in the metadata, the question"}
+      ]
+    },
+    "tiara_min_length": {
+      "type": "integer", "default": 3000, "risk": "silent",
+      "does": "Minimum contig length Tiara uses for domain classification; should be over 3000 bp for accuracy.",
+      "change_when": [
+        {"value": 5000, "when": "bin_domain_classification is on and the user wants stricter classification.", "evidence": "the question"}
+      ]
+    },
+    "exclude_unbins_from_postbinning": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Leaves unbinned contigs out of bin QC, taxonomic classification and annotation.",
+      "change_when": [
+        {"value": true, "when": "The user is interested only in genome-level results (bins), not in unbinned contigs.", "evidence": "the question"}
+      ]
+    },
+    "shortread_percentidentity": {
+      "type": "number", "default": null, "risk": "silent",
+      "does": "Minimum percent identity of short-read alignments counted for contig depth (MetaBAT2 jgi_summarize_bam_contig_depths --percentIdentity; 97 is that tool's default). Removing spurious alignments can sharpen depth estimates.",
+      "change_when": [
+        {"value": 95, "when": "Highly diverse communities or divergent strains where the user wants more alignments counted.", "evidence": "the question"}
+      ]
+    },
+    "skip_binqc": {
+      "type": "boolean", "default": true, "upstream_default": false, "risk": "fails",
+      "does": "Disables bin QC with BUSCO, CheckM or CheckM2. True by the curated default: their databases are not provisioned on Luria. While true, run_busco, run_checkm and run_checkm2 must be false (mag stops at validation otherwise), and GTDB-Tk cannot run.",
+      "change_when": [
+        {"value": false, "when": "The question needs MAG completeness and contamination (MAG quality, MIMAG tiers, dereplication) and the user gives a BUSCO or CheckM2 database on Luria, or explicitly accepts the pipeline downloading one. Set run_busco or run_checkm2 true with it.", "evidence": "the question"}
+      ],
+      "keep_default_when": "No bin-QC database is given and the user has not agreed to a download. Say that bin QC did not run."
+    },
+    "run_busco": {
+      "type": "boolean", "default": false, "upstream_default": true, "risk": "fails",
+      "does": "Runs BUSCO in bin QC. mag 5.5.0 defaults it to true; the curated default is false because skip_binqc is true and mag stops on that combination. Without busco_db, BUSCO downloads lineages online.",
+      "change_when": [
+        {"value": true, "when": "skip_binqc is set false for this run (bin QC wanted), and BUSCO is the chosen tool (it covers eukaryotic bins too).", "evidence": "the question"}
+      ],
+      "keep_default_when": "skip_binqc stays true."
+    },
+    "run_checkm": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Runs CheckM (the original) in bin QC. Must stay false while skip_binqc is true. Without checkm_db it downloads the 2015 CheckM data.",
+      "change_when": [
+        {"value": true, "when": "skip_binqc is set false and the user asks for CheckM (for comparability with older CheckM-based studies).", "evidence": "the question"}
+      ],
+      "keep_default_when": "skip_binqc stays true."
+    },
+    "run_checkm2": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Runs CheckM2 in bin QC (machine-learning completeness and contamination, suited to novel lineages). Must stay false while skip_binqc is true. Without checkm2_db it downloads its database from Zenodo.",
+      "change_when": [
+        {"value": true, "when": "skip_binqc is set false and the question needs prokaryotic MAG quality; CheckM2 is the current standard for it.", "evidence": "the question"}
+      ],
+      "keep_default_when": "skip_binqc stays true."
+    },
+    "busco_db": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "BUSCO lineage dataset: a URL, a local tar.gz or a directory with a lineages/ subfolder. Given any value BUSCO runs offline, so automatic lineage selection needs every candidate lineage present, or BUSCO fails.",
+      "change_when": [
+        {"value": "ask", "when": "Bin QC with BUSCO is wanted: ask for the BUSCO lineage dataset on Luria and which lineages it holds (busco_db_lineage).", "evidence": "the question"}
+      ]
+    },
+    "busco_db_lineage": {
+      "type": "string", "default": "auto", "risk": "fails",
+      "does": "BUSCO lineage to check against (*_odb10 or *_odb12), or auto, auto_prok, auto_euk for automatic selection. With busco_db given, the lineage must be in it.",
+      "change_when": [
+        {"value": "bacteria_odb12", "when": "busco_db holds a single lineage: name that lineage (use the one the user's dataset has).", "evidence": "the user's database"},
+        {"value": "auto_prok", "when": "BUSCO runs on bacterial and archaeal MAGs and the user wants automatic selection among prokaryotic lineages only.", "evidence": "the question"}
+      ]
+    },
+    "save_busco_db": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the BUSCO lineage datasets used, for reproducibility.",
+      "change_when": [
+        {"value": true, "when": "BUSCO runs and the user wants the exact lineage datasets kept.", "evidence": "the question"}
+      ]
+    },
+    "checkm_db": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Local uncompressed CheckM database folder; unset, the 2015 CheckM data are downloaded when run_checkm is on.",
+      "change_when": [
+        {"value": "ask", "when": "run_checkm is wanted: ask for a CheckM database on Luria.", "evidence": "the question"}
+      ]
+    },
+    "save_checkm_data": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the downloaded CheckM reference files with the results.",
+      "change_when": [
+        {"value": true, "when": "CheckM runs on a downloaded database and the user wants it kept.", "evidence": "the question"}
+      ]
+    },
+    "checkm2_db": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Local CheckM2 database file (.dmnd); unset, it is downloaded from Zenodo when run_checkm2 is on.",
+      "change_when": [
+        {"value": "ask", "when": "run_checkm2 is wanted: ask for a CheckM2 database on Luria.", "evidence": "the question"}
+      ]
+    },
+    "save_checkm2_data": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the downloaded CheckM2 database with the results.",
+      "change_when": [
+        {"value": true, "when": "CheckM2 runs on a downloaded database and the user wants it kept.", "evidence": "the question"}
+      ]
+    },
+    "refine_bins_dastool": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "DAS Tool combines the binners' bins into one refined, non-redundant set. Needs at least two binners running (mag stops otherwise). DAS Tool may fail to refine a sample with too few single-copy genes; that error is ignored and the sample has no refined bins.",
+      "change_when": [
+        {"value": true, "when": "The question needs one final set of genomes per sample rather than every binner's bins side by side.", "evidence": "the question"}
+      ]
+    },
+    "refine_bins_dastool_threshold": {
+      "type": "number", "default": 0.5, "risk": "silent",
+      "does": "DAS Tool --score_threshold (0-1) for keeping bins. Lowering it keeps more bins and helps when DAS Tool refines nothing.",
+      "change_when": [
+        {"value": 0.3, "when": "DAS Tool refinement is on and an earlier run produced no refined bins for many samples.", "evidence": "the question"}
+      ]
+    },
+    "refine_bins_dastool_savecontig2bin": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the contig-to-bin maps DAS Tool used.",
+      "change_when": [
+        {"value": true, "when": "DAS Tool runs and the user wants the contig-to-bin maps.", "evidence": "the question"}
+      ]
+    },
+    "postbinning_input": {
+      "type": "enum", "allowed": ["raw_bins_only", "refined_bins_only", "both"], "default": "raw_bins_only", "risk": "fails",
+      "does": "Which bins go to bin QC, taxonomy and annotation: the binners' raw bins, DAS Tool's refined bins, or both. Anything but raw_bins_only needs refine_bins_dastool (mag stops otherwise).",
+      "change_when": [
+        {"value": "refined_bins_only", "when": "refine_bins_dastool is on and the question needs one final genome set.", "evidence": "the question"},
+        {"value": "both", "when": "refine_bins_dastool is on and the user wants raw and refined bins compared.", "evidence": "the question"}
+      ]
+    },
+    "run_gunc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "GUNC chimerism check of the bins; downloads its database (gunc_database_type) unless gunc_db is given.",
+      "change_when": [
+        {"value": true, "when": "The question is about MAG quality and chimeric bins matter (high-quality MAG catalogues).", "evidence": "the question"}
+      ]
+    },
+    "gunc_db": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "Pre-downloaded GUNC DIAMOND database; unset, gunc_database_type is downloaded.",
+      "change_when": [
+        {"value": "ask", "when": "run_gunc is on: ask whether the user has a GUNC database on Luria.", "evidence": "the question"}
+      ]
+    },
+    "gunc_database_type": {
+      "type": "enum", "allowed": ["progenomes", "gtdb", "test_data"], "default": "progenomes", "risk": "silent",
+      "does": "GUNC database downloaded when gunc_db is not given. test_data is for pipeline tests only.",
+      "change_when": [
+        {"value": "gtdb", "when": "run_gunc is on and the user wants GUNC's GTDB-based reference (for consistency with GTDB taxonomy).", "evidence": "the question"}
+      ]
+    },
+    "gunc_save_db": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the downloaded GUNC database with the results.",
+      "change_when": [
+        {"value": true, "when": "GUNC runs on a downloaded database and the user wants it kept.", "evidence": "the question"}
+      ]
+    },
+    "generate_bigmag_file": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Writes a BIgMAG dashboard input file. Needs run_gunc, run_checkm2 and run_busco on, and bin QC, GTDB-Tk and QUAST not skipped; mag stops otherwise.",
+      "change_when": [
+        {"value": true, "when": "The user wants a BIgMAG dashboard and bin QC, GTDB-Tk (with databases), GUNC and CheckM2 all run.", "evidence": "the question"}
+      ]
+    },
+    "ancient_dna": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Ancient-DNA branch: PyDamage authentication of contigs from deamination and fragmentation patterns, and damage-aware consensus re-calling (freebayes, BCFtools). nf-core recommends binning_map_mode own with it.",
+      "change_when": [
+        {"value": true, "when": "Ancient or degraded samples (archaeological remains, dental calculus, sediment cores, museum specimens).", "evidence": "sample type or age in the metadata, the protocol, the question"}
+      ]
+    },
+    "pydamage_accuracy": {
+      "type": "number", "default": 0.5, "risk": "silent",
+      "does": "PyDamage accuracy threshold for calling a contig ancient.",
+      "change_when": [
+        {"value": 0.7, "when": "ancient_dna is on and the user wants a stricter damage call.", "evidence": "the question"}
+      ]
+    },
+    "skip_ancient_damagecorrection": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips the damage correction of ancient contigs by variant and consensus calling.",
+      "change_when": [
+        {"value": true, "when": "ancient_dna is on and the user wants damage authentication only, without consensus correction.", "evidence": "the question"}
+      ]
+    },
+    "freebayes_ploidy": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "Ploidy for the ancient-DNA consensus variant calling (1 for microbial genomes).",
+      "change_when": [
+        {"value": 2, "when": "ancient_dna is on and the target genomes are diploid (eukaryotic).", "evidence": "the question"}
+      ]
+    },
+    "freebayes_min_basequality": {
+      "type": "integer", "default": 20, "risk": "silent",
+      "does": "Minimum base quality for the ancient-DNA consensus variant calling.",
+      "change_when": [
+        {"value": 30, "when": "ancient_dna is on and the user names a stricter value.", "evidence": "the question"}
+      ]
+    },
+    "freebayes_minallelefreq": {
+      "type": "number", "default": 0.33, "risk": "silent",
+      "does": "Minimum minor allele frequency for considering variants in the ancient-DNA consensus calling.",
+      "change_when": [
+        {"value": 0.5, "when": "ancient_dna is on and the user names a different value.", "evidence": "the question"}
+      ]
+    },
+    "bcftools_view_high_variant_quality": {
+      "type": "integer", "default": 30, "risk": "silent",
+      "does": "Minimum genotype quality for a high-quality variant in the ancient-DNA consensus.",
+      "change_when": [
+        {"value": 40, "when": "ancient_dna is on and the user names a different value.", "evidence": "the question"}
+      ]
+    },
+    "bcftools_view_medium_variant_quality": {
+      "type": "integer", "default": 20, "risk": "silent",
+      "does": "Minimum genotype quality for a medium-quality variant in the ancient-DNA consensus.",
+      "change_when": [
+        {"value": 25, "when": "ancient_dna is on and the user names a different value.", "evidence": "the question"}
+      ]
+    },
+    "bcftools_view_minimal_allelesupport": {
+      "type": "integer", "default": 3, "risk": "silent",
+      "does": "Minimum number of bases supporting the alternative allele in the ancient-DNA consensus.",
+      "change_when": [
+        {"value": 5, "when": "ancient_dna is on and the user names a different value.", "evidence": "the question"}
+      ]
+    }
+  }
+}

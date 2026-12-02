@@ -17,6 +17,9 @@ from chat_nextseek.seqera.emitter import emit_nfcore_artifacts
 from chat_nextseek.seqera.pipeline_params import build_run_params
 from chat_nextseek.seqera.schema_check import check_params
 
+# Their subject is another check; the parameter-choice gate is tested in test_param_choice.py.
+pytestmark = pytest.mark.usefixtures("params_already_chosen")
+
 KEY = "scdownstream"
 SHA = "d9264b35ed88b648baf157d76bd9b261344fb585"
 FIXTURES = Path(__file__).parent / "fixtures" / "nfcore"

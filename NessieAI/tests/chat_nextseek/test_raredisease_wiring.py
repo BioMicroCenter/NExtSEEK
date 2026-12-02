@@ -104,23 +104,15 @@ def test_sex_and_phenotype_are_asked_at_write_samplesheet_not_defaulted():
         assert set(rule["allowed"]) <= {"0", "1", "2"}
 
 
-@pytest.mark.parametrize("strategy,verdict,value", [
-    ("WGS", "derived_uncorroborated", "wgs"),
-    ("WXS", "derived_uncorroborated", "wes"),
-    ("Targeted-Capture", "derived_uncorroborated", "wes"),
-    (None, "absent", None),
-])
-def test_analysis_type_follows_the_library_strategy(strategy, verdict, value):
-    signals = {"LibraryStrategy": strategy} if strategy else {}
-    out = evaluate_data_driven_param(_rule("analysis_type"), signals)
-    assert out["verdict"] == verdict and out["value"] == value
-
-
-def test_an_exome_cohort_is_asked_for_its_target_bed():
-    out = evaluate_data_driven_param(_rule("target_bed"), {"LibraryStrategy": "WXS"})
-    assert out["verdict"] == "needs_value"
-    out = evaluate_data_driven_param(_rule("target_bed"), {"LibraryStrategy": "WGS"})
-    assert out["verdict"] == "not_detected"
+def test_whole_genome_or_exome_and_the_kit_bed_are_the_menus_to_decide():
+    """analysis_type and target_bed moved from fixed rules to the raredisease parameter menu:
+    analysis_type must be chosen (wgs on exome data runs without error), and the kit BED is a
+    path only the user can give."""
+    from chat_nextseek.seqera import param_menu as pm
+    menu = pm.menu_params("raredisease")
+    assert "must_choose" in menu["analysis_type"] and menu["analysis_type"]["risk"] == "silent"
+    assert menu["target_bed"]["type"] == "path" and menu["target_bed"]["ask_only"] is True
+    assert set(data_driven_params("raredisease")) == {"sex", "phenotype"}
 
 
 # --- the pedigree check -------------------------------------------------------------------------

@@ -1,0 +1,560 @@
+{
+  "pipeline": "viralrecon",
+  "revision": "3.0.0",
+  "source": "nf-core/viralrecon 3.0.0 nextflow_schema.json, nextflow.config, main.nf, workflows/viralrecon.nf, lib/WorkflowIllumina.groovy, docs/usage.md and docs/output.md, with nf-core/configs pipeline/viralrecon/genomes.config (the genome and primer-set keys it loads at run time); defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them. Comma lists (assemblers) take bare names separated by commas, no spaces.",
+    "platform (illumina or nanopore), protocol (amplicon or metagenomic), genome (the VIRUS's key in viralrecon's genome config, such as MN908947.3 for SARS-CoV-2) and, for amplicon libraries, primer_set are asked of the user by configure_run; they are not in this menu. Read their answers (or the evidence that will decide them: Sequencer, LibraryStrategy AMPLICON or WGS, LibraryType, the protocol's kit such as ARTIC, SWIFT, NEB VarSkip or Midnight) before choosing anything here: most choices below depend on them.",
+    "The reference is the virus, never the host. The samples' Species names the host (human, mouse, macaque); it must not decide fasta, gff or genome.",
+    "Amplicon libraries need primer coordinates: primer_set with primer_set_version for a scheme genomes.config knows (artic 1, 2, 3, 4, 4.1, 5.3.2 or 1200 on MN908947.3), or primer_bed from the user for any other scheme (SWIFT and custom panels). Without either, viralrecon stops before variant calling. Primer sequence left in amplicon reads silently distorts allele frequencies.",
+    "Pangolin, Freyja and Nextclade are lineage tools for particular viruses (SARS-CoV-2 above all). For another virus their output is meaningless or they fail: switch them off for that scientific reason, not to save time.",
+    "NExtSEEK holds no nanopore data and the samplesheet Nessie writes carries FASTQ paths, not barcodes: a nanopore run also needs fastq_dir and sequencing_summary from the user. Raise that before offering the nanopore settings."
+  ],
+  "excluded": {
+    "asked of the user by configure_run (required_user_params)": [
+      "platform", "protocol", "genome", "primer_set"
+    ],
+    "index the pipeline builds from the viral FASTA": [
+      "bowtie2_index"
+    ],
+    "storage name of a downloaded database (no effect on results)": [
+      "freyja_db_name"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "hook_url", "version", "publish_dir_mode", "validate_params",
+      "pipelines_testdata_base_path", "multiqc_config", "multiqc_logo", "multiqc_methods_description",
+      "custom_config_version", "custom_config_base", "config_profile_name", "config_profile_description",
+      "config_profile_contact", "config_profile_url", "trace_report_suffix", "help", "help_full", "show_hidden"
+    ]
+  },
+  "params": {
+    "fasta": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "FASTA of the viral reference genome; it overrides the one the genome key supplies. Variants and the consensus are called against it and the de novo assembly is compared with it. The pipeline warns when it holds more than one sequence (it is built for one viral genome). It must be the virus, never the host.",
+      "change_when": [
+        {"value": "ask", "when": "The virus has no key in viralrecon's genome config (it has SARS-CoV-2 MN908947.3 and NC_045512.2, mpox NC_063383.1, ON563414.3 and MT903344.1, Crimean-Congo KY484034.1 to KY484036.1, HIV-1 NC_001802.1, enterovirus NC_002058.3), or the user wants a different strain's reference: ask for the viral FASTA on Luria.", "evidence": "the virus named in the metadata, protocol or question"}
+      ]
+    },
+    "gff": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "GFF annotation of the viral reference. With it, SnpEff and SnpSift annotate variant effects on genes and the long variants table is written; without it those steps are left out.",
+      "change_when": [
+        {"value": "ask", "when": "fasta is the user's own and the question needs variants annotated with genes or amino-acid changes: ask for the matching GFF.", "evidence": "the question, a user-supplied reference"}
+      ]
+    },
+    "additional_annotation": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "Extra GTF or GFF of features to annotate variants with, beyond the reference GFF.",
+      "change_when": [
+        {"value": "ask", "when": "The user wants variants reported against extra features (for example antibody epitopes or a gene panel): ask for the annotation file.", "evidence": "the question"}
+      ]
+    },
+    "primer_bed": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "BED of the amplicon primer positions on the viral reference. iVar soft-clips primers from the alignments with it before variant calling, and mosdepth reports amplicon coverage. primer_set with primer_set_version fills it for schemes genomes.config knows; for amplicon libraries with neither, the run stops. Its contig names must match the reference, and its primer names must end in primer_left_suffix and primer_right_suffix.",
+      "change_when": [
+        {"value": "ask", "when": "Amplicon libraries made with a scheme genomes.config does not carry (SWIFT, Midnight, a custom panel, or any virus without a primer_sets entry): ask for the scheme's BED, in the reference's coordinates.", "evidence": "LibraryStrategy AMPLICON, the kit in the protocol"}
+      ]
+    },
+    "primer_fasta": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "FASTA of the amplicon primer sequences; Cutadapt trims them from the reads before de novo assembly (amplicon only). Unset, the pipeline builds it from primer_bed and the reference.",
+      "change_when": [
+        {"value": "ask", "when": "The user has the primer sequences as FASTA and wants exactly those trimmed before assembly.", "evidence": "the question"}
+      ]
+    },
+    "primer_set_version": {
+      "type": "number", "default": null, "risk": "fails",
+      "does": "Version of primer_set, used with it to look up the primer BED (and the scheme's reference) in genomes.config: artic on MN908947.3 has 1, 2, 3, 4, 4.1, 5.3.2 and 1200 (Midnight). Amplicon only. With primer_set given and no version or a wrong one, no BED is found and the run stops; a wrong but existing version silently trims the wrong primer positions. The 3.0.0 schema takes a number, so text versions (NEB's vss1, vsl1) cannot be given.",
+      "change_when": [
+        {"value": 3, "when": "Amplicon libraries with primer_set artic and the protocol names ARTIC V3 (use the version the protocol names: 1, 2, 3, 4, 4.1 or 5.3.2).", "evidence": "the protocol's kit and version"},
+        {"value": 1200, "when": "Amplicon libraries made with the Midnight 1200 bp scheme (genomes.config files it as artic version 1200).", "evidence": "the protocol (Midnight, 1200 bp amplicons, ONT rapid barcoding)"}
+      ],
+      "keep_default_when": "Metagenomic libraries, or amplicon libraries whose primers come as primer_bed. When the protocol names ARTIC but no version, ask."
+    },
+    "primer_left_suffix": {
+      "type": "string", "default": "_LEFT", "risk": "fails",
+      "does": "Suffix that marks a left primer in the name column of the primer BED; the pipeline checks every name carries one of the two suffixes.",
+      "change_when": [
+        {"value": "_F", "when": "The user's primer BED names left primers with another suffix (SWIFT masterfile BEDs use _F): use the BED's suffix.", "evidence": "the primer BED the user gives"}
+      ]
+    },
+    "primer_right_suffix": {
+      "type": "string", "default": "_RIGHT", "risk": "fails",
+      "does": "Suffix that marks a right primer in the name column of the primer BED.",
+      "change_when": [
+        {"value": "_R", "when": "The user's primer BED names right primers with another suffix (SWIFT masterfile BEDs use _R): use the BED's suffix.", "evidence": "the primer BED the user gives"}
+      ]
+    },
+    "ivar_trim_offset": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "iVar trim -x: reads starting this many bases from a primer position are also trimmed. Needed for some amplicon protocols such as SWIFT/SNAP, whose reads start a few bases inside the primer; the pipeline warns when the BED looks like SWIFT and this is unset.",
+      "change_when": [
+        {"value": 5, "when": "Amplicon libraries made with the SWIFT (SNAP) amplicon panel; upstream's usage docs give 5.", "evidence": "the protocol's kit (Swift Biosciences, SNAP)"}
+      ]
+    },
+    "ivar_trim_noprimer": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Unsets iVar trim -e, so reads that do not start in a primer are discarded instead of kept.",
+      "change_when": [
+        {"value": true, "when": "Amplicon libraries where every true read starts at a primer (no fragmentation after PCR) and the user wants reads not starting in a primer removed as off-target.", "evidence": "the protocol (no tagmentation or shearing of amplicons), the question"}
+      ],
+      "keep_default_when": "Tagmented or sheared amplicons (Nextera-style library preps on ARTIC amplicons), whose reads mostly do not start at a primer."
+    },
+    "skip_ivar_trim": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips iVar primer trimming of the alignments. Upstream: not recommended for amplicon data, since primer sequence then reaches variant calling.",
+      "change_when": [
+        {"value": true, "when": "The reads were already primer-trimmed before they were registered and the user confirms it.", "evidence": "the protocol or the question says primers were removed"}
+      ]
+    },
+    "skip_cutadapt": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips Cutadapt's primer trimming of the reads before de novo assembly (amplicon only).",
+      "change_when": [
+        {"value": true, "when": "The reads were already primer-trimmed and the user confirms it.", "evidence": "the protocol or the question"}
+      ]
+    },
+    "skip_noninternal_primers": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Leaves out the X that marks primers as non-internal (anchored) 5' adapters for Cutadapt, so primers are trimmed wherever they occur in a read (regular 5' adapter). Usage docs pair it with threeprime_adapters for regular 3' adapters.",
+      "change_when": [
+        {"value": true, "when": "The user wants primers trimmed as regular adapters anywhere in the read, for example reads that start before the primer.", "evidence": "the question, the library structure in the protocol"}
+      ]
+    },
+    "threeprime_adapters": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Treats the primers as 3' adapters for Cutadapt (-a) instead of 5' adapters (-g).",
+      "change_when": [
+        {"value": true, "when": "The primers sit at the 3' end of the reads (reads run into the opposite primer) and the user wants them trimmed there.", "evidence": "the protocol's library structure, the question"}
+      ]
+    },
+    "save_reference": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the reference files the pipeline builds (Bowtie 2 index, SnpEff database, BLAST database) to the results.",
+      "change_when": [
+        {"value": true, "when": "Later runs on the same viral reference should reuse them.", "evidence": "the question"}
+      ]
+    },
+    "variant_caller": {
+      "type": "enum", "allowed": ["ivar", "bcftools", null], "default": null, "risk": "silent",
+      "does": "Variant caller for the Illumina route. Unset, it is ivar for amplicon and bcftools for metagenomic. iVar calls low-frequency (intrahost) variants from pileups with primer-aware trimming; BCFtools calls fixed variants.",
+      "change_when": [
+        {"value": "ivar", "when": "Metagenomic libraries and the question is about low-frequency or intrahost variants, which iVar reports with allele frequencies.", "evidence": "the question"},
+        {"value": "bcftools", "when": "Amplicon libraries and the user wants BCFtools calls, for example to match an earlier analysis.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Usually: the protocol's own default suits it."
+    },
+    "consensus_caller": {
+      "type": "enum", "allowed": ["ivar", "bcftools"], "default": "bcftools", "risk": "silent",
+      "does": "Tool that builds the consensus genome per sample.",
+      "change_when": [
+        {"value": "ivar", "when": "The user wants iVar consensus (built straight from the pileup, the ARTIC-style approach), for example to match an earlier analysis or public submissions made with it.", "evidence": "the question"}
+      ]
+    },
+    "min_mapped_reads": {
+      "type": "integer", "default": 1000, "risk": "silent",
+      "does": "Samples with fewer reads mapped to the viral genome are dropped from variant calling and consensus. Upstream warns some later steps fail if it is set too low.",
+      "change_when": [
+        {"value": 500, "when": "Low-titre or low-depth samples the user wants kept in, accepting a less reliable consensus.", "evidence": "the question, low viral load or read counts in the metadata"},
+        {"value": 5000, "when": "The user wants only well-covered samples called.", "evidence": "the question"}
+      ]
+    },
+    "filter_duplicates": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Removes the duplicates Picard MarkDuplicates marks before variant calling (needs skip_markduplicates false). Output docs: duplication is expected to be high for viral data, and amplicon reads are all duplicates by design.",
+      "change_when": [
+        {"value": true, "when": "Metagenomic libraries and the user wants PCR duplicates removed before calling.", "evidence": "protocol metagenomic, the question"}
+      ],
+      "keep_default_when": "Always for amplicon libraries."
+    },
+    "skip_markduplicates": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "Skips Picard MarkDuplicates (upstream's default, because duplication is expected for small viral genomes). Turned on, it only marks duplicates, to gauge the level of duplication, unless filter_duplicates removes them.",
+      "change_when": [
+        {"value": false, "when": "The question is about library duplication or complexity, or filter_duplicates is set.", "evidence": "the question"}
+      ]
+    },
+    "skip_picard_metrics": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips Picard CollectMultipleMetrics alignment QC.",
+      "change_when": [
+        {"value": true, "when": "The user does not want Picard metrics in the report.", "evidence": "the question"}
+      ]
+    },
+    "skip_variants": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips mapping, variant calling, consensus and everything downstream: only QC and de novo assembly run.",
+      "change_when": [
+        {"value": true, "when": "The question is only about de novo assembly of the virus.", "evidence": "the question"}
+      ]
+    },
+    "skip_consensus": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips building the consensus genome and its QC (QUAST, Pangolin, Nextclade, base density plots).",
+      "change_when": [
+        {"value": true, "when": "The question needs only variant calls, not consensus genomes.", "evidence": "the question"}
+      ]
+    },
+    "skip_consensus_plots": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the consensus base-density plots.",
+      "change_when": [
+        {"value": true, "when": "The user does not want them.", "evidence": "the question"}
+      ]
+    },
+    "skip_snpeff": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips SnpEff and SnpSift variant annotation (and the long variants table that needs it). Runs only when there is a GFF.",
+      "change_when": [
+        {"value": true, "when": "The user does not want variant effects annotated.", "evidence": "the question"}
+      ]
+    },
+    "skip_variants_long_table": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the long-format table of all variants across samples.",
+      "change_when": [
+        {"value": true, "when": "The user does not want it.", "evidence": "the question"}
+      ]
+    },
+    "skip_variants_quast": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the QUAST report on the consensus sequences.",
+      "change_when": [
+        {"value": true, "when": "The user does not want it.", "evidence": "the question"}
+      ]
+    },
+    "skip_mosdepth": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips genome-wide and per-amplicon coverage plots from mosdepth.",
+      "change_when": [
+        {"value": true, "when": "The user does not want coverage plots.", "evidence": "the question"}
+      ]
+    },
+    "skip_pangolin": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips Pangolin lineage assignment of the consensus genomes. Pangolin assigns SARS-CoV-2 Pango lineages only.",
+      "change_when": [
+        {"value": true, "when": "The virus is not SARS-CoV-2: Pango lineages mean nothing for it.", "evidence": "the virus (genome answer or fasta)"}
+      ]
+    },
+    "pango_database": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Pangolin data directory. Unset, the pipeline downloads the latest at run time, so lineage calls change with the run date.",
+      "change_when": [
+        {"value": "ask", "when": "The user needs lineage calls reproducible against an earlier analysis or a fixed database version: ask for the pangolin data directory.", "evidence": "the question"}
+      ]
+    },
+    "skip_nextclade": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips Nextclade clade assignment, mutation calling and sequence QC of the consensus genomes. The dataset comes from the genome key (SARS-CoV-2 keys, mpox NC_063383.1 and HIV-1 NC_001802.1 carry one) or nextclade_dataset_name.",
+      "change_when": [
+        {"value": true, "when": "The virus has no Nextclade dataset in its genome key and the user names none: Nextclade cannot classify it.", "evidence": "the virus, the genome answer"}
+      ]
+    },
+    "nextclade_dataset": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "A Nextclade dataset (directory or .tar.gz); it overrides the genome key's dataset.",
+      "change_when": [
+        {"value": "ask", "when": "The user needs a specific Nextclade dataset version or a dataset for a virus whose genome key carries none.", "evidence": "the question"}
+      ]
+    },
+    "nextclade_dataset_name": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Name of the Nextclade dataset to download (nextclade dataset list names them), used when no dataset path is given.",
+      "change_when": [
+        {"value": "nextstrain/rsv/a/EPI_ISL_412866", "when": "The virus has a published Nextclade dataset that its genome key lacks (for example RSV-A, influenza): use that dataset's name, and ask when unsure which one fits the reference.", "evidence": "the virus, the question"}
+      ]
+    },
+    "nextclade_dataset_tag": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Version tag of the Nextclade dataset to download.",
+      "change_when": [
+        {"value": "2024-10-17--16-48-48Z", "when": "The user needs clades from a fixed dataset version (use the tag they name).", "evidence": "the question"}
+      ]
+    },
+    "skip_freyja": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips Freyja, which estimates the abundance of lineages mixed in one sample from depth-weighted variant frequencies against UShER lineage barcodes (SARS-CoV-2 by default; the mpox key sets MPX barcodes). Used for wastewater and mixed infections.",
+      "change_when": [
+        {"value": true, "when": "The virus is neither SARS-CoV-2 nor mpox, so Freyja has no lineage barcodes for it.", "evidence": "the virus"}
+      ]
+    },
+    "skip_freyja_boot": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips Freyja's bootstrapping, which gives confidence intervals on the lineage abundances.",
+      "change_when": [
+        {"value": true, "when": "The user does not want confidence intervals on lineage abundances.", "evidence": "the question"}
+      ]
+    },
+    "freyja_repeats": {
+      "type": "integer", "default": 100, "risk": "silent",
+      "does": "Number of Freyja bootstrap repeats.",
+      "change_when": [
+        {"value": 1000, "when": "Wastewater or mixed samples where the user wants tighter confidence intervals on lineage abundances.", "evidence": "the question, wastewater in the metadata"}
+      ]
+    },
+    "freyja_depthcutoff": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Freyja ignores sites covered by fewer reads than this. Upstream notes some lineages then share identical barcodes and are grouped as lineage-like.",
+      "change_when": [
+        {"value": 10, "when": "Low-coverage wastewater samples where the user wants poorly covered sites excluded from the abundance estimate.", "evidence": "the question, wastewater in the metadata"}
+      ]
+    },
+    "freyja_barcodes": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Lineage-defining barcodes for Freyja; unset, the most recent are downloaded from UShER, so results change with the run date.",
+      "change_when": [
+        {"value": "ask", "when": "The analysis must be comparable with an earlier one (same barcodes): ask for the barcode file, with its matching freyja_lineages.", "evidence": "the question"}
+      ]
+    },
+    "freyja_lineages": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Lineage metadata matching freyja_barcodes; unset, the most recent is downloaded.",
+      "change_when": [
+        {"value": "ask", "when": "freyja_barcodes is given: ask for the lineage file that goes with it.", "evidence": "freyja_barcodes set"}
+      ]
+    },
+    "skip_kraken2": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "Skips Kraken2 host-read classification (curated default true: kraken2_db defaults to a database on S3 and the Luria run has no S3 credentials configured). Skipped, host reads stay in the reads given to de novo assembly; variant calling maps to the viral reference either way.",
+      "change_when": [
+        {"value": false, "when": "Metagenomic libraries from host material (swabs, tissue, cell culture) where host reads must be removed before assembly, and the user can give a host Kraken2 database on Luria (kraken2_db).", "evidence": "protocol metagenomic, the sample source in the metadata"}
+      ],
+      "keep_default_when": "Amplicon libraries, or no host Kraken2 database on Luria."
+    },
+    "kraken2_db": {
+      "type": "path", "ask_only": true, "default": "s3://ngi-igenomes/test-data/viralrecon/kraken2_human.tar.gz", "risk": "fails",
+      "does": "Kraken2 database built from the host genome (directory or .tar.gz). The default points at a human database on S3.",
+      "change_when": [
+        {"value": "ask", "when": "skip_kraken2 goes to false: ask for a Kraken2 database of the host species on Luria (for example a human or mouse host database).", "evidence": "skip_kraken2 false, the host Species"}
+      ]
+    },
+    "kraken2_db_name": {
+      "type": "string", "default": "human", "risk": "silent",
+      "does": "Host name kraken2 build uses when the pipeline builds the host database itself (only when no kraken2_db is given).",
+      "change_when": [
+        {"value": "mouse", "when": "Kraken2 runs, the pipeline builds the host database itself, and the host is not human (use the Kraken2 library name of the host).", "evidence": "the host Species"}
+      ]
+    },
+    "kraken2_variants_host_filter": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Removes Kraken2-classified host reads before variant calling as well (needs Kraken2 to run).",
+      "change_when": [
+        {"value": true, "when": "Kraken2 runs and host reads could map to the viral reference (endogenous viral elements, an integrated virus), so they must not reach variant calling.", "evidence": "the virus and host, the question"}
+      ]
+    },
+    "kraken2_assembly_host_filter": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "Removes Kraken2-classified host reads before de novo assembly (needs Kraken2 to run).",
+      "change_when": [
+        {"value": false, "when": "Kraken2 runs only to report host content and the user wants every read assembled.", "evidence": "the question"}
+      ]
+    },
+    "skip_fastp": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips fastp adapter and quality trimming of the reads, and the removal of samples left with no reads.",
+      "change_when": [
+        {"value": true, "when": "The reads were already adapter- and quality-trimmed and the user wants them used as they are.", "evidence": "the protocol or the question"}
+      ]
+    },
+    "skip_fastqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips FastQC read QC.",
+      "change_when": [
+        {"value": true, "when": "The user does not want FastQC reports.", "evidence": "the question"}
+      ]
+    },
+    "save_trimmed_fail": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the reads fastp failed (removed) to the results.",
+      "change_when": [
+        {"value": true, "when": "The user wants to inspect what trimming removed.", "evidence": "the question"}
+      ]
+    },
+    "save_unaligned": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves reads that did not align to the viral genome (Bowtie 2) as FASTQ.",
+      "change_when": [
+        {"value": true, "when": "The question is about what else is in the sample (co-infections, host, contaminants) beyond the virus.", "evidence": "the question"}
+      ]
+    },
+    "save_mpileup": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the mpileup files iVar variants and consensus are made from.",
+      "change_when": [
+        {"value": true, "when": "The user wants per-position base counts for their own intrahost analysis.", "evidence": "the question"}
+      ]
+    },
+    "assemblers": {
+      "type": "string", "default": "spades", "risk": "output",
+      "does": "De novo assemblers to run, comma-separated: spades, unicycler, minia. Each gives its own assemblies and QC.",
+      "change_when": [
+        {"value": "spades,unicycler,minia", "when": "The question is about the best de novo assembly of the virus, or comparing assemblers (upstream's metagenomic test runs all three).", "evidence": "the question"},
+        {"value": "spades,unicycler", "when": "The user wants a second assembler alongside SPAdes for the assembly.", "evidence": "the question"}
+      ]
+    },
+    "spades_mode": {
+      "type": "enum", "allowed": ["rnaviral", "corona", "metaviral", "meta", "metaplasmid", "plasmid", "isolate", "rna", "bio"], "default": "rnaviral", "risk": "silent",
+      "does": "SPAdes assembly mode. rnaviral (default) is tuned for RNA viruses; corona uses coronavirus HMMs to recover full coronavirus genomes; metaviral finds viral genomes in metagenomes; isolate suits high-coverage isolates such as DNA viruses.",
+      "change_when": [
+        {"value": "corona", "when": "The virus is a coronavirus (SARS-CoV-2, MERS, seasonal coronaviruses).", "evidence": "the virus"},
+        {"value": "metaviral", "when": "Metagenomic libraries where the viral genome must be pulled out of a mixed sample (wastewater, environmental, unknown virus).", "evidence": "protocol metagenomic, sample source"},
+        {"value": "isolate", "when": "A DNA virus sequenced from a high-coverage isolate or culture.", "evidence": "the virus, the sample source"}
+      ]
+    },
+    "spades_hmm": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Profile HMMs of genes of the target virus or organism that guide SPAdes' assembly.",
+      "change_when": [
+        {"value": "ask", "when": "The user has HMMs for the virus family and wants them to guide assembly.", "evidence": "the question"}
+      ]
+    },
+    "blast_db": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "BLAST database the assemblies are searched against. Unset, it is built from the viral reference, so contigs are compared with the reference only.",
+      "change_when": [
+        {"value": "ask", "when": "The question is what the contigs are (other viruses, contaminants) beyond matching the reference: ask for a wider BLAST database on Luria.", "evidence": "the question"}
+      ]
+    },
+    "skip_assembly": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips every de novo assembly step (assembly, BLAST, ABACAS, PlasmidID, QUAST, Bandage). Upstream's amplicon examples skip it.",
+      "change_when": [
+        {"value": true, "when": "The user wants only reference-based variants and consensus genomes, not de novo assemblies. Do not set it to save time: Luria runs every step.", "evidence": "the question"}
+      ]
+    },
+    "skip_blast": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips BLAST of the assemblies.",
+      "change_when": [
+        {"value": true, "when": "The user does not want contigs BLASTed.", "evidence": "the question"}
+      ]
+    },
+    "skip_abacas": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips ABACAS ordering of contigs against the reference.",
+      "change_when": [
+        {"value": true, "when": "The user does not want contigs ordered on the reference (for example a highly divergent strain).", "evidence": "the question"}
+      ]
+    },
+    "skip_plasmidid": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "Skips the PlasmidID assembly report (upstream's default).",
+      "change_when": [
+        {"value": false, "when": "The user wants PlasmidID's contig maps and annotation report.", "evidence": "the question"}
+      ]
+    },
+    "skip_assembly_quast": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the QUAST report on the assemblies.",
+      "change_when": [
+        {"value": true, "when": "The user does not want it.", "evidence": "the question"}
+      ]
+    },
+    "skip_bandage": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips Bandage images of the assembly graphs.",
+      "change_when": [
+        {"value": true, "when": "The user does not want them.", "evidence": "the question"}
+      ]
+    },
+    "min_contig_length": {
+      "type": "integer", "default": 200, "risk": "silent",
+      "does": "Contigs shorter than this are dropped from the BLAST results.",
+      "change_when": [
+        {"value": 500, "when": "The user wants only longer contigs reported.", "evidence": "the question"}
+      ]
+    },
+    "min_perc_contig_aligned": {
+      "type": "number", "default": 0.7, "risk": "silent",
+      "does": "Minimum fraction of a contig aligned for a BLAST hit to be kept.",
+      "change_when": [
+        {"value": 0.5, "when": "A divergent strain or a recombinant whose contigs only partly align to the reference, and the user wants those hits kept.", "evidence": "the question"}
+      ]
+    },
+    "fastq_dir": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Nanopore only: the folder of demultiplexed FASTQs from the run (fastq_pass with barcodeNN subfolders) that artic guppyplex reads.",
+      "change_when": [
+        {"value": "ask", "when": "platform is nanopore: ask for the run's fastq_pass folder on Luria.", "evidence": "the platform answer, an Oxford Nanopore Sequencer"}
+      ]
+    },
+    "sequencing_summary": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "Nanopore only: the run's sequencing_summary.txt, which pycoQC reads.",
+      "change_when": [
+        {"value": "ask", "when": "platform is nanopore and the user wants run QC: ask for the sequencing summary.", "evidence": "the platform answer"}
+      ]
+    },
+    "min_barcode_reads": {
+      "type": "integer", "default": 100, "risk": "silent",
+      "does": "Nanopore only: barcodes with fewer raw reads are dropped.",
+      "change_when": [
+        {"value": 50, "when": "Nanopore samples with low yield the user wants kept.", "evidence": "the question"}
+      ]
+    },
+    "min_guppyplex_reads": {
+      "type": "integer", "default": 10, "risk": "silent",
+      "does": "Nanopore only: barcodes with fewer reads after artic guppyplex length filtering are dropped.",
+      "change_when": [
+        {"value": 100, "when": "The user wants only well-sequenced nanopore barcodes processed.", "evidence": "the question"}
+      ]
+    },
+    "artic_scheme": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "Nanopore only: the primer scheme artic minion uses; filled from primer_set and primer_set_version via genomes.config (nCoV-2019 or SARS-CoV-2 for the ARTIC sets).",
+      "change_when": [
+        {"value": "nCoV-2019", "when": "Nanopore amplicon data with a scheme genomes.config does not map, and the user names the artic scheme.", "evidence": "the question, the protocol"}
+      ]
+    },
+    "artic_minion_model_dir": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Nanopore only: folder of Clair3 models; unset, the models packaged with artic are used.",
+      "change_when": [
+        {"value": "ask", "when": "The basecalling model is newer than the packaged Clair3 models: ask for a folder holding the matching model.", "evidence": "the basecaller version in the metadata or question"}
+      ]
+    },
+    "artic_minion_model": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Nanopore only: Clair3 model artic minion calls variants with. Unset, it is chosen from the basecall_model_version_id in the FASTQ headers, which upstream recommends.",
+      "change_when": [
+        {"value": "r1041_e82_400bps_sup_v420", "when": "The FASTQ headers lack the basecall model and the user names the basecalling model (use the matching Clair3 model).", "evidence": "the basecaller model in the metadata or question"}
+      ]
+    },
+    "skip_pycoqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Nanopore only: skips pycoQC run QC.",
+      "change_when": [
+        {"value": true, "when": "No sequencing summary is available.", "evidence": "sequencing_summary not given"}
+      ]
+    },
+    "skip_nanoplot": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Nanopore only: skips NanoPlot read QC.",
+      "change_when": [
+        {"value": true, "when": "The user does not want NanoPlot reports.", "evidence": "the question"}
+      ]
+    },
+    "skip_multiqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the MultiQC report.",
+      "change_when": [
+        {"value": true, "when": "The user does not want a MultiQC report.", "evidence": "the question"}
+      ]
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU viral genomes", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

@@ -1,0 +1,334 @@
+{
+  "pipeline": "raredisease",
+  "revision": "3.1.2",
+  "source": "nf-core/raredisease 3.1.2 nextflow_schema.json, nextflow.config, docs/usage.md and docs/output.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them. Comma lists (skip_subworkflows, skip_tools) take bare names separated by commas, no spaces.",
+    "Decide first how the DNA was sequenced: whole genome (wgs) or exome / targeted capture (wes), from LibraryStrategy, SequencingType and the protocol's kit. analysis_type must be set either way, and wes goes with target_bed (the kit's BED, asked of the user): configure_run refuses wes without it.",
+    "Each sample's sex and affected status (phenotype), its family (case_id) and its parents are samplesheet columns set per row from the metadata, not parameters here. They drive the inheritance models and the sex and relatedness checks; configure_run checks the pedigree.",
+    "This launch runs on the staged GRCh38 FASTA (human only, chr-named, so mito_name chrM matches). Annotation and ranking (VEP, vcfanno, CADD, GENMOD), repeat expansions, mobile elements, Gens and GermlineCNVCaller need references not staged on Luria: their names stay in skip_subworkflows and skip_tools, which configure_run enforces. Say plainly that no variant is annotated or ranked.",
+    "Never skip a calling or QC step to save time: the run is on the HPC. Skip one only when the user asks or when it cannot give a meaningful result for these samples."
+  ],
+  "excluded": {
+    "reference genome and the indexes built from it (Nessie sets genome GRCh38 and the staged FASTA; the pipeline builds the FASTA index, dictionary and aligner indexes; mito_name, mt_fasta and the mitochondrial coordinates match GRCh38's chrM)": [
+      "genome", "fasta", "fai", "bwa", "bwafastalign", "bwamem2", "bwameme", "sdf", "hisat2", "sequence_dictionary",
+      "igenomes_base", "igenomes_ignore", "local_genomes", "mito_name", "mt_fasta", "mito_length",
+      "heavy_strand_origin_start", "heavy_strand_origin_end", "light_strand_origin_start", "light_strand_origin_end"
+    ],
+    "interval lists the 3.1.2 schema requires and the launch must supply from refs/ (not provisioned yet: configure_run reports them unset)": [
+      "intervals_wgs", "intervals_y"
+    ],
+    "optional QC references not staged on Luria (DeepVariant's PAR regions; VerifyBamID2 contamination markers)": [
+      "par_bed", "verifybamid_svd_bed", "verifybamid_svd_mu", "verifybamid_svd_ud"
+    ],
+    "annotation, ranking, repeat-expansion, mobile-element, Gens and GermlineCNVCaller references and settings (not staged on Luria; their subworkflows and tools stay skipped, which configure_run enforces)": [
+      "cadd_prescored", "cadd_resources", "gnomad_af", "gnomad_af_idx", "vcfanno_resources", "vcfanno_toml", "vcfanno_lua",
+      "vcfanno_extra_resources", "run_vcfanno_db_sanity_check", "vep_cache", "vep_cache_version", "vep_plugin_files",
+      "vep_filters", "vep_filters_scout_fmt", "variant_consequences_snv", "variant_consequences_sv",
+      "score_config_snv", "score_config_sv", "score_config_mt", "reduced_penetrance",
+      "svdb_query_dbs", "svdb_query_bedpedbs", "variant_catalog",
+      "mobile_element_references", "mobile_element_svdb_annotations",
+      "gens_gnomad_pos", "gens_interval_list", "gens_pon_female", "gens_pon_male",
+      "gcnvcaller_model", "ploidy_model", "readcount_intervals"
+    ],
+    "Sentieon settings (licensed tool the launch does not offer; DeepVariant is the SNV caller)": [
+      "variant_caller", "variant_type", "sentieon_dnascope_pcr_indel_model", "ml_model", "call_interval",
+      "known_dbsnp", "known_dbsnp_tbi"
+    ],
+    "compute settings that do not change the calls": [
+      "samtools_sort_threads", "mbuffer_mem", "scatter_count", "hisat2_build_memory"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "hook_url", "version", "publish_dir_mode", "validate_params",
+      "pipelines_testdata_base_path", "modules_testdata_base_path", "multiqc_config", "multiqc_logo",
+      "multiqc_methods_description", "multiqc_samples", "sample_id_map",
+      "custom_config_version", "custom_config_base", "config_profile_name", "config_profile_description",
+      "config_profile_contact", "config_profile_url", "trace_report_suffix", "help", "help_full", "show_hidden"
+    ]
+  },
+  "params": {
+    "analysis_type": {
+      "type": "enum", "allowed": ["wgs", "wes", "mito"], "default": "wgs", "risk": "silent",
+      "must_choose": {"why": "Whole genome and exome are analysed differently (DeepVariant's model, Manta's exome mode, coverage QC over the kit's targets, mitochondrial analysis): the default wgs on exome data runs without error and gives calls and QC tuned for the wrong library. Set it from the libraries, or ask."},
+      "does": "How the DNA was sequenced. wgs: whole genome, with mitochondrial analysis. wes: exome or targeted capture; calling, Manta and the coverage QC are limited to target_bed, and mitochondria are skipped unless run_mt_for_wes. mito (mitochondria only) is not offered: the launcher refuses it. Set wes together with target_bed: configure_run refuses wes without it.",
+      "change_when": [
+        {"value": "wgs", "when": "The libraries are whole genome. Set it explicitly: this parameter must be chosen. For exome or targeted-capture libraries (LibraryStrategy WXS, WES, exome, Targeted-Capture, capture or panel, corroborated by SequencingType WES, exome, capture or panel, or a capture kit in the protocol) set wes instead and ask for target_bed in the same answer. If the libraries disagree, one field says capture and another whole genome, or nothing says which, ask.", "evidence": "LibraryStrategy WGS, whole genome or whole-genome, corroborated by SequencingType WGS or whole genome"}
+      ],
+      "keep_default_when": "Never by default: say wgs or wes from the evidence, or ask."
+    },
+    "target_bed": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "The capture kit's target-region BED (.bed) as a path on the cluster. For wes, SNV calling, Manta and the hybrid-selection coverage QC (bait intervals padded by bait_padding) are limited to it. Required with analysis_type wes; on whole-genome data it restricts the analysis to the regions given.",
+      "change_when": [
+        {"value": "ask", "when": "The libraries look like exome or targeted capture: ask which BED of the kit's target regions raredisease should use, as a path on the cluster, and set analysis_type wes with it.", "evidence": "LibraryStrategy WXS, WES, exome, Targeted-Capture, capture or panel, corroborated by SequencingType WES, exome, capture or panel, or a capture kit named in the protocol"},
+        {"value": "ask", "when": "The user wants whole-genome data analysed only in a set of genes or regions: ask for that BED.", "evidence": "the question"}
+      ]
+    },
+    "aligner": {
+      "type": "enum", "allowed": ["bwa", "bwafastalign", "bwamem2", "bwameme", "sentieon"], "default": "bwamem2", "risk": "silent",
+      "does": "Read aligner. bwamem2 (upstream's default) builds its index from the FASTA on the first run; bwa is classic BWA-MEM; bwameme gives the same alignments faster with a much larger learned index. bwafastalign and sentieon are not offered (sentieon needs a licence): the launcher refuses them.",
+      "change_when": [
+        {"value": "bwa", "when": "The study must match earlier BWA-MEM alignments, or the user asks for BWA.", "evidence": "the question"},
+        {"value": "bwameme", "when": "The user asks for BWA-MEME.", "evidence": "the question"}
+      ]
+    },
+    "mt_aligner": {
+      "type": "enum", "allowed": ["bwa", "bwamem2", "sentieon"], "default": "bwamem2", "risk": "silent",
+      "does": "Aligner for the mitochondrial realignment (the shifted-chrM GATK mitochondrial workflow). Never sentieon: it needs a licence.",
+      "change_when": [
+        {"value": "bwa", "when": "aligner is bwa and the user wants the mitochondrial alignments made the same way.", "evidence": "the question"}
+      ]
+    },
+    "skip_subworkflows": {
+      "type": "string", "default": "repeat_calling,repeat_annotation,snv_annotation,sv_annotation,mt_annotation,me_calling,me_annotation,generate_clinical_set", "upstream_default": null, "risk": "silent",
+      "does": "Comma list of subworkflows not run. Valid names: generate_clinical_set, me_annotation, me_calling, mt_annotation, mt_subsample, repeat_annotation, repeat_calling, snv_annotation, snv_calling, sv_annotation, sv_calling. The default is the set whose references are not staged on Luria and must stay: repeat_calling and repeat_annotation (variant_catalog), snv_annotation (vep_cache, gnomad_af, vcfanno_resources, rank models), sv_annotation (svdb_query_dbs, vep_cache), mt_annotation (vep_cache, vcfanno_resources), me_calling and me_annotation (mobile-element references), generate_clinical_set (vep_filters). configure_run refuses a list missing any of them.",
+      "change_when": [
+        {"value": "repeat_calling,repeat_annotation,snv_annotation,sv_annotation,mt_annotation,me_calling,me_annotation,generate_clinical_set,mt_subsample", "when": "The user does not want the downsampled mitochondrial BAM (mt_subsample makes a lighter mtDNA alignment for viewing).", "evidence": "the question"},
+        {"value": "repeat_calling,repeat_annotation,snv_annotation,sv_annotation,mt_annotation,me_calling,me_annotation,generate_clinical_set,sv_calling", "when": "The user explicitly asks for small variants only, with no structural-variant calling. Not to save time.", "evidence": "the question"},
+        {"value": "repeat_calling,repeat_annotation,snv_annotation,sv_annotation,mt_annotation,me_calling,me_annotation,generate_clinical_set,snv_calling", "when": "The user explicitly asks for structural variants only. Not to save time.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Always keep every default name; add one only for a reason above."
+    },
+    "skip_tools": {
+      "type": "string", "default": "gens,germlinecnvcaller", "upstream_default": null, "risk": "silent",
+      "does": "Comma list of tools not run. Valid names: fastp, fastqc, gens, germlinecnvcaller, mitosalt, ngsbits, peddy, smncopynumbercaller, vcf2cytosure. The default keeps out the two whose references are not staged: gens (its panels of normals) and germlinecnvcaller (a GATK ploidy model and gCNV models); configure_run refuses a list missing either. peddy checks reported relationships and sexes against the genotypes, ngsbits infers each sample's sex, smncopynumbercaller calls SMN1/SMN2 copy number (spinal muscular atrophy), vcf2cytosure makes CGH-style CNV files, mitosalt finds mtDNA deletions and duplications.",
+      "change_when": [
+        {"value": "gens,germlinecnvcaller,fastp", "when": "The FASTQs were already adapter- and quality-trimmed before delivery and the user wants them aligned as they are.", "evidence": "the protocol (trimmed reads delivered), the question"},
+        {"value": "gens,germlinecnvcaller,mitosalt", "when": "The user explicitly does not want mtDNA structural variants. Not to save time.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Keep gens and germlinecnvcaller always; run every other check unless the user asks otherwise."
+    },
+    "rmdup": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Removes duplicate reads before variant calling instead of only marking them.",
+      "change_when": [
+        {"value": true, "when": "PCR-heavy libraries (low-input capture, many PCR cycles, a high duplicate rate) whose duplicates would skew allele balance, or the user asks.", "evidence": "the protocol (low input, PCR cycles), LibrarySelection PCR, the question"}
+      ],
+      "keep_default_when": "PCR-free or standard libraries: marking is enough."
+    },
+    "run_mt_for_wes": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Runs the mitochondrial analysis (calling from off-target mtDNA reads) on an exome run; wgs runs analyse mitochondria anyway.",
+      "change_when": [
+        {"value": true, "when": "analysis_type is wes and the question also asks about mitochondrial variants (a mitochondrial disease in the differential, maternal inheritance).", "evidence": "the question, Disease or Phenotype in the metadata"}
+      ]
+    },
+    "concatenate_snv_calls": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Also writes one VCF per case with nuclear and mitochondrial SNVs together, beside the separate ones.",
+      "change_when": [
+        {"value": true, "when": "The user wants a single VCF per family with nuclear and mitochondrial calls.", "evidence": "the question"}
+      ]
+    },
+    "exclude_alt": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "After alignment, removes alignments to alt and unplaced contigs, keeping chr1-chr22, chrX, chrY and chrM; every later step calls on the primary chromosomes only.",
+      "change_when": [
+        {"value": true, "when": "The user wants calls on the primary assembly only, for example to match a primary-chromosome comparison set.", "evidence": "the question"}
+      ]
+    },
+    "save_noalt_mapped_as_cram": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Publishes the alt-filtered alignments (exclude_alt) as CRAM instead of BAM. Kept off: reingest registers raredisease's alignments as BAM only.",
+      "change_when": [],
+      "keep_default_when": "Always."
+    },
+    "save_all_mapped_as_cram": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Publishes all alignments as CRAM instead of BAM. Kept off: reingest registers raredisease's alignments as BAM (alignment/<sample>_sorted_md.bam) only, until its map has the CRAM rule.",
+      "change_when": [],
+      "keep_default_when": "Always."
+    },
+    "extract_alignments": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "After alignment, keeps only the contigs or regions in restrict_to_contigs, and the whole analysis is limited to them.",
+      "change_when": [
+        {"value": true, "when": "The user wants the analysis limited to named chromosomes or regions; set restrict_to_contigs with it.", "evidence": "the question"}
+      ]
+    },
+    "restrict_to_contigs": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Contigs or regions kept by extract_alignments, as RNAME[:START[-END]], several separated by spaces. GRCh38 here is chr-named.",
+      "change_when": [
+        {"value": "chrX", "when": "extract_alignments is true and the user names the chromosomes or regions to keep (use theirs).", "evidence": "the question"}
+      ]
+    },
+    "ngsbits_samplegender_method": {
+      "type": "enum", "allowed": ["xy", "hetx", "sry"], "default": "xy", "risk": "output",
+      "does": "How the sex check infers each sample's sex from its reads, to catch a wrong sex column or a sample swap: xy (X/Y read ratio), hetx (heterozygosity on X) or sry (reads on SRY).",
+      "change_when": [
+        {"value": "hetx", "when": "analysis_type is wes: exomes have little Y coverage, so the X/Y ratio is unreliable.", "evidence": "the exome evidence that set analysis_type"}
+      ]
+    },
+    "bait_padding": {
+      "type": "integer", "default": 100, "risk": "output",
+      "does": "Bases added to each end of the target_bed intervals to make the bait intervals for the hybrid-selection coverage metrics (wes).",
+      "change_when": [
+        {"value": 0, "when": "The BED the user gives already holds the kit's bait (probe) regions, or the kit's documentation states a different padding (use it).", "evidence": "the user's answer about the BED, the protocol"}
+      ]
+    },
+    "min_trimmed_length": {
+      "type": "integer", "default": 40, "risk": "silent",
+      "does": "fastp discards reads shorter than this after adapter trimming.",
+      "change_when": [
+        {"value": 30, "when": "Short reads (50 bp or less per read), where 40 would discard much of the data.", "evidence": "F_bp and R_bp in the metadata"}
+      ]
+    },
+    "platform": {
+      "type": "string", "default": "illumina", "risk": "output",
+      "does": "Sequencing platform written into each read group (PL).",
+      "change_when": [
+        {"value": "DNBSEQ", "when": "The libraries were sequenced on an MGI or DNBSEQ instrument.", "evidence": "the instrument in the metadata or protocol"}
+      ]
+    },
+    "skip_split_multiallelics": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips splitting multiallelic sites (bcftools norm --multiallelics -both) after DeepVariant. Upstream recommends it for single-interval runs, where the split can degrade indel quality.",
+      "change_when": [
+        {"value": true, "when": "A small single-interval run (one gene or region), or the user asks to keep multiallelic records whole.", "evidence": "target_bed or restrict_to_contigs covering one region, the question"}
+      ]
+    },
+    "homoplasmy_af_threshold": {
+      "type": "number", "default": 1.0, "risk": "silent",
+      "does": "Mitochondrial variants with an allele frequency above this are treated as homoplasmic and given a 1/1 genotype. At 1.0 none is converted.",
+      "change_when": [
+        {"value": 0.95, "when": "The user wants near-fixed mitochondrial variants genotyped as homoplasmic (use their threshold).", "evidence": "the question"}
+      ]
+    },
+    "cnvnator_binsize": {
+      "type": "integer", "default": 1000, "risk": "silent",
+      "does": "Bin size in bases for CNVnator read-depth CNV calling: smaller bins find smaller CNVs but need more depth.",
+      "change_when": [
+        {"value": 500, "when": "High-depth whole genomes (about 60x or more) and the question is about small deletions or duplications. Use 100 bp bins only at very high depth.", "evidence": "sequencing depth in the metadata, the question"}
+      ]
+    },
+    "mt_subsample_approach": {
+      "type": "enum", "allowed": ["fraction", "reads"], "default": "reads", "risk": "output",
+      "does": "How the mitochondrial alignment is downsampled for viewing: to a number of reads (mt_subsample_reads) or to a coverage (mt_subsample_rd).",
+      "change_when": [
+        {"value": "fraction", "when": "The user wants the downsampled mtDNA BAM at a set coverage rather than a read count.", "evidence": "the question"}
+      ]
+    },
+    "mt_subsample_reads": {
+      "type": "integer", "default": 18000, "risk": "output",
+      "does": "Reads kept in the downsampled mitochondrial BAM when mt_subsample_approach is reads.",
+      "change_when": [
+        {"value": 50000, "when": "The user wants a denser downsampled mtDNA BAM.", "evidence": "the question"}
+      ]
+    },
+    "mt_subsample_rd": {
+      "type": "integer", "default": 150, "risk": "output",
+      "does": "Coverage of the downsampled mitochondrial BAM when mt_subsample_approach is fraction.",
+      "change_when": [
+        {"value": 500, "when": "mt_subsample_approach is fraction and the user wants a different coverage (use theirs).", "evidence": "the question"}
+      ]
+    },
+    "mt_subsample_seed": {
+      "type": "integer", "default": 30, "risk": "output",
+      "does": "Seed choosing which mitochondrial reads are kept when downsampling by fraction.",
+      "change_when": [
+        {"value": 1, "when": "The user wants a different seed, for example to match an earlier run.", "evidence": "the question"}
+      ]
+    },
+    "manta_call_regions": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "bgzipped BED (.bed.gz) restricting Manta's structural-variant calling, wgs only (for wes Manta uses target_bed). Upstream suggests it on GRCh38 to limit calling to the primary chromosomes. Needs manta_call_regions_tbi with it.",
+      "change_when": [
+        {"value": "ask", "when": "The user wants whole-genome SV calling limited to certain regions (for example primary chromosomes): ask for the bgzipped BED and its index.", "evidence": "the question"}
+      ]
+    },
+    "manta_call_regions_tbi": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Tabix index of manta_call_regions; both or neither.",
+      "change_when": [
+        {"value": "ask", "when": "manta_call_regions is given: ask for its .tbi.", "evidence": "the question"}
+      ]
+    },
+    "sambamba_regions": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "BED of regions of interest for sambamba depth coverage reports (for example the genes of a disease panel).",
+      "change_when": [
+        {"value": "ask", "when": "The question asks for coverage of specific genes or a disease panel: ask for its BED.", "evidence": "the question"}
+      ]
+    },
+    "vcf2cytosure_blacklist": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "Optional BED of regions vcf2cytosure leaves out of its CGH-style CNV files.",
+      "change_when": [
+        {"value": "ask", "when": "The user has a lab blacklist for CNV review and wants it applied: ask for its path.", "evidence": "the question"}
+      ]
+    },
+    "run_rtgvcfeval": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Evaluates the SNV calls against truth VCFs with RTG Tools vcfeval (precision and recall). Needs rtg_truthvcfs.",
+      "change_when": [
+        {"value": true, "when": "The samples include a reference sample with a truth set (Genome in a Bottle, NA12878/HG001, HG002) and the question is about call accuracy. Ask for rtg_truthvcfs with it.", "evidence": "sample names or descriptions naming a GIAB sample, the question"}
+      ]
+    },
+    "rtg_truthvcfs": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "CSV listing the truth VCFs for vcfeval: samplename,vcf,bedregions,evaluationregions, one row per evaluated sample.",
+      "change_when": [
+        {"value": "ask", "when": "run_rtgvcfeval is set: ask for the CSV of truth VCFs and their confident regions.", "evidence": "the question"}
+      ]
+    },
+    "save_reference": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the indexes this run builds (bwamem2, FASTA index, dictionary) in the results, for reuse.",
+      "change_when": [
+        {"value": true, "when": "The user plans later runs on the same reference and wants the indexes kept.", "evidence": "the question"}
+      ]
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 260711ENG rare disease trios", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    },
+    "mitosalt_heteroplasmy_limit": {
+      "type": "number", "default": 0.01, "risk": "silent",
+      "does": "MitoSAlt: lowest heteroplasmy (fraction of mtDNA molecules) at which a deletion or duplication is reported.",
+      "change_when": [
+        {"value": 0.005, "when": "The question is about low-level mtDNA deletions (ageing, muscle tissue, a suspected single large-scale deletion at low level) and depth supports it.", "evidence": "the question, tissue in the metadata"}
+      ]
+    },
+    "mitosalt_depth": {
+      "type": "integer", "default": 10000000, "risk": "silent",
+      "does": "MitoSAlt: reads the FASTQs are subsampled to before mtDNA structural-variant detection.",
+      "change_when": [
+        {"value": 20000000, "when": "Low-level heteroplasmy is the question and the libraries have the depth to support more reads.", "evidence": "the question, read counts in the metadata"}
+      ]
+    },
+    "mitosalt_cluster_threshold": {
+      "type": "integer", "default": 5, "risk": "silent",
+      "does": "MitoSAlt: minimum reads supporting a breakpoint cluster.",
+      "change_when": [
+        {"value": 3, "when": "Only when the user asks for more sensitive (or, with a higher value, stricter) mtDNA SV calling; use their value.", "evidence": "the question"}
+      ]
+    },
+    "mitosalt_breakspan": {"type": "integer", "default": 15, "risk": "silent", "does": "MitoSAlt: bases a non-split read must span on each side of a breakpoint to count in the heteroplasmy estimate.", "change_when": [{"value": 20, "when": "Only when the user asks for a different MitoSAlt setting; use their value.", "evidence": "the question"}]},
+    "mitosalt_breakthreshold": {"type": "integer", "default": 2, "risk": "silent", "does": "MitoSAlt: largest spread of split-read breakpoints still clustered together.", "change_when": [{"value": 3, "when": "Only when the user asks for a different MitoSAlt setting; use their value.", "evidence": "the question"}]},
+    "mitosalt_deletion_threshold_min": {"type": "integer", "default": 30, "risk": "silent", "does": "MitoSAlt: smallest gap between split-read fragments considered a possible deletion.", "change_when": [{"value": 100, "when": "The user wants only larger mtDNA deletions reported (use their size).", "evidence": "the question"}]},
+    "mitosalt_deletion_threshold_max": {"type": "integer", "default": 30000, "risk": "silent", "does": "MitoSAlt: largest gap between split-read fragments considered a possible deletion.", "change_when": [{"value": 16000, "when": "Only when the user asks for a different MitoSAlt setting; use their value.", "evidence": "the question"}]},
+    "mitosalt_evalue_threshold": {"type": "number", "default": 1e-05, "risk": "silent", "does": "MitoSAlt: alignment e-value cut-off for split-read fragments.", "change_when": [{"value": 0.0001, "when": "Only when the user asks for a different MitoSAlt setting; use their value.", "evidence": "the question"}]},
+    "mitosalt_exclude": {"type": "integer", "default": 5, "risk": "silent", "does": "MitoSAlt: drops split reads whose fragments both fall this close to the start and end of chrM, to avoid false gaps from the circular genome.", "change_when": [{"value": 10, "when": "Only when the user asks for a different MitoSAlt setting; use their value.", "evidence": "the question"}]},
+    "mitosalt_flank": {"type": "integer", "default": 15, "risk": "silent", "does": "MitoSAlt: flanking bases reported around a deletion.", "change_when": [{"value": 20, "when": "Only when the user asks for a different MitoSAlt setting; use their value.", "evidence": "the question"}]},
+    "mitosalt_paired_distance": {"type": "integer", "default": 1000, "risk": "silent", "does": "MitoSAlt: largest distance between a read and its split mate for paired support.", "change_when": [{"value": 1500, "when": "Only when the user asks for a different MitoSAlt setting, for example for a longer insert size; use their value.", "evidence": "the question, insert size in the protocol"}]},
+    "mitosalt_score_threshold": {"type": "integer", "default": 80, "risk": "silent", "does": "MitoSAlt: alignment score cut-off.", "change_when": [{"value": 90, "when": "Only when the user asks for a different MitoSAlt setting; use their value.", "evidence": "the question"}]},
+    "mitosalt_sizelimit": {"type": "integer", "default": 10000, "risk": "silent", "does": "MitoSAlt: deletions larger than this are reclassified as possible duplications in the reverse orientation.", "change_when": [{"value": 12000, "when": "Only when the user asks for a different MitoSAlt setting; use their value.", "evidence": "the question"}]},
+    "mitosalt_split_distance_threshold": {"type": "integer", "default": 5, "risk": "silent", "does": "MitoSAlt: largest unaligned stretch between two fragments of a split read.", "change_when": [{"value": 10, "when": "Only when the user asks for a different MitoSAlt setting; use their value.", "evidence": "the question"}]},
+    "mitosalt_split_length": {"type": "integer", "default": 15, "risk": "silent", "does": "MitoSAlt: shortest split-read fragment considered.", "change_when": [{"value": 20, "when": "Only when the user asks for a different MitoSAlt setting; use their value.", "evidence": "the question"}]},
+    "saltshaker_dominant_fraction": {"type": "number", "default": 0.5, "risk": "silent", "does": "Saltshaker: fraction used to call a dominant mtDNA structural variant in its case-level classification.", "change_when": [{"value": 0.6, "when": "Only when the user asks for a different Saltshaker setting; use their value.", "evidence": "the question"}]},
+    "saltshaker_group_radius": {"type": "integer", "default": 600, "risk": "silent", "does": "Saltshaker: radius in bases for grouping nearby mtDNA structural variants.", "change_when": [{"value": 300, "when": "Only when the user asks for a different Saltshaker setting; use their value.", "evidence": "the question"}]},
+    "saltshaker_high_heteroplasmy": {"type": "integer", "default": 10, "risk": "silent", "does": "Saltshaker: heteroplasmy (percent) above which a variant counts as high in the classification.", "change_when": [{"value": 20, "when": "Only when the user asks for a different Saltshaker setting; use their value.", "evidence": "the question"}]},
+    "saltshaker_multiple_threshold": {"type": "integer", "default": 5, "risk": "silent", "does": "Saltshaker: number of variants above which a sample is classified as carrying multiple mtDNA deletions.", "change_when": [{"value": 3, "when": "Only when the user asks for a different Saltshaker setting; use their value.", "evidence": "the question"}]},
+    "saltshaker_noise_threshold": {"type": "number", "default": 0.3, "risk": "silent", "does": "Saltshaker: heteroplasmy below which calls are treated as background noise in the classification.", "change_when": [{"value": 0.1, "when": "Only when the user asks for a different Saltshaker setting; use their value.", "evidence": "the question"}]}
+  }
+}

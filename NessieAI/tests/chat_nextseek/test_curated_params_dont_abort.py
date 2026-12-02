@@ -513,7 +513,7 @@ PINS = {"atacseq": "2.1.2", "chipseq": "2.1.0", "methylseq": "4.2.0",  # Task 3 
         "mag": "5.5.0", "ampliseq": "2.10.0",   # made choosable 2026-12-02 at their catalog pins
         "hic": "2.1.0"}  # latest release on nf-co.re, 2026-12-02
 # proteinfold 2.0.0 and pangenome 1.1.3 (no genome, so launched()'s GRCh38 bundle does not apply;
-# pangenome's required n_haplotypes comes from the param atlas) are checked the same way in
+# pangenome's required n_haplotypes comes from choose_params) are checked the same way in
 # test_proteinfold_pangenome.py.
 
 
@@ -551,13 +551,13 @@ def test_new_choosable_pipelines_defaults_pass_the_pinned_schema(key):
 PINNED_SCHEMAS = sorted(p.name.split(".")[0] for p in FIXTURES.glob("*.nextflow_schema.json"))
 #: Required params NExtSEEK has no way to set today. rnafusion's prebuilt reference bundle
 #: (genomes_base) is not provisioned, so a launch would abort at nf-schema. pangenome's
-#: n_haplotypes is set at configure_run by the param atlas (from the assembly's GenomeCount, or
-#: asked), which launched() does not run.
+#: n_haplotypes is chosen by choose_params (from the assembly's GenomeCount, or asked at
+#: configure_run), which launched() does not run.
 UNSET_REQUIRED = {"rnafusion": ["genomes_base"], "pangenome": ["n_haplotypes"],
                   # raredisease 3.1.2's interval lists of the genome and of chrY: not staged.
                   "raredisease": ["intervals_wgs", "intervals_y"],
                   # variantbenchmarking 1.6.1 requires analysis and variant_type, with no default:
-                  # the param atlas reads them from the A.VCF Software or the user is asked, so a
+                  # choose_params reads them from the A.VCF Software or the user is asked, so a
                   # launch with no leaves (this test) has neither. fai is passed by the Luria
                   # launcher (run_script.LURIA_PIPELINE_LAUNCH resource_params), not the menu.
                   "variantbenchmarking": ["analysis", "variant_type", "fai"]}

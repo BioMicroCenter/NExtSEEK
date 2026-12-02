@@ -101,14 +101,14 @@ def test_the_ancient_dna_cohort_reads_half_udg_double_stranded_two_colour(atlas)
     assert _row_values("eager", "ancient_dna", atlas) == {"NTC-ADNA-1": want, "NTC-ADNA-2": want}
 
 
-def test_the_trio_cohort_reads_sex_and_affected_status_and_wgs(atlas):
-    """stories/dna_variants.json raredisease-*: sex and phenotype come from each patient, and the
-    PCR-free libraries are whole genome."""
+def test_the_trio_cohort_reads_sex_and_affected_status(atlas):
+    """stories/dna_variants.json raredisease-*: sex and phenotype come from each patient. Whole
+    genome (analysis_type) is choose_params' call, from the raredisease menu."""
     assert _row_values("raredisease", "rare_disease_trio", atlas) == {
         "NTC-TRIO-proband-WGS": {"sex": "1", "phenotype": "2"},
         "NTC-TRIO-father-WGS": {"sex": "1", "phenotype": "1"},
         "NTC-TRIO-mother-WGS": {"sex": "2", "phenotype": "1"}}
-    assert _run_values("raredisease", "rare_disease_trio", atlas)["analysis_type"] == "wgs"
+    assert _run_values("raredisease", "rare_disease_trio", atlas) == {}
 
 
 def test_the_tumour_normal_cohort_is_a_tumour_and_a_normal_for_oncoanalyser(atlas):
@@ -125,15 +125,3 @@ def test_the_shotgun_metagenome_cohort_is_illumina(atlas):
     assert {uid: v["instrument_platform"] for uid, v in
             _row_values("taxprofiler", "shotgun_metagenome", atlas).items()} == {
         "NTC-MG-untreated-shotgun": "ILLUMINA", "NTC-MG-vanco-shotgun": "ILLUMINA"}
-
-
-def test_the_combined_pangenome_cohort_gets_eight_haplotypes(atlas):
-    """stories/assemblies.json pangenome-*: n_haplotypes 8, from the A.ASM's GenomeCount."""
-    assert _run_values("pangenome", "combined_pangenome", atlas, leaf="A.ASM") == {"n_haplotypes": 8}
-
-
-def test_the_protein_cohort_folds_single_chains(atlas):
-    """stories/protein_structure.json: ChainCount 1 keeps every method's monomer preset."""
-    assert _run_values("proteinfold", "protein_sequences", atlas, leaf="D.PSEQ") == {
-        "esmfold_model_preset": "monomer", "colabfold_model_preset": "alphafold2_ptm",
-        "alphafold2_model_preset": "monomer_ptm"}

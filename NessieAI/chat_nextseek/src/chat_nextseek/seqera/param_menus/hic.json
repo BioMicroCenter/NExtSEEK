@@ -1,0 +1,546 @@
+{
+  "pipeline": "hic",
+  "revision": "2.1.0",
+  "source": "nf-core/hic 2.1.0 nextflow_schema.json, nextflow.config, workflows/hic.nf, conf/modules.config, docs/usage.md and docs/output.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise the schema's; where the schema and nextflow.config disagree, does says which one runs).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them. Comma lists take bare names separated by commas, no spaces.",
+    "The enzyme protocol (digestion) or a nuclease protocol (dnase) is asked of the user by configure_run, not chosen here. What the user's answer means: HindIII (cuts A^AGCTT) is hindiii. MboI, DpnII and Sau3AI all cut ^GATC, so mboi and dpnii give identical motifs. The original two-enzyme Arima-HiC kit (DpnII and HinfI: ^GATC, G^ANTC) is arima. DNase Hi-C, Micro-C (MNase) and other nuclease-based protocols with no restriction enzyme (Dovetail Omni-C) are dnase with no digestion. Settings here that depend on it (min_cis_dist for dnase libraries, restriction_fragments) follow the protocol text.",
+    "The launch takes only those four enzyme settings or dnase. Custom restriction_site and ligation_site are excluded because configure_run requires digestion unless dnase is true, and the pipeline uses digestion's motifs ahead of custom ones. A kit cut with other enzymes (Arima's later four-enzyme kits such as Arima-HiC+ with ^GATC, G^ANTC, C^TNAG, T^TAA; NlaIII; DdeI; NcoI; any other cocktail) must not be approximated with the nearest option: tell the user the launch cannot take it as is, and ask.",
+    "Nessie sets the genome FASTA from the samples' species. Luria has no prebuilt Bowtie2 index, so the first run per genome builds one from the FASTA; save_reference keeps it.",
+    "Resolution follows depth. Each extra resolution in bin_size, res_tads, res_compartments, res_dist_decay or res_zoomify is built as its own map. Valid pairs are only part of the sequenced read pairs (often 30-70 percent after duplicate removal, depending on protocol and library quality). As a rough guide, maps finer than 40-50 kb are sparse below about 100 million valid pairs per sample, 10 kb needs several hundred million, and 5 kb a billion or more. When the depth is unknown, keep the resolution defaults.",
+    "Hi-C is paired-end by construction: both reads of every library must be present."
+  ],
+  "excluded": {
+    "asked of the user by configure_run (required_user_params): the enzyme protocol (hindiii: A^AGCTT; mboi, dpnii and Sau3AI: ^GATC; arima: ^GATC and G^ANTC), or dnase for DNase Hi-C, Micro-C (MNase) and Omni-C libraries, which have no restriction fragments": [
+      "digestion",
+      "dnase"
+    ],
+    "reference genome and index (Nessie sets fasta from the samples' species; the Bowtie2 index is built from it)": [
+      "genome",
+      "fasta",
+      "bwt2_index",
+      "igenomes_base",
+      "igenomes_ignore"
+    ],
+    "custom restriction and ligation motifs (the launch cannot apply them: configure_run requires digestion unless dnase is true, and the pipeline uses digestion's motifs ahead of these)": [
+      "restriction_site",
+      "ligation_site"
+    ],
+    "skip switches declared in 2.1.0 but read nowhere in its code (setting them changes nothing)": [
+      "skip_maps",
+      "skip_balancing",
+      "skip_mcool"
+    ],
+    "read chunking for parallel mapping (chunks are merged before duplicate removal, so results do not change)": [
+      "split_fastq",
+      "fastq_chunks_size"
+    ],
+    "job resource caps the Luria run configuration sets": [
+      "max_cpus",
+      "max_memory",
+      "max_time"
+    ],
+    "run plumbing the launcher owns": [
+      "input",
+      "outdir",
+      "email",
+      "email_on_fail",
+      "plaintext_email",
+      "max_multiqc_email_size",
+      "monochrome_logs",
+      "hook_url",
+      "help",
+      "version",
+      "publish_dir_mode",
+      "validate_params",
+      "show_hidden_params",
+      "tracedir",
+      "multiqc_config",
+      "multiqc_logo",
+      "multiqc_methods_description",
+      "custom_config_version",
+      "custom_config_base",
+      "config_profile_name",
+      "config_profile_description",
+      "config_profile_contact",
+      "config_profile_url"
+    ]
+  },
+  "params": {
+    "restriction_fragments": {
+      "type": "path",
+      "default": null,
+      "ask_only": true,
+      "risk": "silent",
+      "does": "BED of the genome's restriction fragments for the enzyme used. Unset, the pipeline builds it from the FASTA and the digestion motif, which is right whenever digestion is set correctly. A file for another enzyme or genome build misclassifies every read pair.",
+      "change_when": [
+        {
+          "value": "ask",
+          "when": "The user wants a fragment file of their own (for example one made for the exact genome build used elsewhere in their analysis): ask for its path and confirm it matches the enzyme and the genome Nessie runs.",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "chromosome_size": {
+      "type": "path",
+      "default": null,
+      "ask_only": true,
+      "risk": "silent",
+      "does": "Tab-separated chromosome names and sizes; defines which chromosomes the maps cover. Unset, the pipeline builds it from the FASTA, so every sequence in the FASTA (including unplaced contigs) gets bins.",
+      "change_when": [
+        {
+          "value": "ask",
+          "when": "The user wants the maps limited to certain chromosomes (for example only the assembled chromosomes, without unplaced contigs or chrM): ask for their sizes file on the cluster.",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "save_reference": {
+      "type": "boolean",
+      "default": true,
+      "upstream_default": false,
+      "risk": "output",
+      "does": "Keeps the Bowtie2 index, chromosome sizes and restriction-fragment file built from the FASTA in the results. Worth keeping: the index build is slow and Luria has no prebuilt one. Upstream's default is false.",
+      "change_when": [
+        {
+          "value": false,
+          "when": "The user does not want reference files in the results folder.",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "min_cis_dist": {
+      "type": "integer",
+      "default": null,
+      "risk": "silent",
+      "does": "Minimum distance in bp between the two ends of an intrachromosomal contact; shorter contacts are dropped (upstream default 0 keeps all). In dnase mode there are no restriction fragments to filter on, so the shortest contacts are mostly self-ligation and undigested products, which the nf-core/hic docs advise removing.",
+      "change_when": [
+        {
+          "value": 1000,
+          "when": "dnase is true (DNase Hi-C, Micro-C, Omni-C).",
+          "evidence": "assay name or nuclease in the protocol text"
+        },
+        {
+          "value": 1000,
+          "when": "The user wants very short-range contacts removed from a restriction-enzyme library.",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "min_mapq": {
+      "type": "integer",
+      "default": null,
+      "risk": "silent",
+      "does": "Minimum mapping quality of each mate; pairs with a lower-quality mate are discarded (upstream default 10). A wrongly placed mate makes a false long-range contact.",
+      "change_when": [
+        {
+          "value": 30,
+          "when": "The question is about contacts in repetitive, duplicated or highly similar regions, or about alleles or haplotypes, where a mis-mapped mate creates a false contact.",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "bwt2_opts_end2end": {
+      "type": "string",
+      "default": "'--very-sensitive -L 30 --score-min L,-0.6,-0.2 --end-to-end --reorder'",
+      "risk": "silent",
+      "does": "Bowtie2 options for the first, end-to-end mapping of full reads (HiC-Pro two-step mapping). The listed default carries the schema's quotes; the pipeline runs the same options without them. Stringent by design.",
+      "change_when": [],
+      "keep_default_when": "Keep unless the user gives their own Bowtie2 options (send them without quotes), for example a looser --score-min for a strain that differs from the reference."
+    },
+    "bwt2_opts_trimmed": {
+      "type": "string",
+      "default": "'--very-sensitive -L 20 --score-min L,-0.6,-0.2 --end-to-end --reorder'",
+      "risk": "silent",
+      "does": "Bowtie2 options for the second mapping step: reads that failed end-to-end mapping are trimmed at the ligation motif and their 5' part re-mapped. The listed default carries the schema's quotes; the pipeline runs the same options without them.",
+      "change_when": [],
+      "keep_default_when": "Keep unless the user gives their own Bowtie2 options (send them without quotes)."
+    },
+    "save_aligned_intermediates": {
+      "type": "boolean",
+      "default": false,
+      "risk": "output",
+      "does": "Keeps the BAM files of both mapping steps and the combined mates in the results.",
+      "change_when": [
+        {
+          "value": true,
+          "when": "The user wants the alignments themselves, for example to inspect mapping in a genome browser.",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "keep_dups": {
+      "type": "boolean",
+      "default": false,
+      "risk": "silent",
+      "does": "Keeps duplicate valid pairs (upstream default false: identical pairs are removed as PCR duplicates). Keeping them inflates contact counts in a PCR-amplified library.",
+      "change_when": [
+        {
+          "value": true,
+          "when": "The library was made without PCR amplification (a PCR-free protocol), where identical pairs are independent ligations.",
+          "evidence": "PCR-free stated in the protocol text"
+        }
+      ],
+      "keep_default_when": "Any PCR-amplified library, which is nearly all Hi-C libraries, and whenever the protocol does not say."
+    },
+    "keep_multi": {
+      "type": "boolean",
+      "default": false,
+      "risk": "silent",
+      "does": "Keeps reads that align to several places; Bowtie2 reports one random position for each, and min_mapq is then ignored. Adds contacts in repeats at the price of placing some at random.",
+      "change_when": [
+        {
+          "value": true,
+          "when": "The user explicitly wants multi-mapping reads kept (for example to look at contacts in repeats or segmental duplications) and accepts that their placement is random.",
+          "evidence": "the question"
+        }
+      ],
+      "keep_default_when": "Every analysis that did not ask for multi-mapping reads."
+    },
+    "min_insert_size": {
+      "type": "integer",
+      "default": null,
+      "risk": "silent",
+      "does": "Minimum insert size of a valid pair, computed from each read's distance to its restriction site; shorter pairs are discarded. Unset (0) applies no filter. Restriction-enzyme mode only.",
+      "change_when": [
+        {
+          "value": 100,
+          "when": "The protocol states a size selection after shearing and the user wants pairs outside it removed: set the lower bound a little below the selected range (for example 100 for a 200-600 bp selection).",
+          "evidence": "size selection in the protocol text"
+        }
+      ]
+    },
+    "max_insert_size": {
+      "type": "integer",
+      "default": null,
+      "risk": "silent",
+      "does": "Maximum insert size of a valid pair; longer pairs are discarded. Unset (0) applies no filter. Restriction-enzyme mode only.",
+      "change_when": [
+        {
+          "value": 800,
+          "when": "The protocol states a size selection after shearing and the user wants pairs outside it removed: set the upper bound a little above the selected range (for example 800 for a 200-600 bp selection).",
+          "evidence": "size selection in the protocol text"
+        }
+      ]
+    },
+    "min_restriction_fragment_size": {
+      "type": "integer",
+      "default": null,
+      "risk": "silent",
+      "does": "Minimum restriction-fragment length; pairs on shorter fragments are discarded. Unset (0) applies no filter.",
+      "change_when": [
+        {
+          "value": 100,
+          "when": "The user asks to drop pairs on very short fragments, which map and digest poorly (HiC-Pro's example settings use 100).",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "max_restriction_fragment_size": {
+      "type": "integer",
+      "default": null,
+      "risk": "silent",
+      "does": "Maximum restriction-fragment length; pairs on longer fragments are discarded. Unset (0) applies no filter.",
+      "change_when": [
+        {
+          "value": 100000,
+          "when": "The user asks to drop pairs on unusually long fragments (HiC-Pro's example settings use 100000).",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "save_interaction_bam": {
+      "type": "boolean",
+      "default": false,
+      "risk": "output",
+      "does": "Writes a BAM in which every read pair is tagged with its class (valid pair, dangling end, self-circle, re-ligation and so on).",
+      "change_when": [
+        {
+          "value": true,
+          "when": "The user wants to inspect how pairs were classified, for example to troubleshoot a library with few valid pairs.",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "save_pairs_intermediates": {
+      "type": "boolean",
+      "default": false,
+      "risk": "output",
+      "does": "Keeps the files of non-valid pairs (dangling ends, self-circles, re-ligations, single-fragment pairs) per chunk.",
+      "change_when": [
+        {
+          "value": true,
+          "when": "The user wants the invalid pair types for library QC.",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "bin_size": {
+      "type": "string",
+      "default": null,
+      "risk": "output",
+      "does": "Resolutions of the contact maps in bp, comma-separated. Unset, the pipeline's nextflow.config value 1000000 applies (the schema lists 1000000,500000). The TAD, compartment, distance-decay and zoomify resolutions get maps of their own, and the .mcool zooms out from the finest map.",
+      "change_when": [
+        {
+          "value": "1000000,250000,50000",
+          "when": "The question looks at structure below a megabase (TADs, loops, local domains) and the libraries are deep enough for 50 kb bins.",
+          "evidence": "read pairs per sample in the metadata (or the user's stated depth), and the question"
+        },
+        {
+          "value": "1000000,250000,25000,10000",
+          "when": "The question needs fine structure (loops, sub-TADs) and the libraries have several hundred million valid pairs per sample.",
+          "evidence": "read pairs per sample in the metadata (or the user's stated depth), and the question"
+        },
+        {
+          "value": "1000000,500000",
+          "when": "Shallow libraries, or a question only about chromosome-scale structure (compartments, translocations).",
+          "evidence": "read pairs per sample in the metadata (or the user's stated depth), and the question"
+        }
+      ]
+    },
+    "hicpro_maps": {
+      "type": "boolean",
+      "default": false,
+      "risk": "output",
+      "does": "Also builds raw and ICE-normalised contact maps in HiC-Pro's matrix format. The default maps are cooler files, balanced by cooler; the ice_* settings apply only to these HiC-Pro maps.",
+      "change_when": [
+        {
+          "value": true,
+          "when": "The user wants HiC-Pro format matrices, for a tool that reads them or to compare with an earlier HiC-Pro analysis.",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "ice_filter_low_count_perc": {
+      "type": "number",
+      "default": 0.02,
+      "risk": "silent",
+      "does": "HiC-Pro maps only: share of lowest-coverage bins removed before ICE normalisation (0.02 = 2 percent).",
+      "change_when": [
+        {
+          "value": 0.05,
+          "when": "hicpro_maps is on and the user wants more sparse bins removed before normalisation (shallow libraries with many near-empty bins).",
+          "evidence": "the question, depth in the metadata"
+        }
+      ]
+    },
+    "ice_filter_high_count_perc": {
+      "type": "integer",
+      "default": null,
+      "risk": "silent",
+      "does": "HiC-Pro maps only: share of highest-coverage bins removed before ICE normalisation. Unset means the pipeline's 0 (none). The schema types it as a whole number, so fractional shares cannot be given.",
+      "change_when": [],
+      "keep_default_when": "Always: the schema accepts only whole percentages and HiC-Pro's own default is 0."
+    },
+    "ice_eps": {
+      "type": "number",
+      "default": 0.1,
+      "risk": "silent",
+      "does": "HiC-Pro maps only: relative change below which ICE normalisation is considered converged.",
+      "change_when": [
+        {
+          "value": 0.01,
+          "when": "hicpro_maps is on and the user wants a tighter ICE convergence.",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "ice_max_iter": {
+      "type": "integer",
+      "default": 100,
+      "risk": "silent",
+      "does": "HiC-Pro maps only: maximum ICE iterations.",
+      "change_when": [
+        {
+          "value": 200,
+          "when": "hicpro_maps is on and an earlier run's ICE did not converge within 100 iterations.",
+          "evidence": "the question, an earlier run's log"
+        }
+      ]
+    },
+    "res_zoomify": {
+      "type": "string",
+      "default": "5000",
+      "risk": "output",
+      "does": "Finest resolution of the multi-resolution .mcool (for HiGlass and other browsers); a map at this resolution is also built. The schema lists 5000, but the pinned nextflow.config sets none, so a launch that leaves this alone zooms out from the finest of the bin_size, TAD, compartment and distance-decay resolutions (40 kb with the defaults). 5000 equals the listed default and so cannot be sent as a change: choose another value, or tell the user.",
+      "change_when": [
+        {
+          "value": "10000",
+          "when": "The user wants to browse fine structure in HiGlass and the libraries have several hundred million valid pairs per sample.",
+          "evidence": "read pairs per sample in the metadata (or the user's stated depth), and the question"
+        },
+        {
+          "value": "25000",
+          "when": "The user wants a browsable .mcool below the TAD resolution and the libraries are of moderate depth (around 100-300 million valid pairs).",
+          "evidence": "read pairs per sample in the metadata (or the user's stated depth), and the question"
+        }
+      ]
+    },
+    "save_raw_maps": {
+      "type": "boolean",
+      "default": false,
+      "risk": "output",
+      "does": "Also keeps the unbalanced .cool file per resolution and the raw-count text maps. The balanced .cool files that always come back already hold the raw counts plus balancing weights.",
+      "change_when": [
+        {
+          "value": true,
+          "when": "The user wants unnormalised matrices as text, or a tool that needs raw-only .cool files.",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "res_dist_decay": {
+      "type": "string",
+      "default": null,
+      "risk": "output",
+      "does": "Resolution(s) in bp for the contact-frequency-against-distance plot (HiCExplorer), comma-separated. Unset, the pipeline's nextflow.config value 250000 applies (the schema lists 1000000).",
+      "change_when": [
+        {
+          "value": "50000",
+          "when": "The question is about short-range decay (within a few megabases), such as cohesin or condensin loss, and the libraries are deep enough for 50 kb bins.",
+          "evidence": "read pairs per sample in the metadata (or the user's stated depth), and the question"
+        }
+      ]
+    },
+    "tads_caller": {
+      "type": "enum",
+      "allowed": [
+        "insulation",
+        "hicexplorer",
+        "insulation,hicexplorer",
+        null
+      ],
+      "default": null,
+      "risk": "output",
+      "does": "TAD caller(s). Unset, the pipeline's nextflow.config value insulation applies: cooltools insulation scores, from which boundaries are read (the schema lists hicexplorer,insulation). hicexplorer adds HiCExplorer hicFindTADs domain and boundary BEDs.",
+      "change_when": [
+        {
+          "value": "insulation,hicexplorer",
+          "when": "The question wants TAD domains as intervals (to compare between conditions or load into a browser), or two callers to compare.",
+          "evidence": "the question"
+        },
+        {
+          "value": "hicexplorer",
+          "when": "The user asks for HiCExplorer domains only.",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "res_tads": {
+      "type": "string",
+      "default": null,
+      "risk": "silent",
+      "does": "Resolution(s) in bp for TAD calling, comma-separated. Unset, the pipeline's nextflow.config value 40000 applies (the schema lists 40000,20000). Boundaries called on bins too sparse for the depth are noise; bins much coarser than the domains merge them.",
+      "change_when": [
+        {
+          "value": "40000,20000",
+          "when": "Deep libraries (several hundred million valid pairs) or a question about sub-TADs.",
+          "evidence": "read pairs per sample in the metadata (or the user's stated depth), and the question"
+        },
+        {
+          "value": "25000,10000",
+          "when": "Very deep libraries, or a small-genome organism with small domains (Drosophila TADs are tens of kb) and enough depth.",
+          "evidence": "Species, read pairs per sample in the metadata (or the user's stated depth), and the question"
+        },
+        {
+          "value": "100000",
+          "when": "Shallow libraries, where 40 kb bins are too sparse to call boundaries. Say that the calls will be coarse.",
+          "evidence": "read pairs per sample in the metadata (or the user's stated depth), and the question"
+        }
+      ]
+    },
+    "res_compartments": {
+      "type": "string",
+      "default": null,
+      "risk": "silent",
+      "does": "Resolution(s) in bp for A/B compartment calling (cooltools eigenvectors per chromosome), comma-separated (default 250000). 100000-1000000 suits compartments; too fine for the depth gives noisy eigenvectors, and on a small genome a coarse bin leaves few bins per chromosome.",
+      "change_when": [
+        {
+          "value": "100000",
+          "when": "Deep libraries and a question about sub-compartments or compartment switching at finer scale.",
+          "evidence": "read pairs per sample in the metadata (or the user's stated depth), and the question"
+        },
+        {
+          "value": "500000",
+          "when": "Shallow libraries.",
+          "evidence": "read pairs per sample in the metadata (or the user's stated depth), and the question"
+        },
+        {
+          "value": "50000",
+          "when": "A small-genome organism (Drosophila, yeast) where 250 kb is a large share of a chromosome, and the libraries are deep enough.",
+          "evidence": "Species, read pairs per sample in the metadata (or the user's stated depth), and the question"
+        }
+      ]
+    },
+    "skip_dist_decay": {
+      "type": "boolean",
+      "default": false,
+      "risk": "output",
+      "does": "Skips the distance-decay plots (and their extra map resolution).",
+      "change_when": [
+        {
+          "value": true,
+          "when": "The user asks not to have them.",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "skip_tads": {
+      "type": "boolean",
+      "default": false,
+      "risk": "output",
+      "does": "Skips TAD calling (and its extra map resolutions).",
+      "change_when": [
+        {
+          "value": true,
+          "when": "The user asks not to call TADs, or the organism has no TAD-like domains the callers are built for (for example bacteria) and the user agrees.",
+          "evidence": "the question, Species"
+        }
+      ]
+    },
+    "skip_compartments": {
+      "type": "boolean",
+      "default": false,
+      "risk": "output",
+      "does": "Skips A/B compartment calling (and its extra map resolution).",
+      "change_when": [
+        {
+          "value": true,
+          "when": "The user asks not to call compartments, or the genome is too small for compartments at any resolution the depth supports (for example bacteria or yeast) and the user agrees.",
+          "evidence": "the question, Species"
+        }
+      ]
+    },
+    "skip_multiqc": {
+      "type": "boolean",
+      "default": false,
+      "risk": "output",
+      "does": "Skips the MultiQC report (mapping, pair-classification and valid-pair statistics per sample).",
+      "change_when": [
+        {
+          "value": true,
+          "when": "The user asks not to have the report.",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "multiqc_title": {
+      "type": "string",
+      "default": null,
+      "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {
+          "value": "Study 240910LAU Hi-C",
+          "when": "Name the report after the study or project the samples belong to.",
+          "evidence": "study or project in the metadata"
+        }
+      ]
+    }
+  }
+}
