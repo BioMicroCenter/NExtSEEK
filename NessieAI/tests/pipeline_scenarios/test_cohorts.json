@@ -13,6 +13,13 @@
     "cutandrun": {"description": "CUT&Tag for two histone marks with an IgG control, paired-end", "uids": ["D.SEQ-261116BMC-1", "D.SEQ-261116BMC-2", "D.SEQ-261116BMC-3", "D.SEQ-261116BMC-4"]},
     "giab_hg001_vcf": {"description": "NA12878 (GIAB HG001) whole-genome germline: two D.SEQ libraries, each with A.VCF children from a reingested sarek 3.10.0 run (haplotypecaller and deepvariant).", "uids": []},
     "normal_bams": {"description": "Two human blood-normal WGS libraries registered as aligned BAMs (D.SEQ DataType BAM), the shape of TCGA's GDC blood normals. Stand-ins from nf-core test-datasets (both are the same test individual on a small chr22 genome), for selection stories only.", "uids": []},
-    "tumour_normal_rna": {"description": "One patient: tumour RNA-seq, tumour exome and matched blood exome, all linked to the patient (rnadnavar's input)", "uids": []}
+    "tumour_normal_rna": {"description": "One patient: tumour RNA-seq, tumour exome and matched blood exome, all linked to the patient (rnadnavar's input)", "uids": []},
+    "ancient_dna": {"description": "Ancient human DNA from bone and tooth, half-UDG shotgun libraries", "uids": []},
+    "rare_disease_trio": {"description": "Human rare-disease trio: affected child and unaffected parents, WGS, with sex, affected status and relationship", "uids": []},
+    "sc_matrices": {"description": "Single-cell count matrices (A.SCXP, filtered and raw) already made by scrnaseq, two conditions", "uids": []},
+    "shotgun_metagenome": {"description": "Mouse stool shotgun metagenomes, antibiotic-treated and untreated", "uids": []},
+    "bacterial_assemblies": {"description": "Bacterial isolate genome assemblies (A.ASM), one FASTA per genome", "uids": []},
+    "combined_pangenome": {"description": "Eight bacterial genomes in one combined PanSN FASTA (one A.ASM)", "uids": []},
+    "protein_sequences": {"description": "Single-chain protein sequences (D.PSEQ FASTA)", "uids": []}
   }
 }
