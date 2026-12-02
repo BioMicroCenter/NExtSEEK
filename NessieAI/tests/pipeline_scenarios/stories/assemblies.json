@@ -248,20 +248,24 @@
       "launch": {
         "built": true,
         "must_match": {
-          "n_haplotypes": 8
+          "n_haplotypes": 8,
+          "vcf_spec": "MG1655#1"
         }
       },
       "history": [],
-      "replies": [],
+      "replies": [
+        "Yes, build it. Call them against K-12 MG1655; its sequences in the FASTA carry the PanSN prefix MG1655#1.",
+        "Yes, build it. Call them against K-12 MG1655; its sequences in the FASTA carry the PanSN prefix MG1655#1."
+      ],
       "phrasing": "lookalike",
       "why": {
         "route": "The question asks for an analysis of the user's own samples (genome assemblies registered in NExtSEEK); the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "One A.ASM sample whose file is eight E. coli strain genomes in one bgzipped, PanSN-named FASTA (GenomeCount 8): pangenome's input, with n_haplotypes 8 read from GenomeCount. 'Call structural variants' reads like sarek, but the input is assembled genomes in one FASTA, not reads, and the variation between them is what the graph holds."
+        "pipelines": "One A.ASM sample whose file is eight E. coli strain genomes in one bgzipped, PanSN-named FASTA (GenomeCount 8): pangenome's input, with n_haplotypes 8 read from GenomeCount. 'Call structural variants' reads like sarek, but the input is assembled genomes in one FASTA, not reads, and the variation between them is what the graph holds. Variants need a reference to be called against: vcf_spec names that genome's PanSN prefix and vg deconstruct writes the VCF, so the agent asks which strain is the reference, and the story scripts the answer (K-12 MG1655, prefix MG1655#1)."
       },
       "ruling": {
         "state": "proposed",
-        "date": "2026-11-19",
-        "note": "Drafted with the eight new nf-core pipelines (2026-11-19); awaits the owner's ruling, the cohort's upload and a paid run."
+        "date": "2026-12-02",
+        "note": "Drafted with the eight new nf-core pipelines (2026-11-19); awaits the owner's ruling, the cohort's upload and a paid run. Revised 2026-12-02 after the science review: the question asks for structural variants, and pangenome writes a VCF only when vcf_spec names the reference genome's PanSN prefix (unset upstream: a graph and no variant calls). Which strain is the reference is the user's to say, so the story scripts that answer and the launch asserts vcf_spec."
       }
     },
     {
