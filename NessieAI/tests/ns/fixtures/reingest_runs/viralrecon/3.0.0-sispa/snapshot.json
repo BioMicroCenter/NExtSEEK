@@ -1,0 +1,36 @@
+{
+ "rules": {
+  "aln": {
+   "attributes": [
+    "Aligner",
+    "DataType",
+    "File_PrimaryData",
+    "File_SecondaryData",
+    "Genome",
+    "Link_PrimaryData",
+    "Link_SecondaryData",
+    "Name",
+    "Software"
+   ],
+   "rows": 4,
+   "sample_type": "A.ALN"
+  },
+  "vcf_bcftools": {
+   "attributes": [
+    "File_PrimaryData",
+    "FilterMethod",
+    "Link_PrimaryData",
+    "Notes",
+    "Pipeline",
+    "PipelineVersion",
+    "ReferenceGenome",
+    "Software"
+   ],
+   "rows": 3,
+   "sample_type": "A.VCF"
+  }
+ },
+ "warnings": [
+  "SRR11140750: no file for optional rule vcf_bcftools; no row written"
+ ]
+}

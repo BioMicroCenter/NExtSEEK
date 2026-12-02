@@ -89,14 +89,26 @@ def test_report_type_aliases_resolve(key):
 def test_viralrecon_asks_for_platform_then_protocol_then_primer_set():
     # Staged: primer_set is gated on protocol=amplicon, so it must NOT be demanded
     # up front alongside a question the user has not answered yet.
+    # genome (which virus) is asked up front too: the species bundle names the host.
     first = {s["name"] for s in missing_user_params("viralrecon", {})}
-    assert first == {"platform", "protocol"}
+    assert first == {"platform", "protocol", "genome"}
     metagenomic = {s["name"] for s in missing_user_params(
-        "viralrecon", {"platform": "illumina", "protocol": "metagenomic"})}
+        "viralrecon", {"platform": "illumina", "protocol": "metagenomic", "genome": "MN908947.3"})}
     assert metagenomic == set(), "metagenomic libraries have no primer scheme to trim"
     amplicon = {s["name"] for s in missing_user_params(
-        "viralrecon", {"platform": "illumina", "protocol": "amplicon"})}
+        "viralrecon", {"platform": "illumina", "protocol": "amplicon", "genome": "MN908947.3"})}
     assert amplicon == {"primer_set"}
+
+
+@pytest.mark.parametrize("host", ["GRCh38", "GRCm39", "GATK.GRCh38", "Mmul_10", "Mfas6.0", "hg38"])
+def test_viralrecon_refuses_a_host_genome_as_its_reference(host):
+    """A host genome key is what the cohort's species bundle sends; as viralrecon's reference it
+    yields a run that finishes on the wrong genome, so the user's answer must name the virus."""
+    errs = validate_user_params("viralrecon", {"platform": "illumina", "protocol": "metagenomic",
+                                               "genome": host})
+    assert any("genome" in e for e in errs), host
+    assert validate_user_params("viralrecon", {"platform": "illumina", "protocol": "metagenomic",
+                                               "genome": "MN908947.3"}) == []
 
 
 def test_viralrecon_rejects_an_out_of_enum_platform():

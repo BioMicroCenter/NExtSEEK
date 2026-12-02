@@ -78,7 +78,7 @@ lacks today:
 | A.VCF | rnavar `vcf` (an output attribute, not a QC entry) | TsTvRatio | TsTvRatio |
 | A.ALN | rnaseq `aln` writes `Software` | Software | to be read; without it every rnaseq A.ALN row fails at upload |
 | A.ATAC | every atacseq rule: the BAM, peaks, bigWigs and consensus peaks, under the house assay ATAC-Seq (owner's ruling, 2026-11-16) | the whole row | exists on dev only; local and prod lack the type, so an atacseq build stops at `UNKNOWN_SAMPLETYPE` there |
-| A.CHRM | chipseq and cutandrun peaks and bigWigs (`primary_data: true`, so every hashed file writes `Checksum_PrimaryData`) | Checksum_PrimaryData | Checksum_PrimaryData (absent on dev); without it every hashed A.CHRM row fails at upload |
+| A.CHRM | chipseq and cutandrun peaks and bigWigs, and hic contact maps (`.mcool`) (`primary_data: true`, so every hashed file writes `Checksum_PrimaryData`) | Checksum_PrimaryData | Checksum_PrimaryData (absent on dev); without it every hashed A.CHRM row fails at upload |
 | A.GEX | differentialabundance | none (Contrast, ContrastVariable, ContrastReference, ContrastTarget, Paramset, MethodSettings are in the file) | the six; [`contrast-attribute-rollout.md`](contrast-attribute-rollout.md) |
 
 `NessieAI/tests/ns/fixtures/sampletype_attributes.json`, the snapshot CI checks the maps against,

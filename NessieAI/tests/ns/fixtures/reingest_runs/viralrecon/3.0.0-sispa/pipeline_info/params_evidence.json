@@ -1,0 +1,12 @@
+{
+ "assemblers": "spades,unicycler,minia",
+ "config_profile_description": "Minimal test dataset to check pipeline function",
+ "config_profile_name": "Test profile",
+ "freyja_repeats": 10,
+ "genome": "MN908947.3",
+ "input": "/RUN/samplesheet.csv",
+ "outdir": "/RUN",
+ "platform": "illumina",
+ "protocol": "metagenomic",
+ "variant_caller": "bcftools"
+}

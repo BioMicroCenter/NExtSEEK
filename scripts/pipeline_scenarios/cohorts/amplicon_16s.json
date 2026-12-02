@@ -1,0 +1,95 @@
+{
+  "name": "amplicon_16s",
+  "description": "16S rRNA V4 amplicon libraries of mouse faeces, two diets, paired-end (nf-core ampliseq test data)",
+  "levels": [
+    {
+      "sample_type": "TIS",
+      "rows": [
+        {
+          "Name": "NTC-AMP-stool1",
+          "Scientist": "Nessie Test",
+          "Species": "Mus musculus",
+          "Tissue": "Feces",
+          "Type": "Fecal pellet",
+          "Treatment1": "Chow diet",
+          "TreatmentType": "Diet"
+        },
+        {
+          "Name": "NTC-AMP-stool2",
+          "Scientist": "Nessie Test",
+          "Species": "Mus musculus",
+          "Tissue": "Feces",
+          "Type": "Fecal pellet",
+          "Treatment1": "High-fat diet",
+          "TreatmentType": "Diet"
+        }
+      ]
+    },
+    {
+      "sample_type": "DNA",
+      "rows": [
+        {
+          "Name": "NTC-AMP-lib1",
+          "Parent": "NTC-AMP-stool1",
+          "Scientist": "Nessie Test",
+          "Type": "Illumina Library",
+          "LibraryType": "16S rRNA amplicon",
+          "Protocol": "DNeasy PowerSoil extraction; 16S rRNA gene V4 region amplified with 515F (GTGYCAGCMGCCGCGGTAA) and 806R (GGACTACNVGGGTWTCTAAT), Earth Microbiome Project protocol, dual-index Illumina adapters",
+          "Lab": "Test Lab",
+          "Barcode": "TCCCTTGTCTCC"
+        },
+        {
+          "Name": "NTC-AMP-lib2",
+          "Parent": "NTC-AMP-stool2",
+          "Scientist": "Nessie Test",
+          "Type": "Illumina Library",
+          "LibraryType": "16S rRNA amplicon",
+          "Protocol": "DNeasy PowerSoil extraction; 16S rRNA gene V4 region amplified with 515F (GTGYCAGCMGCCGCGGTAA) and 806R (GGACTACNVGGGTWTCTAAT), Earth Microbiome Project protocol, dual-index Illumina adapters",
+          "Lab": "Test Lab",
+          "Barcode": "ACGAGACTGATT"
+        }
+      ]
+    },
+    {
+      "sample_type": "D.SEQ",
+      "rows": [
+        {
+          "Name": "NTC-AMP-1",
+          "Parent": "NTC-AMP-lib1",
+          "Scientist": "Nessie Test",
+          "DataType": "FASTQ",
+          "File_PrimaryData": "1_S103_L001_R1_001.fastq.gz",
+          "File_SecondaryData": "1_S103_L001_R2_001.fastq.gz",
+          "Link_PrimaryData": "https://raw.githubusercontent.com/nf-core/test-datasets/ampliseq/testdata/",
+          "SequencingType": "16S amplicon sequencing",
+          "LibraryStrategy": "AMPLICON",
+          "LibrarySource": "METAGENOMIC",
+          "LibrarySelection": "PCR",
+          "LibraryDesign": "Paired",
+          "ExtractedMolecule": "genomic DNA",
+          "Sequencer": "Illumina MiSeq",
+          "F_bp": 251,
+          "R_bp": 251
+        },
+        {
+          "Name": "NTC-AMP-2",
+          "Parent": "NTC-AMP-lib2",
+          "Scientist": "Nessie Test",
+          "DataType": "FASTQ",
+          "File_PrimaryData": "2_S115_L001_R1_001.fastq.gz",
+          "File_SecondaryData": "2_S115_L001_R2_001.fastq.gz",
+          "Link_PrimaryData": "https://raw.githubusercontent.com/nf-core/test-datasets/ampliseq/testdata/",
+          "SequencingType": "16S rRNA amplicon",
+          "LibraryStrategy": "Amplicon",
+          "LibrarySource": "Metagenomic",
+          "LibrarySelection": "PCR",
+          "LibraryDesign": "PAIRED",
+          "ExtractedMolecule": "genomic DNA",
+          "Sequencer": "MiSeq",
+          "F_bp": 251,
+          "R_bp": 251
+        }
+      ]
+    }
+  ]
+}

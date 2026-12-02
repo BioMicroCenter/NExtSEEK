@@ -1,0 +1,99 @@
+{
+  "map_version": 2,
+  "pipeline": "nf-core/hic",
+  "applies_to_versions": ">=2.1,<2.2",
+  "accepts_parent_types": ["D.SEQ"],
+  "inventory_globs": [
+    "**/*.mcool",
+    "**/*_balanced.cool",
+    "**/*_compartments.cis.vecs.tsv",
+    "**/*_compartments.cis.bw",
+    "**/*_insulation.tsv",
+    "**/*_hicfindtads_domains.bed",
+    "**/*_hicfindtads_boundaries.bed"
+  ],
+  "harvest_globs": [],
+  "derived_metrics": [],
+  "provenance_attributes": {},
+  "row_defaults": {
+    "Name": "@row_name"
+  },
+  "unmapped_files": [
+    {
+      "glob": "hicpro/mapping/*",
+      "except_globs": ["hicpro/mapping/*_bwt2pairs.bam"],
+      "why": "With --save_aligned_intermediates: each mate's end-to-end and trimmed-read BAMs, their merge, the unmapped and trimmed reads and the per-mate mapping statistics. Intermediates of the two-step mapping; the aln rule registers the paired BAM made from them."
+    },
+    {
+      "glob": "hicpro/valid_pairs/*",
+      "why": "The valid ligation products (allValidPairs, and with --save_pairs_intermediates each chunk's valid and invalid pairs) and the 4DN pairs file under pairix/: lists of read-pair contacts, from which the contact maps are built. No sample type holds a contact list; the maps are registered instead."
+    },
+    {
+      "glob": "hicpro/stats/*",
+      "why": "HiC-Pro's mapping, pairing, valid-pair and duplicate statistics per sample, which MultiQC reads; no D.SEQ attribute holds them yet."
+    },
+    {
+      "glob": "hicpro/matrix/*",
+      "why": "HiC-Pro's own raw and ICE-normalised text matrices (only with --hicpro_maps): the same contacts as the cooler maps the contact_maps rule registers."
+    },
+    {
+      "glob": "contact_maps/bins/*",
+      "why": "The genomic bins of each resolution, one BED for the whole run: a coordinate reference, not a result of any sample."
+    }
+  ],
+  "outputs": [
+    {
+      "id": "contact_maps",
+      "candidates": ["contact_maps/cool/*.mcool"],
+      "sample_type": "A.CHRM",
+      "assay": "Chromatin Sequencing Analysis",
+      "cardinality": "per_sample",
+      "primary_data": true,
+      "companions": [
+        {"glob": "contact_maps/cool/*_balanced.cool"},
+        {"glob": "compartments/*_compartments.cis.vecs.tsv"},
+        {"glob": "compartments/*_compartments.cis.bw"},
+        {"glob": "tads/insulation/*_insulation.tsv"},
+        {"glob": "tads/hicExplorer/*_hicfindtads_domains.bed"},
+        {"glob": "tads/hicExplorer/*_hicfindtads_boundaries.bed"}
+      ],
+      "attributes": {
+        "DataType": "MCOOL",
+        "Scientist": "@nextseek_user",
+        "Assembly": "$params.genome",
+        "Pipeline": "nf-core/hic"
+      }
+    },
+    {
+      "id": "aln",
+      "candidates": ["hicpro/mapping/*_bwt2pairs.bam"],
+      "sample_type": "A.ALN",
+      "assay": "Genome Alignment",
+      "cardinality": "per_sample",
+      "primary_data": true,
+      "attributes": {
+        "DataType": "BAM",
+        "Scientist": "@nextseek_user",
+        "SampleCreationDate": "@run_date",
+        "Aligner": "bowtie2",
+        "Genome": "$params.genome",
+        "Software": "nf-core/hic"
+      }
+    }
+  ],
+  "qc_attributes": {
+    "Link_QC": {
+      "from": "$outputs.multiqc_report_html",
+      "target": "D.SEQ",
+      "datatype": "string",
+      "provenance": "seed"
+    },
+    "Genome": {
+      "from": "$params.genome",
+      "target": "D.SEQ",
+      "datatype": "string",
+      "provenance": "seed"
+    }
+  },
+  "deliberately_unmapped": []
+}

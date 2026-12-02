@@ -26,11 +26,19 @@ def _upstream_default(spec: dict):
 MENUS = pm.menu_pipelines()
 
 
+# Made launchable on dev (PR 179) after the menus were written: until each gets a menu it keeps
+# the curated template menu and its rules in nfcore_param_atlas.json. Take a key out of here
+# when its menu lands.
+NO_MENU_YET = {"ampliseq", "eager", "funcscan", "hic", "mag", "pangenome", "proteinfold",
+               "raredisease", "scdownstream", "taxprofiler", "viralrecon"}
+
+
 def test_menus_cover_the_launchable_atlas_pipelines():
-    """Every pipeline the selection atlas can choose and Nessie can launch has a menu."""
+    """Every pipeline the selection atlas can choose and Nessie can launch has a menu, except
+    the ones listed as still waiting for one."""
     from chat_nextseek.seqera.nfcore_atlas import load_atlas
     launchable = set(load_atlas()["pipelines"]) & set(NFCORE_PIPELINE_CATALOG)
-    assert launchable - set(MENUS) == set()
+    assert launchable - set(MENUS) == NO_MENU_YET
     assert pm.has_menu("rnaseq") and not pm.has_menu("ampliseq")
 
 

@@ -9,12 +9,23 @@ read-only at runtime. `NessieAI/ns/reingest/maps.py` defines the schema and
 `test_replicate_samples.py` (replicate handling), `test_methylseq_map.py` (methylseq's tiers against its variant
 fixtures), `test_chromatin_module_qc.py` (atacseq and chipseq QC from module tables), `test_cutandrun_map.py`
 (cutandrun's group samplesheet, MultiQC folder, primary-caller QC and consensus parents), `test_rnasplice_map.py`
-(rnasplice 2.0.0's MultiQC 1.35 columns from nf-core's AWS `test_full` run, beside 1.0.4's MultiQC 1.18 ones) and
+(rnasplice 2.0.0's MultiQC 1.35 columns from nf-core's AWS `test_full` run, beside 1.0.4's MultiQC 1.18 ones),
 `test_qc_completeness_dna.py` (the QC-completeness check for atacseq, chipseq, methylseq and cutandrun against every
-fixture that holds a run's MultiQC data), all under `NessieAI/tests/ns/reingest/`; and the link test
+fixture that holds a run's MultiQC data), `test_microbiome_maps.py` (ampliseq's and mag's read columns, and their maps with no
+output rule), `test_raredisease_map.py` (raredisease's case-level VCF parents) and
+`test_eager_dsl1_run.py` (eager's DSL1 run: TSV samplesheet, versions CSV, rules), all under `NessieAI/tests/ns/reingest/`; and the link test
 `NessieAI/tests/chat_nextseek/test_choosable_pipelines_have_maps.py` (a choosable pipeline has a map for its pinned release).
 
 ## What a map may contain
+
+- `applies_to_versions` — the release range the map was read at (a PEP 440 specifier). It
+  gates nothing: a run outside it still maps, with a warning.
+- `applies_to_commits` — for a pipeline pinned to a commit because it has no release (the
+  catalog's `default_revision` and the atlas `revision` are then a 40-hex SHA): the full,
+  lowercase SHAs the map was read at. A run reports its commit as nf-core's `-g<short sha>`
+  version suffix, and `maps.effective()` treats a run whose short commit starts a listed SHA
+  as checked. `PipelineMap.covers_revision()` is the link test's check: a release against the
+  range, a SHA against this list.
 
 - `harvest_globs` — extra files this pipeline needs, on top of the generic
   `pipeline_info/` and MultiQC allowlist in `reingest/harvest.py`.
@@ -129,6 +140,7 @@ fixture that holds a run's MultiQC data), all under `NessieAI/tests/ns/reingest/
   methylseq folds `_1_val_1`: MultiQC 1.32's default name cleaning cuts a Bismark report's name at `_bismark`, so a paired-end sample's Bismark rows are named after Trim Galore's read-1 file, `<sample>_1_val_1` (single-end rows are `<sample>`). With `--skip_trimming` they are named after the input FASTQ instead (for example `<sample>_R1`), which no fixed suffix catches, so those rows are not folded. Checked on a real run: `4.2.0-local-test` names the paired sample's Bismark row `Ecoli_10K_methylated_1_val_1`, and its single-end rows `<sample>` (`test_methylseq_map.py`); the full-size AWS run of 4.2.0 names its Bismark files the same way (`<sample>_1_val_1_bismark_bt2_pe.*`).
 - `replicate_samples` — when true, a samplesheet `replicate` column splits each `sample` into one sample per biological replicate, `<sample>_REP<replicate>`, the id nf-core/atacseq and nf-core/chipseq give each replicate's files, each with its own D.SEQ parent (and its own QC backfill). Rows sharing both `sample` and `replicate` are lanes of one library and stay one multi-run sample. The samplesheet's `sample` becomes the replicate group (`RunManifest.replicate_groups`): a file named after the group (atacseq's merged replicates, `<sample>.mRp.*`) gets one row for the group, parented by every replicate, when its candidate comes no later than any replicate's, and the replicates' files for that rule become its losing candidates. Off by default: a `replicate` column in another pipeline's samplesheet is sample metadata. The launch record is matched per replicate by the samplesheet `sample` and `fastq_1`.
 - `samplesheet_sample_column` — the samplesheet column that names a sample, `sample` by default. nf-core/cutandrun calls it `group`; the harvest copies it into `sample` on every row and keeps the original column for `$samplesheet` refs and `parents_by_samplesheet`. It also decides which top-level CSV is the samplesheet.
+- `samplesheet_read_columns` — samplesheet columns that hold the reads under another name, as `{"fastq_1": <column>, "fastq_2": <column>}`: nf-core/ampliseq's `forwardReads` and `reverseReads`, nf-core/mag's `short_reads_1` and `short_reads_2`. The harvest copies each into `fastq_1`/`fastq_2` on every row, the names the launch record (`nfcore_sample` and `fastq_1`) and the parent lookup match a row by; without it no sample of such a run finds its D.SEQ. Empty by default.
 - `replicate_name` — with `replicate_samples`, how a replicate's files are named: `{sample}_REP{replicate}` by default (atacseq, chipseq), `{sample}_R{replicate}` for cutandrun. It must use exactly those two fields.
 - `multiqc_data_dirs` — MultiQC data folders below the run root, as run-relative globs ending in `/`, for a release that does not publish MultiQC in a top-level `multiqc*/` folder (cutandrun: `04_reporting/multiqc/multiqc_data/`). Their `multiqc_*.txt` tables are staged, and general stats and `module_tables` are looked for there as well as in the generic folder.
 - `claims_every_file` — when true, the fixture contract test requires every file of a run to be a rule's candidate or companion, or to match `unmapped_files`.
@@ -268,6 +280,10 @@ What blocks each row:
 
 | Pipeline | Output | Type | Blocked by |
 |---|---|---|---|
+| ampliseq | `dada2/ASV_table.tsv` (counts of each amplicon sequence variant per sample), with `ASV_seqs.fasta` and the taxonomy `ASV_tax.<database>.tsv` (and `ASV_tax_species.*`) as companions | none | type, inventory: an ASV count table with its taxonomy is a community-composition profile; A.GEX holds transcript abundance and D.MBL microbial load, and no house assay produces D.MBL |
+| ampliseq | `qiime2/abundance_tables/`, `qiime2/rel_abundance_tables/` (absolute and relative counts per taxonomic level), `qiime2/barplot/`, `qiime2/diversity/` (alpha and beta diversity) and `qiime2/ancombc/` (with `--ancombc`) | none | type, inventory, per run |
+| ampliseq | `phyloseq/*_phyloseq.rds` (the ASV table, taxonomy and metadata as one phyloseq object; inventoried by the core `**/*.rds`) | none | type |
+| ampliseq | `summary_report/summary_report.html` (the run's summary report) | D.SEQ `Link_QC`? | choice: `Link_QC` takes the MultiQC report today |
 | atacseq | the per-replicate files of a sample whose replicates were merged: `<ALIGNER>/merged_library/<sample>_REP<n>.mLb.clN.sorted.bam`, its peaks and its bigWig | A.ATAC | choice: whether to register replicate-level files beside the merged-replicate ones. Today the sample's merged-replicate file wins (G-4) and is registered once for the group, parented by every replicate; the replicates' files are its losing candidates, so they reach its companions or the build report. Rows of their own would need separate rules. A sample with one replicate, or a run with `--skip_merge_replicates`, registers each replicate's own files, parented by its own D.SEQ (`replicate_samples`) |
 | atacseq | `<ALIGNER>/merged_replicate/macs2/<PEAK_TYPE>/consensus/consensus_peaks.mRp.clN.bed` and its `featureCounts.txt` (the consensus over the merged-replicate peaks) | A.ATAC | inventory, choice: a second consensus set beside the merged-library one, which the map registers |
 | denovotranscript | `evigene/okayset/all_assembled.okay.mrna` (the final assembly, FASTA) | none | type, inventory |
@@ -279,8 +295,25 @@ What blocks each row:
 | differentialabundance | `other/dream/<paramset>/<contrast>_<study>.dream.model.txt`, and each method's `*.model.txt` | A.GEX | inventory |
 | differentialabundance | `MethodSettings` on 2.0.0 rows: each paramset has its own settings, which the run's params do not hold, so the field is blank there | A.GEX | inventory: the paramsets file |
 | differentialabundance | non-RNA-seq study types (`--study_type affy_array`, `geo_soft_file`, `maxquant`) are named in `Notes`; their `*.matrix.tsv` normalised matrix has no rule, maxquant's results are protein abundance filed as A.GEX, and their samplesheets name no FASTQ, so no parent resolves | A.GEX, other | type, parent |
+| eager | a sample's libraries merged after deduplication, `merged_bams/initial/<Sample_Name>_udg<udg>_libmerged_rmdup.bam`, and the BAMs that go into genotyping, `merged_bams/additional/` (with BAM trimming) | A.ALN | choice: whether a merged sample BAM replaces its libraries' rows. A Nessie launch writes one library per D.SEQ, so it never merges |
+| eager | the alignments before deduplication, `mapping/<mapper>/` and `samtools/filter/` (the only BAMs with `--skip_deduplication`; unconfirmed names) | A.ALN | ready: later candidates of the `aln` rule; check a real run |
+| eager | damage-processed BAMs: `trimmed_bam/` (`--run_trim_bam`), `pmdtools/` (`--run_pmdtools`), `damage_rescaling/` (`--run_mapdamage_rescaling`) | A.ALN | choice: companions of the `aln` row or rows of their own; inventory |
+| eager | damage and authentication: `damageprofiler/<library>/` (or `mapdamage/`) misincorporation and length tables, `preseq/`, `qualimap/<sample>/`, `endorspy/` | none | type: no sample type holds a damage profile. Their summary numbers (endogenous DNA, C-to-T at the first base, fragment length, duplication, coverage) are in MultiQC general stats, but no eager 2.5.3 MultiQC table was read, so no `qc_attributes` entry names a key |
+| eager | the metagenomic screen: `metagenomic_classification/{malt,kraken}/` and `maltextract/results/` (not offered in Luria launches: no database is staged) | A.TAXP | type: A.TAXP is in `context/sample_types.json` but on no instance and not in the attribute fixture; inventory |
+| eager | `sex_determination/` (Sex.DetERRmine), `nuclear_contamination/nuclear_contamination.txt`, `mtnucratio/` | none | type: no attribute holds genetic sex, contamination or the mt/nuclear ratio |
+| eager | pileupCaller's EIGENSTRAT and ANGSD's likelihood outputs under `genotyping/`, `consensus_sequence/`, `multivcfanalyzer/` | none | type: not VCFs; not offered in Luria launches |
+| eager | a run launched elsewhere: its samplesheet names reads in `R1`, which `uid_resolve` does not read (it reads `fastq_1`), so only a Nessie launch record parents its rows | D.SEQ | parent |
+| funcscan | the per-sample screening tables beside the run summaries: AMPcombi's `reports/ampcombi2/<sample>/<sample>_ampcombi.tsv` and comBGC's `reports/combgc/<sample>/combgc_summary.tsv` | A.FSCR | inventory, choice: a per-assembly row beside (or instead of) the run summary row |
+| funcscan | the taxonomy-merged summaries written instead of the plain ones with `--run_taxa_classification` (`*_complete_summary_taxonomy.tsv.gz` under `reports/ampcombi2/`, `reports/hamronization_summarize/`, `reports/combgc/`; unconfirmed names: output.md and the TABIX_BGZIP prefixes disagree) | A.FSCR | inventory; check a real run |
+| funcscan | each screening tool's own results (`amp/`, `arg/`, `bgc/` including antiSMASH's per-region GenBank files, `cazyme/dbcan/cgc/` and `substrate/`), argNorm's `arg/argnorm/<tool>/*.normalized.tsv`, MMseqs2's `taxonomic_classification/` | A.FSCR, none | inventory, choice: companions of the summary rows, or rows of their own |
+| funcscan | the annotation rows' folders (`annotation/<tool>/all/`) come from `conf/modules.config`'s `withName: PYRODIGAL`/`PRODIGAL` blocks, which the aliased `PYRODIGAL_GBK`/`PRODIGAL_GBK` processes may not match; no snapshot saves annotations (`--save_annotations`) | A.GANN | check a real run with `--save_annotations` |
 | fastquorum | `filtering/align_consensus_bam/<id>/<id>.mapped.bam` (+ `.bai`) with `--mode ht`: that mode's final, aligned consensus. With `--mode ht`, `consensus_filtering/filtered/<id>/<id>.cons.filtered.bam` is the unmapped consensus before alignment, under the name `--mode rd` gives its final BAM | A.ALN | choice: a map cannot pick a candidate by a param, so the map registers `--mode rd` only and the launch template does not offer `mode`; a foreign `--mode ht` run would register its unmapped BAM |
 | fastquorum | `metrics/duplex_seq/<id>/*.duplex_seq_metrics.*.txt` (duplex yield, family sizes, UMI counts) | none | type: no sample type holds duplex yield metrics; ruled out in `unmapped_files` |
+| hic | `hicpro/valid_pairs/<sample>.allValidPairs` and `hicpro/valid_pairs/pairix/<sample>_contacts.pairs.gz` (+ `.px2`): the sample's valid contacts as a list of read pairs, from which every map is built | none (proposal: a contact-list type, or a slot on the A.CHRM contact-map row) | type; ruled out in `unmapped_files` |
+| hic | `hicpro/stats/<sample>/*stat` (HiC-Pro's mapped, paired, valid-pair, cis/trans and duplicate shares) | D.SEQ | type: no D.SEQ attribute holds the valid-pair, cis/trans or long-range shares; MappedPercent and DuplicationPercent wait for a run's `multiqc_general_stats.txt` (G-7) |
+| hic | `distance_decay/<sample>_distcount.{txt,png}` (contact frequency against distance) | none | type, inventory |
+| hic | `contact_maps/txt/<sample>.<bin>_balanced.txt` (and `_raw.txt` with `--save_raw_maps`): text dumps of the cooler maps | A.CHRM | inventory, choice: a companion of the contact-map row, or ruled out as a copy of the `.cool` files |
+| hic | `contact_maps/cool/<sample>.mcool` with `--skip_mcool`, which the launch menu does not offer: the balanced `<sample>.<bin>_balanced.cool` files are then the only maps, and the contact-map rule finds no primary file | A.CHRM | choice: a map cannot pick a candidate by a param; a second candidate would need its own `DataType` |
 | createpanelrefs | `gatk4/createsomaticpanelofnormals/<mutect2_pon_name>.vcf.gz` (+ `.tbi`), the Mutect2 panel of normals | none (proposal: a panel-of-normals type) | type: a `per_run` row parented by every normal; the type would hold the tool, the reference, the target BED and the number of normals |
 | createpanelrefs | `cnvkit/<cnvkit_pon_name>.cnn`, CNVkit's pooled reference | none (the same proposal) | type |
 | createpanelrefs | `germlinecnvcaller/determinecontigploidy/<gcnv_model_name>-model/` and `germlinecnvcaller/germlinecnvcaller/*-model/` (GATK gCNV cohort models; with `--tools germlinecnvcaller`, not offered) | none | type |
@@ -308,8 +341,32 @@ What blocks each row:
 | variantprioritization | TMB (`*.pcgr.<assembly>.tmb.tsv`), MSI status (in the PCGR report) and signature exposures (`*.msigs.tsv.gz`) | none (attributes) | type: A.VCF has no TMB, MSI or signature attribute |
 | hlatyping | `hlahd/<sample>/<sample>_final.result.txt` (only with `--tools hlahd`) | A.HLA (its class II fields, `HLA_DRB1_1` to `HLA_DPB1_2`) | inventory; one row per locus, so the rule needs a reader for that layout |
 | hlatyping | `yara/<sample>/<sample>.mapped.bam`, or `<sample>_1`/`_2.mapped.bam` when paired | A.ALN? | choice: HLA-only reference, and two BAMs per paired sample |
+| mag | `Assembly/<assembler>/<assembler>-<sample/group>.contigs.fa.gz` (MEGAHIT, SPAdes, SPAdesHybrid, Flye, metaMDBG assemblies), with QUAST's `Assembly/<assembler>/QC/<sample/group>/QUAST/` report as a companion | none | type, inventory: a metagenome assembly; no sample type means contigs, and one is per group when co-assembled |
+| mag | `GenomeBinning/<binner>/` bins (`*.fa.gz`, one per metagenome-assembled genome; MetaBAT2, MaxBin2, CONCOCT, COMEBin, MetaBinner, SemiBin2, DAS Tool), `GenomeBinning/bin_summary.tsv`, `GenomeBinning/depths/` | none | type, inventory: a metagenome-assembled genome (one row per bin, parented by the samples mapped to it) |
+| mag | `Annotation/Prodigal/`, `Annotation/Prokka/<assembler>/<bin>/`, `Annotation/MetaEuk/` (gene predictions and annotations) | none | type, inventory |
+| mag | `Taxonomy/GTDB-Tk/`, `Taxonomy/CAT/`, `GenomeBinning/QC/` (BUSCO, CheckM, CheckM2, GUNC) | none | type; off by the launch template (no database hosted) |
+| mag | `Assembly/<assembler>/QC/<sample/group>/*.bam` (reads mapped back to the contigs, with `--save_assembly_mapped_reads`; inventoried by the core `**/*.bam`) | A.ALN? | choice: A.ALN means reads against a reference genome, not against the run's own assembly |
 | methylseq | Bismark's per-read, per-context calls `<aligner>/methylation_calls/methylation_calls/{CpG,CHG,CHH}_{OT,OB}_*.txt.gz`, the targeted bedGraph `*.bedGraph.targeted.bedGraph` (with `--run_targeted_sequencing`), and `bismark/coverage2cytosine/{coverage,reports}/` (with `--cytosine_report` or `--nomeseq`). The CpG coverage and bedGraph have rules (A.MSEQ); their MeanCpGMethylationPercent reads the general-stats column `bismark-percent_cpg_meth`, checked on `4.2.0-local-test` | A.MSEQ | choice: whether to register the per-read calls (large; summarised by the coverage file) and the genome-wide cytosine report, which would need a slot or Notes on A.MSEQ |
 | methylseq | `methyldackel/*_{CHG,CHH}.bedGraph` (with `--all_contexts`; `*_{CHG,CHH}.methylKit` with `--methyl_kit` as well), `methyldackel/*.targeted.bedGraph`, and Rastair's TAPS calls `rastair/{call,methylkit}/` (bwa-mem, or bwa-meth with `--taps`). MethylDackel's CpG calls have rules (A.MSEQ): `*_CpG.bedGraph`, or `*_CpG.methylKit`, which `--methyl_kit` writes instead of the bedGraph. With `--taps` and a Bismark aligner, Bismark still calls the reads as bisulfite data, so its calls come out inverted while the row's ConversionMethod says TAPS; methylseq only logs a recommendation to use bwa-mem (`workflows/methylseq/main.nf`) | A.MSEQ | inventory; choice: A.MSEQ has one secondary slot and no Notes for the non-CpG files; TAPS calls need their own DataType and Software; whether to refuse a TAPS run aligned with Bismark |
+| pangenome | odgi's graph statistics `odgi_stats/<input>.gfaffix.og.stats.yaml` as A.PANG's `GraphLengthBp`, `NodeCount`, `EdgeCount` (listed in the graph row's `Notes` today) | A.PANG | a reader for odgi's stats YAML (not a MultiQC general-stats table; no run seen) |
+| pangenome | `vg_deconstruct/<input>.gfaffix.*.vcf` and its `.decomposed.vcf` (with `--vcf_spec`): variants of the graph against one of its genomes, a companion of the graph row today | A.VCF? | type: A.VCF's parents are reads or alignments, not an assembly's graph; choice |
+| pangenome | the intermediate graphs (`seqwish/`, `smoothxg/`, `gfaffix/`, `odgi_build/`, `odgi_unchop/`), the alignments (`wfmash*/`) and the layouts and drawings (`odgi_layout/`, `odgi_viz/`, `odgi_draw/`) | none | choice: steps on the way to the final graph, not registered |
+| pangenome | each community's own graph with `--communities` (`FINAL_GFA/<input>.community.<n>.gfaffix.unchop.Ygs.view.gfa`): losing candidates of the graph row, named in its `Notes` | A.PANG | choice: one row per community, parented by the one A.ASM |
+| proteinfold | per-model confidence as A.PSTR's `MeanPLDDT`, `PTM`, `IPTM`: `<MODE>/<id>/<id>_plddt.tsv` (per residue, one column per rank), `<id>_ptm.tsv` and `<id>_iptm.tsv` (rank, value). The pLDDT file is the row's secondary file and the others are in `Notes` | A.PSTR | a reader for these layouts (a mean over a column; the rank_0 line); no MultiQC general-stats key is confirmed |
+| proteinfold | `<MODE>/<id>/paes/<id>_<rank>_pae.tsv` (predicted aligned error matrices), `<MODE>/<id>/<id>_<MODE>_msa.tsv`, the chainwise (i)pTM tables, `reports/<id>_<MODE>_report.html` and `compare/<id>_comparison_report.html` | A.PSTR | inventory, choice: companions of the model row |
+| proteinfold | the lower-ranked models (in `raw/` only with `--save_intermediates`) and `foldseek_easysearch/` hits (with `--skip_foldseek false`) | A.PSTR, none | choice; type for Foldseek's structural-similarity hits |
+| proteinfold | `DBs/<mode>/` (the databases or weights a run downloads when no `<mode>_db` is given) | none | ruled out in substance: reference data, not results; not inventoried |
+| scdownstream | `10_reports/artifacts/concatenated.h5ad` (with `--qc_only`: the QC'd object, no clustering) and `02_quality_control/finalized/<sample>_qc.h5ad` (with `--save_intermediates`) | A.SCXP | type: A.SCXP's declared parents are D.SEQ, DNA and A.ALN, and the assay Single Cell Expression Analysis takes no A.SCXP parent |
+| scdownstream | integrated objects `03_combine/integrate/<tool>/*.h5ad`, cluster and UMAP objects under `05_cluster_dimred/`, cell-type annotations under `04_celltypes/` | A.SCCL | choice: each is an intermediate of `09_finalized/merged.h5ad`, which holds them all; registered only if a ruling wants them |
+| scdownstream | differential expression `06_per_group/**/differential_expression/**/*_results.parquet`, pseudobulk matrices, decoupler scores, LIANA and cell2cell plots | none | type, inventory, per contrast |
+| scdownstream | QC from `11_multiqc/` and `10_reports/qc-report.html` | A.SCXP | inventory; no MultiQC key has been seen in a run |
+| raredisease | `alignment/<sample>_sorted_md.cram` (with `--save_all_mapped_as_cram`, kept off in Luria launches) and `alignment/<sample>_sorted_md_primary_contigs.cram` (`--save_noalt_mapped_as_cram`) | A.ALN | ready: a second rule with `DataType` CRAM |
+| raredisease | annotated and ranked VCFs: `annotate_snv/genome/`, `annotate_snv/mitochondria/`, `annotate_sv/`, `rank_and_filter/<case>_{snv,sv,mt}_ranked_{clinical,research}.vcf.gz` (need the VEP cache, gnomAD, vcfanno resources and rank models, not staged) | A.VCF | choice: whether a ranked clinical or research VCF replaces the call set as a first candidate; annotation runs in no Luria launch |
+| raredisease | mobile elements: `call_mobile_elements/<case>_mobile_elements.vcf.gz`, `annotate_mobile_elements/` (skipped: `mobile_element_references` not staged) | A.VCF | choice |
+| raredisease | repeat expansions: `repeat_expansions/<case>_repeat_expansion_stranger.vcf.gz`, each sample's `_repeat_expansion.vcf` and `_exphunter_sorted.bam` (skipped: `variant_catalog` not staged) | none | type: an STR genotype is not an A.VCF of variant calls |
+| raredisease | mitochondrial deletions: `call_sv/<case>_saltshaker.vcf.gz`, `call_sv/<sample>.saltshaker*`, `call_sv/<sample>_mitochondria_deletions.txt` | none | type |
+| raredisease | `peddy/` (pedigree, sex and relatedness checks), `ngsbits_samplegender/` (inferred sex), `smncopynumbercaller/` (SMN1/SMN2 copy number), `gens/` (skipped) | none | type |
+| raredisease | MultiQC general-stats QC (mosdepth coverage, Picard alignment and duplication metrics, VerifyBamID contamination) | A.ALN, D.SEQ | the run fixture is an nf-test snapshot, which holds no MultiQC values, so no key is confirmed |
 | riboseq | `alignment/star/sorted/<sample>.transcriptome.sorted.bam` (+ `.bai`) | A.ALN | ready: a companion of the genome BAM's row |
 | riboseq | `alignment/star/deduplicated/<sample>.umi_dedup.genome.sorted.bam` (with `--with_umi`, or 2.0.0's per-library `with_umi` samplesheet column; unconfirmed name) | A.ALN | ready: a first candidate, ahead of the sorted BAM |
 | riboseq | `quantification/salmon/salmon.merged.{gene_tpm,transcript_counts,transcript_tpm}.tsv` | A.GEX | ready |
@@ -351,6 +408,16 @@ What blocks each row:
 | smrnaseq | `mirna_quant/edger_qc/{mature,hairpin}_normalized_CPM.txt` | A.GEX | inventory |
 | smrnaseq | `genome_quant/bam/*.bam`, `mirna_quant/bam/{hairpin,mature,seqcluster}/*.bam` (only with `--save_intermediates`; `.csi` index) | A.ALN | choice; the `.csi` is not inventoried |
 | smrnaseq | `mirdeep2/**/result_*.csv` (novel miRNA calls) | none | type, inventory |
+| viralrecon | `variants/<caller>/consensus/{bcftools,ivar}/<sample>.consensus.fa`, the virus's consensus genome (the pipeline's main deliverable), with its `base_qc/` tables | none (a consensus genome sequence) | type, inventory |
+| viralrecon | `variants/<caller>/consensus/<consensus_caller>/pangolin/<sample>.pangolin.csv` and `nextclade/<sample>.csv` (lineage and clade per consensus), and `variants/<caller>/variants_long_table.csv` (every sample's variants with effect and lineage, one table per run) | none (a lineage call; an attribute on the consensus row once that exists) | type |
+| viralrecon | de novo assemblies: `assembly/spades/<mode>/<sample>.scaffolds.fa.gz`, `assembly/unicycler/<sample>.scaffolds.fa.gz`, `assembly/minia/<sample>.contigs.fa`, with their ABACAS, BLAST, QUAST and Bandage outputs | none (a genome assembly) | type, inventory |
+| viralrecon | `variants/freyja/{demix,bootstrap}/` (lineage abundances in a mixed sample, for wastewater) | none | type, inventory |
+| viralrecon | coverage and mapping QC: `multiqc/summary_variants_metrics_mqc.csv` (mapped reads, median coverage, coverage above 1x and 10x per sample) and `variants/bowtie2/mosdepth/` | D.SEQ `MappedPercent`, A.ALN `MedianCoverage`, `Coverage10xPercent` | evidence: the release's MultiQC writes no general stats (`-e general_stats`), and the custom table's columns have not been seen in a real run (G-7) |
+| taxprofiler | a second database of one classifier (two `kraken2/<db>/` folders): the per-sample rule takes one profile per sample, so the other is a candidate the curator chooses between | A.TAXP | choice: one row per sample per database |
+| taxprofiler | `ClassificationDatabase` on the per-sample rows: the database is the profile's folder name (`kraken2/<db_name>/`), which no token reads | A.TAXP | a token for the row file's folder |
+| taxprofiler | `<tool>/<tool>_<db>_combined_reports.txt` (each tool's own run-wide table) | A.TAXP | inventory, choice: the tool-native twin of the TAXPASTA table |
+| taxprofiler | MALT's `malt/<db>/<sample>_<n>.merged.txt.gz` and `.rma6` (named per read file), Melon's `melon/<db>/<sample>_<db>/*.tsv`, MetaCache's `metacache/<db>/<sample>_<db>.mapping.txt` (`*.abundances.txt` only with `--metacache_abundances`) | A.TAXP | inventory, choice: sample attribution and which file is the profile |
+| taxprofiler | `krona/<tool>_<db>.html` | none | type |
 | all | A.VCF rows link no assay where the house assay "Variant Call Filtering" does not exist; it is a pending `create_internal` in `context/assay_mappings.json` | A.VCF | a house assay to create |
 
 Ruled out on purpose, so not on the list above: differentialabundance's `all.vst.tsv` / `all.rlog.tsv` (regenerated from the normalised counts), its plots, Shiny app, `*.sizefactors.tsv` and session logs, and the upstream counts matrix as `Parent` (G-6: the stager reads nothing outside the run folder; rows keep the sequencing samples). A map that sets `claims_every_file` (sarek, methylseq) lists its own ruled-out files in `unmapped_files`, each with its reason. atacseq and chipseq list theirs too, without `claims_every_file`: no fixture lists their files.
@@ -374,7 +441,78 @@ fixtures cover every rule's folder.
 atacseq 2.1.2 and chipseq 2.1.0 began this way and have left it: each release's broad- and
 narrow-peak `-profile test` runs (`<version>-local-test` and `<version>-local-narrow`, made
 with `scripts/reingest/make_fixture.sh --local`) match every pattern of every rule, so
-`DOC_ONLY` is empty and no map is listed here.
+neither is in `DOC_ONLY`. The maps written from the docs now:
+
+An output.md can name a folder differently from the `conf/modules.config` publishDir; the rule
+follows the code, and `RENAMED` in `test_doc_only_maps.py` names the documented folder the
+check reads it as, with the sentence of the docs that names it.
+
+| Pipeline | Release | Evidence | Why no fixture |
+|---|---|---|---|
+| pangenome | 1.1.3 | pinned docs/output.md, checked against `conf/modules.config` and `subworkflows/local/pggb.nf` at the tag (output.md names the `FINAL_GFA/` graph `*.view.og`; the module writes `<input>.gfaffix.unchop.Ygs.view.gfa`) | the release has no pipeline-level nf-test snapshot; its AWS results were not read. A `-profile test` run (`DRB1-3123.fa.gz`, `n_haplotypes 12`) would replace this row |
+| scdownstream | commit d9264b35 | pinned docs/output.md at the commit (`09_finalized/merged.h5ad`, the final object) | no release, so no AWS results; a `-profile test` run at the commit would replace this row |
+| hic | 2.1.0 | pinned docs/output.md, checked against `conf/modules.config` and the module scripts at the tag. The docs name `contact_maps/raw/` and `norm/` for what 2.1.0 publishes under `contact_maps/cool/` and `contact_maps/txt/`, `tads/hicexplorer/` for `tads/hicExplorer/` and `dist_decay/` for `distance_decay/` (`RENAMED`). D.SEQ gets only `Link_QC` and `Genome` until a run's `multiqc_general_stats.txt` is read | the release has no nf-test snapshot, and nf-core's AWS `test_full` results for it (`results-fe4ac65.../`) hold only the paired BAMs and `allValidPairs`, with no maps and no MultiQC; a real run would replace this row |
+
+### taxprofiler and funcscan: names from the nf-test snapshots
+
+Neither map is in `DOC_ONLY`: both releases' output.md disagree with `conf/modules.config` on
+folders (taxprofiler documents a `bracken/<db>/<db>/` folder; funcscan documents
+`reports/ampcombi/`, `prodigal/` and `comBGC/` where it publishes `reports/ampcombi2/`,
+`annotation/<tool>/<category>/` and `reports/combgc/`), and both name their database folders
+`<db_name>`, which `test_doc_only_maps.py` does not read as a placeholder. Their rules come
+from `conf/modules.config` at the tag, with every file name checked against the release's own
+nf-test snapshots (taxprofiler `default`, `test_motus`, `test_fastpnonpareilkrakenuniq`;
+funcscan `default` and `test_cazyme_pyrodigal`), and `test_taxprofiler_funcscan_maps.py` runs
+both maps over those names. No run fixture exists yet (G-7: `import_evidence.py snapshot` would
+make one), and no MultiQC key is mapped: taxprofiler's only QC entry is the report link.
+
+taxprofiler names a per-sample profile `<sample>_<db>.<tool>...` with `--perform_runmerging`
+and `<sample>_<run>_<db>.<tool>...` without; both start with the sample, so the harvest
+attributes either. Every rule is optional: a classifier runs only with its database and
+`--run_<tool>`, TAXPASTA only with `--run_profile_standardisation`. funcscan's A.GANN rules
+(one per `--annotation_tool`, one `alternative_group`) match only with `--save_annotations`;
+its run summaries are per_run A.FSCR rows parented by every assembly, and dbCAN's per-sample
+overview a per_sample one. A foreign funcscan run cannot resolve its parents by FASTA path
+(`uid_resolve._PATH_COLUMNS` has no `fasta`), so only a Nessie launch record parents its rows.
+
+### proteinfold: one rule per prediction mode
+
+The 2.0.0 map has one optional A.PSTR rule per `--mode` (esmfold, colabfold, alphafold2 under its
+`standard/` or `split_msa_prediction/` folder, boltz, rosettafold_all_atom, alphafold3, helixfold3,
+rosettafold2na): each sample's `<MODE>/top_ranked_structures/<id>.pdb`, with its pLDDT table as the
+secondary file. Predictions of two modes coexist (a run of `--mode esmfold,colabfold`, or a reused
+folder), so the rules share no `alternative_group`. Each rule is checked against the release's own
+nf-test snapshot of that mode (`2.0.0` is alphafold2 standard, `2.0.0-<mode>` the rest), imported with
+`import_evidence.py snapshot ... --variant <mode> --param mode=<mode>`. Those tests are stub runs:
+the paths are real, the files empty, and no MultiQC value exists, so the map reads no QC key. The
+samplesheet names a row's sequence `id` (`samplesheet_sample_column`).
+
+### raredisease: one VCF per family
+
+nf-core/raredisease 3.1.2 joint-genotypes each family: its SNV, mitochondrial and SV VCFs are named
+after the samplesheet's `case_id` (`call_snv/genome/<case>_snv.vcf.gz`,
+`call_snv/mitochondria/<case>_mitochondria.vcf.gz`, `call_sv/<case>_sv.vcf.gz`), so each is a
+`per_file` A.VCF row parented by every sample of that case (`parents_by_samplesheet: case_id`).
+The fixture `3.1.2` is the release's own nf-test snapshot (`tests/default.nf.test.snap`, a stub
+run of one trio), and it disagrees with output.md: the merged SV VCF is `call_sv/<case>_sv.vcf.gz`,
+not `call_sv/genome/<case>_sv_merge.vcf.gz`. The map claims every file; what it leaves out is in
+its `unmapped_files`, and `test_raredisease_map.py` checks the case rows' parents. Each sample's
+`alignment/<sample>_sorted_md.bam` is its A.ALN row.
+
+### eager: rules from main.nf, with no fixture
+
+nf-core/eager 2.5.3 is a DSL1 release with no nf-test, and its AWS results were not read, so no
+run fixture exists; its map is not in `DOC_ONLY` either, because output.md is stale where the
+`aln` rule reads (it documents `deduplication/dedup/<sample>/`, while main.nf's `dedup` and
+`markduplicates` publish `deduplication/<Library_ID>/<Library_ID>_rmdup.bam`). Its rules come from
+main.nf's `publishDir` and output names at the tag: that BAM per library (Library_ID is the
+sample's UID in a Nessie launch, so the harvest attributes the file to its sample) and each
+genotyper's `genotyping/<Sample_Name>.{unifiedgenotyper,haplotypecaller,freebayes}.vcf.gz`.
+Three harvest paths exist for this release alone, all checked by `test_eager_dsl1_run.py` on a
+synthetic run: the samplesheet is `samplesheet.tsv` (`Sample_Name`, read as a TSV after every CSV
+candidate), the software versions are `pipeline_info/software_versions.csv`, and run.sh launches
+it as `NXF_VER=22.10.8 nextflow run`, which `parsers.parse_launch_params` reads past. The QC entries
+are the report link and the genome only. A `-profile test` run (G-7) would replace this note.
 
 ### atacseq: every output is A.ATAC
 
@@ -458,6 +596,46 @@ and leave the other caller's blank. The FRiP table's name is read off the releas
 AWS run wrote no FRiP table. A.CHRM has no attribute for the peak caller, so with `--peakcaller seacr,macs2` a
 replicate's two peak rows differ only by `DataType` and file. The spike-in alignment rate has no D.SEQ attribute
 and is ruled out. Antibody stays blank: the samplesheet has no antibody column.
+
+### ampliseq and mag
+
+The ampliseq 2.10.0 map (`applies_to_versions` `>=2.10,<2.11`) and the mag 5.5.0 map (`>=5.5,<5.6`) have no output
+rule: none of their results has a sample type (G-5; listed under "Outputs with no rule yet"). ampliseq's amplicon
+sequence variants with their taxonomy, its abundance tables and diversity, and mag's assemblies, bins
+(metagenome-assembled genomes) and their annotations would each need a type and a house assay that produces it; the
+closest existing ones, A.GEX (transcript abundance) and D.MBL (microbial load, which no assay produces), do not mean
+what these files hold. Both maps link the MultiQC report to each D.SEQ as `Link_QC` and map no QC key: nf-core's AWS
+results for either release hold no `multiqc_general_stats.txt` (ampliseq's results folder for the release commit keeps
+only folder names; mag's has no `multiqc/`), so FastQC, Cutadapt, fastp and Bowtie2 keys go to the approval queue
+from the first real run ("Filling in a stub").
+
+Both input schemas take FASTQ only (ampliseq's `forwardReads`/`reverseReads`, mag's `short_reads_1`/`short_reads_2`
+and `long_reads`), so `accepts_parent_types` is D.SEQ, and both maps set `samplesheet_read_columns`. ampliseq names a
+sample `sampleID` (`samplesheet_sample_column`), rewritten by the launch to fit its pattern; the launch record keeps
+that name as `nfcore_sample`. No run fixture exists for either (G-7): there is no nf-test snapshot imported, and the
+maps register no file a fixture would check.
+
+### hic
+
+The 2.1.0 map (`applies_to_versions` `>=2.1,<2.2`) is written from the docs (see "Maps written from the
+docs"). Its contact-map rule registers each sample's multi-resolution cooler file,
+`contact_maps/cool/<sample>.mcool`, as A.CHRM under Chromatin Sequencing Analysis with `DataType` MCOOL: the
+house already files Hi-C contact maps that way (in the production data, the analyses of study 250422BAC's Hi-C
+libraries are A.CHRM rows holding `.mcool` and `.hic` files, parented by their D.SEQ, some made with nf-core/hic
+2.1.0), although A.CHRM's description names accessibility and binding only. Every file made from the sample's balanced maps is a companion of that row (G-3): the balanced
+`<sample>.<bin>_balanced.cool` per resolution, the compartment eigenvectors (`compartments/<sample>.<res>_compartments.cis.vecs.tsv`
+and its bigWig `.cis.bw`), the insulation scores (`tads/insulation/<sample>.<res>_balanced_insulation.tsv`) and,
+with `--tads_caller hicexplorer`, HiCExplorer's domain and boundary BEDs. The first fills `File_SecondaryData`;
+the rest are named in `Notes`. No sample type means a compartment track or a TAD call on its own, so none gets a
+row of its own.
+
+The aln rule registers HiC-Pro's paired BAM, `hicpro/mapping/<sample>_<n>_bwt2pairs.bam`, as A.ALN under Genome
+Alignment (`Aligner` bowtie2): each mate aligned on its own in two steps (end to end, then trimmed at the
+ligation junction) and the mates combined. 2.1.0 writes one BAM per FASTQ pair of a sample, numbered `<n>`,
+and never merges them. Nessie's launch gives each D.SEQ its own sample, so a sample has one; a sample of a run
+launched elsewhere with several FASTQ pairs gets the first BAM, and the reply lists the pick as one to check.
+The valid pairs, the 4DN pairs file and HiC-Pro's statistics are ruled out (see "Outputs with no rule yet").
+Parents are D.SEQ only: the 2.1.0 input schema takes `sample`, `fastq_1` and `fastq_2`.
 
 ### fastquorum
 
@@ -607,6 +785,29 @@ PCGR's `pcgr/*/*.pcgr.*.pass.vcf.gz` as A.VCF (with its `.tbi`, `pass.tsv.gz`, `
 `cpsr/*/*.cpsr.*.pass.vcf.gz` likewise for a germline VCF. Whether PCGR's merged, annotated VCF is a call set of its own
 beside its inputs is the owner's choice: sarek's map rules out annotated copies, but PCGR's VCF merges several callers.
 TMB, MSI status and signature exposures have no A.VCF attribute.
+
+### viralrecon
+
+The 3.0.0 map (`applies_to_versions` `>=3.0,<3.1`) is checked against two nf-test snapshots imported with
+`import_evidence.py snapshot`: `3.0.0`, the default `-profile test` (Illumina amplicon, ARTIC v1 primers,
+iVar), and `3.0.0-sispa`, the `test_sispa` test (Illumina metagenomic, BCFtools; `--variant sispa`, with its
+protocol, caller and assemblers given by `--param`). The aln rule registers each library's most processed
+Bowtie 2 BAM under `variants/bowtie2/`: the MarkDuplicates BAM (with `--skip_markduplicates false`), else the
+primer-trimmed `*.ivar_trim.sorted.bam` (amplicon), else `*.sorted.bam`; the untrimmed BAM of an amplicon
+library is a losing candidate, named in the build report (A.ALN has no `Notes`). One launch writes one
+caller's VCF, so `vcf_ivar` and `vcf_bcftools` are one `alternative_group`, both optional with
+`skip_samples_without_file`: a library under `--min_mapped_reads` gets no VCF (SRR11140750 in the sispa
+snapshot). Each takes SnpEff's annotated copy first (`variants/<caller>/snpeff/`, written by default: the same
+calls with effect annotations, the most processed form, G-4), then the caller's own VCF. A candidate's `*`
+crosses `/`, so `variants/<caller>/*.vcf.gz` also matches the annotated copy and the consensus step's
+`consensus/<consensus_caller>/*.filtered.vcf.gz` (the high-frequency subset folded into the consensus): with
+SnpEff on they are losing candidates, named with the indexes in the row's `Notes`; with `--skip_snpeff` the
+caller's VCF and the filtered subset tie and the sorted-first pick (the caller's VCF, for D.SEQ UIDs) is
+flagged for review. A ruling in `unmapped_files` cannot shield them, since a rule pattern may not match a
+ruled-out file (`test_no_file_is_both_read_by_a_rule_and_ruled_out`). Each row's `Genome` and `ReferenceGenome` are the viral reference (`$params.genome`), never the
+host's. The release's MultiQC writes no general stats and a snapshot holds no values, so D.SEQ gets only
+`Link_QC` and, when Kraken 2 ran, `Link_Contamination`. Nanopore runs (`--platform nanopore`, `artic_minion/`)
+are not mapped: NExtSEEK launches only Illumina libraries.
 
 ### methylseq's variant fixtures
 

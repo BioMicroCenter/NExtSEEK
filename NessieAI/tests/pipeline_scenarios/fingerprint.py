@@ -58,6 +58,8 @@ INPUTS: tuple[str, ...] = (
     _CHAT + "seqera/catalog.py",
     _CHAT + "seqera/nfcore_rna_atlas.json",
     _CHAT + "seqera/nfcore_dna_atlas.json",
+    _CHAT + "seqera/nfcore_other_atlas.json",
+    _CHAT + "seqera/input_kinds.py",
     _CHAT + "seqera/nfcore_param_atlas.json",
     # What the parameter-choice call sees: its prompt and check, and each pipeline's menu.
     _CHAT + "pipeline/param_choice.py",

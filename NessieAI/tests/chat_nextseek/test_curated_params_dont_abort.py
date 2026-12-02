@@ -191,15 +191,35 @@ def test_ampliseq_sample_ids_are_sanitised_and_traceable(tmp_path):
     assert row[SAMPLE_ID_PROVENANCE_COLUMN] == uid
 
 
+_ID_RULES_CONFIRMED_BY_HAND = {"ampliseq"}
+# Rules that use the stricter half of their schema's pattern on purpose (the emitter's comment
+# above PIPELINE_SAMPLE_ID_RULES says why): what they write must still pass the schema's own.
+_ID_RULES_NARROWER_THAN_SCHEMA = {"rnasplice"}
+
+
 def test_only_pipelines_that_need_it_get_their_ids_rewritten(tmp_path):
     """Mangling an id that did not need mangling loses traceability for no gain.
     Every other catalogued pipeline declares ^\\S+$, which a UID already satisfies."""
     import csv
+    import re as _re
     from chat_nextseek.seqera.emitter import PIPELINE_SAMPLE_ID_RULES, emit_nfcore_artifacts
 
-    assert set(PIPELINE_SAMPLE_ID_RULES) == {"ampliseq", "rnasplice"}, (
-        "a new id rule was added — confirm the pipeline really constrains the format")
     uid = "D.SEQ-230512FOR-287-PUB"
+    for key, rule in PIPELINE_SAMPLE_ID_RULES.items():
+        # A rule must be needed: a NExtSEEK UID breaks the pipeline's own id pattern ...
+        assert not _re.fullmatch(rule["pattern"], uid), f"{key}'s id rule would rewrite nothing"
+        # ... and that pattern is the pinned schema's, read off its committed fixture
+        # (ampliseq's rule predates the fixtures and was confirmed by hand).
+        if key in _ID_RULES_CONFIRMED_BY_HAND:
+            continue
+        fixture = FIXTURES / f"{key}.schema_input.json"
+        assert fixture.exists(), f"{key}: commit its pinned schema_input.json fixture to prove its id rule"
+        declared = json.loads(fixture.read_text())["items"]["properties"][rule["column"]]["pattern"]
+        if key in _ID_RULES_NARROWER_THAN_SCHEMA:
+            from chat_nextseek.seqera.emitter import sanitize_sample_id
+            assert _re.fullmatch(declared, sanitize_sample_id(uid, rule["pattern"])), key
+            continue
+        assert declared == rule["pattern"], (key, declared, rule["pattern"])
     for key in ("rnaseq", "detaxizer", "seqinspector"):
         out = tmp_path / key
         emit_nfcore_artifacts(
@@ -489,7 +509,12 @@ PINS = {"atacseq": "2.1.2", "chipseq": "2.1.0", "methylseq": "4.2.0",  # Task 3 
         "cutandrun": "3.2.2",  # owner-approved 2026-11-12
         # latest releases on nf-co.re, 2026-11-18
         "fastquorum": "2.0.0", "variantbenchmarking": "1.6.1", "oncoanalyser": "3.0.0",
-        "createpanelrefs": "1.1.0", "rnadnavar": "1.0.0"}
+        "createpanelrefs": "1.1.0", "rnadnavar": "1.0.0",
+        "mag": "5.5.0", "ampliseq": "2.10.0",   # made choosable 2026-12-02 at their catalog pins
+        "hic": "2.1.0"}  # latest release on nf-co.re, 2026-12-02
+# proteinfold 2.0.0 and pangenome 1.1.3 (no genome, so launched()'s GRCh38 bundle does not apply;
+# pangenome's required n_haplotypes comes from the param atlas) are checked the same way in
+# test_proteinfold_pangenome.py.
 
 
 @pytest.mark.parametrize("key", sorted(PINS))
@@ -501,8 +526,13 @@ def test_new_choosable_pipelines_pin_the_approved_release(key):
 def launched(key, bundle_key="GRCh38"):
     """The params a launch for a human cohort would send: curated defaults, the bundle's
     genome, and the example of each value only the user can give (its first word: an
-    example may carry a gloss, as smrnaseq's "hsa   (human; ...)" does)."""
+    example may carry a gloss, as smrnaseq's "hsa   (human; ...)" does). A pipeline that
+    declares no reference flag (mag, ampliseq) gets no genome: the Luria submitter strips it
+    from params.yml (_PARAMS_STRIP) and passes --genome only for a declared flag."""
+    from chat_nextseek.seqera.catalog import NFCORE_PIPELINE_CATALOG
     from chat_nextseek.seqera.user_params import required_user_params
+    if not NFCORE_PIPELINE_CATALOG[key].get("reference_cli_flags"):
+        bundle_key = None
     user = {spec["name"]: (spec.get("example") or "x").split()[0] for spec in required_user_params(key)}
     merged, errors, _status = build_run_params(key, user, bundle_key)
     assert errors == [], f"{key}: launch params do not validate: {errors}"
@@ -520,8 +550,12 @@ def test_new_choosable_pipelines_defaults_pass_the_pinned_schema(key):
 
 PINNED_SCHEMAS = sorted(p.name.split(".")[0] for p in FIXTURES.glob("*.nextflow_schema.json"))
 #: Required params NExtSEEK has no way to set today. rnafusion's prebuilt reference bundle
-#: (genomes_base) is not provisioned, so a launch would abort at nf-schema.
-UNSET_REQUIRED = {"rnafusion": ["genomes_base"],
+#: (genomes_base) is not provisioned, so a launch would abort at nf-schema. pangenome's
+#: n_haplotypes is set at configure_run by the param atlas (from the assembly's GenomeCount, or
+#: asked), which launched() does not run.
+UNSET_REQUIRED = {"rnafusion": ["genomes_base"], "pangenome": ["n_haplotypes"],
+                  # raredisease 3.1.2's interval lists of the genome and of chrY: not staged.
+                  "raredisease": ["intervals_wgs", "intervals_y"],
                   # variantbenchmarking 1.6.1 requires analysis and variant_type, with no default:
                   # the param atlas reads them from the A.VCF Software or the user is asked, so a
                   # launch with no leaves (this test) has neither. fai is passed by the Luria
@@ -639,6 +673,18 @@ def test_new_choosable_pipelines_template_rows_use_only_input_schema_columns(key
     template = json.loads((TEMPLATES / f"{key}.json").read_text())
     for row in template["samplesheet_template"]:
         assert set(row) <= set(items["properties"]), set(row) - set(items["properties"])
+
+
+def test_mag_rows_carry_the_short_read_platform_its_input_schema_demands():
+    """mag 5.5.0 assets/schema_input.json: dependentRequired short_reads_1 -> short_reads_platform,
+    so a row with reads and no platform fails samplesheet validation before anything runs."""
+    items = json.loads((FIXTURES / "mag.schema_input.json").read_text())["items"]
+    assert items["dependentRequired"]["short_reads_1"] == ["short_reads_platform"]
+    template = json.loads((TEMPLATES / "mag.json").read_text())
+    assert "short_reads_platform" in template["samplesheet_template"][0]
+    assert "short_reads_platform" in template["pipeline"]["optional_columns"]
+    assert template["examples"]["individual_assembly"]["short_reads_platform"] == "ILLUMINA"
+    assert any("short_reads_platform" in rule and "ILLUMINA" in rule for rule in template["validation_rules"])
 
 
 def test_atacseq_offers_input_controls_off_by_default():
