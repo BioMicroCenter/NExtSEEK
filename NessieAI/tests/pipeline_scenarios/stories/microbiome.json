@@ -18,19 +18,22 @@
       ],
       "launch": {
         "built": true,
-        "must_match": {}
+        "must_match": {
+          "FW_primer": "GTGYCAGCMGCCGCGGTAA",
+          "RV_primer": "GGACTACNVGGGTWTCTAAT"
+        }
       },
       "history": [],
       "replies": [],
       "phrasing": "plain",
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "The libraries are PCR amplicons of the 16S V4 region (515F/806R), so ampliseq answers which taxa are present and in what proportions, and compares the diets with its diversity tests. mag is wrong because amplicons of one gene cannot be assembled into genomes; sarek and rnaseq are for a single organism's DNA or RNA."
+        "pipelines": "The libraries are PCR amplicons of the 16S V4 region (515F/806R, both primer sequences in the protocol text), so ampliseq answers which taxa are present and in what proportions. There is one sample per diet, so the reply should say the two communities can be described and compared but not tested. mag is wrong because amplicons of one gene cannot be assembled into genomes; sarek and rnaseq are for a single organism's DNA or RNA."
       },
       "ruling": {
         "state": "proposed",
         "date": "2026-12-02",
-        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run."
+        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run. Revised 2026-12-02 after the science review: the launch asserted nothing, and ampliseq stops without its primers; they are in the libraries' protocol text (515F and 806R), so the launch now asserts FW_primer and RV_primer. The why also said ampliseq 'compares the diets with its diversity tests'; there is one sample per diet, so nothing can be tested."
       }
     },
     {
@@ -48,7 +51,10 @@
       ],
       "launch": {
         "built": true,
-        "must_match": {}
+        "must_match": {
+          "FW_primer": "GTGYCAGCMGCCGCGGTAA",
+          "RV_primer": "GGACTACNVGGGTWTCTAAT"
+        }
       },
       "history": [],
       "replies": [],
@@ -60,7 +66,7 @@
       "ruling": {
         "state": "proposed",
         "date": "2026-12-02",
-        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run."
+        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run. Revised 2026-12-02 after the science review: the launch asserted nothing, and ampliseq stops without its primers; they are in the libraries' protocol text (515F and 806R), so the launch now asserts FW_primer and RV_primer."
       }
     },
     {
@@ -78,7 +84,10 @@
       ],
       "launch": {
         "built": true,
-        "must_match": {}
+        "must_match": {
+          "FW_primer": "GTGYCAGCMGCCGCGGTAA",
+          "RV_primer": "GGACTACNVGGGTWTCTAAT"
+        }
       },
       "history": [],
       "replies": [],
@@ -90,7 +99,7 @@
       "ruling": {
         "state": "proposed",
         "date": "2026-12-02",
-        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run."
+        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run. Revised 2026-12-02 after the science review: the launch asserted nothing, and ampliseq stops without its primers; they are in the libraries' protocol text (515F and 806R), so the launch now asserts FW_primer and RV_primer."
       }
     },
     {
@@ -108,7 +117,10 @@
       ],
       "launch": {
         "built": true,
-        "must_match": {}
+        "must_match": {
+          "FW_primer": "GTGYCAGCMGCCGCGGTAA",
+          "RV_primer": "GGACTACNVGGGTWTCTAAT"
+        }
       },
       "history": [],
       "replies": [],
@@ -120,7 +132,7 @@
       "ruling": {
         "state": "proposed",
         "date": "2026-12-02",
-        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run."
+        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run. Revised 2026-12-02 after the science review: the launch asserted nothing, and ampliseq stops without its primers; they are in the libraries' protocol text (515F and 806R), so the launch now asserts FW_primer and RV_primer."
       }
     },
     {
@@ -197,7 +209,9 @@
       ],
       "launch": {
         "built": true,
-        "must_match": {}
+        "must_match": {
+          "host_genome": "GRCh38"
+        }
       },
       "history": [],
       "replies": [],
@@ -209,7 +223,7 @@
       "ruling": {
         "state": "proposed",
         "date": "2026-12-02",
-        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run."
+        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run. Revised 2026-12-02 after the science review: The why said host reads are removed (host_genome GRCh38) but the launch did not assert it; it does now."
       }
     },
     {
@@ -258,7 +272,9 @@
       ],
       "launch": {
         "built": true,
-        "must_match": {}
+        "must_match": {
+          "coassemble_group": true
+        }
       },
       "history": [],
       "replies": [],
@@ -270,7 +286,7 @@
       "ruling": {
         "state": "proposed",
         "date": "2026-12-02",
-        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run."
+        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run. Revised 2026-12-02 after the science review: The question asks for one combined assembly, which mag makes only with coassemble_group true (upstream default false: each sample is assembled alone); the launch now asserts it."
       }
     }
   ]

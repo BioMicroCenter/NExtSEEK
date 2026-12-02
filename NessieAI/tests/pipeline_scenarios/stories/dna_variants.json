@@ -1343,7 +1343,7 @@
       "ruling": {
         "state": "proposed",
         "date": "2026-12-02",
-        "note": "Proposed with viralrecon's atlas entry; awaits the owner's ruling. test::viral_amplicon is not uploaded yet (no uids), so the runner skips it until it is."
+        "note": "Proposed with viralrecon's atlas entry; awaits the owner's ruling. test::viral_amplicon is not uploaded yet (no uids), so the runner skips it until it is. Revised 2026-12-02 after the science review: the libraries are ARTIC V3 and the launch asserted the primer set but not its version; a wrong version trims at the wrong coordinates, so primer_set_version 3 is now asserted (a string, as the template types it)."
       },
       "id": "viralrecon-plain",
       "question": "Which mutations does the virus in each of these swabs carry against its reference genome, including the low-frequency ones?",
@@ -1359,7 +1359,8 @@
           "platform": "illumina",
           "protocol": "amplicon",
           "genome": "MN908947.3",
-          "primer_set": "artic"
+          "primer_set": "artic",
+          "primer_set_version": "3"
         }
       },
       "why": {
@@ -1382,7 +1383,7 @@
       "ruling": {
         "state": "proposed",
         "date": "2026-12-02",
-        "note": "Proposed with viralrecon's atlas entry; awaits the owner's ruling. test::viral_amplicon is not uploaded yet (no uids), so the runner skips it until it is."
+        "note": "Proposed with viralrecon's atlas entry; awaits the owner's ruling. test::viral_amplicon is not uploaded yet (no uids), so the runner skips it until it is. Revised 2026-12-02 after the science review: the libraries are ARTIC V3 and the launch asserted the primer set but not its version; a wrong version trims at the wrong coordinates, so primer_set_version 3 is now asserted (a string, as the template types it)."
       },
       "id": "viralrecon-outcome",
       "question": "I need each sample's consensus genome and which Pango lineage it belongs to.",
@@ -1398,7 +1399,8 @@
           "platform": "illumina",
           "protocol": "amplicon",
           "genome": "MN908947.3",
-          "primer_set": "artic"
+          "primer_set": "artic",
+          "primer_set_version": "3"
         }
       },
       "why": {
@@ -1418,7 +1420,7 @@
       "ruling": {
         "state": "proposed",
         "date": "2026-12-02",
-        "note": "Proposed with viralrecon's atlas entry; awaits the owner's ruling. test::viral_amplicon is not uploaded yet (no uids), so the runner skips it until it is."
+        "note": "Proposed with viralrecon's atlas entry; awaits the owner's ruling. test::viral_amplicon is not uploaded yet (no uids), so the runner skips it until it is. Revised 2026-12-02 after the science review: the libraries are ARTIC V3 and the launch asserted the primer set but not its version; a wrong version trims at the wrong coordinates, so primer_set_version 3 is now asserted (a string, as the template types it)."
       },
       "id": "viralrecon-named",
       "question": "Run viralrecon on these swabs. They are Illumina ARTIC V3 amplicon libraries of SARS-CoV-2; use MN908947.3 as the reference.",
@@ -1434,7 +1436,8 @@
           "platform": "illumina",
           "protocol": "amplicon",
           "genome": "MN908947.3",
-          "primer_set": "artic"
+          "primer_set": "artic",
+          "primer_set_version": "3"
         }
       },
       "why": {
