@@ -1,0 +1,21 @@
+{
+  "map_version": 2,
+  "pipeline": "nf-core/mag",
+  "applies_to_versions": ">=5.5,<5.6",
+  "accepts_parent_types": ["D.SEQ"],
+  "samplesheet_read_columns": {"fastq_1": "short_reads_1", "fastq_2": "short_reads_2"},
+  "inventory_globs": [],
+  "harvest_globs": [],
+  "derived_metrics": [],
+  "provenance_attributes": {},
+  "outputs": [],
+  "qc_attributes": {
+    "Link_QC": {
+      "from": "$outputs.multiqc_report_html",
+      "target": "D.SEQ",
+      "datatype": "string",
+      "provenance": "seed"
+    }
+  },
+  "deliberately_unmapped": []
+}

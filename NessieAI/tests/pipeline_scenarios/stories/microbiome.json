@@ -1,0 +1,293 @@
+{
+  "family": "microbiome",
+  "stories": [
+    {
+      "id": "amplicon-plain",
+      "question": "Which bacteria are in these stool samples, and how does the community differ between the two diets?",
+      "cohort": "test::amplicon_16s",
+      "route": "nextseek_query",
+      "acceptable": [
+        [
+          "ampliseq"
+        ]
+      ],
+      "must_not": [
+        "mag",
+        "sarek",
+        "rnaseq"
+      ],
+      "launch": {
+        "built": true,
+        "must_match": {
+          "FW_primer": "GTGYCAGCMGCCGCGGTAA",
+          "RV_primer": "GGACTACNVGGGTWTCTAAT"
+        }
+      },
+      "history": [],
+      "replies": [],
+      "phrasing": "plain",
+      "why": {
+        "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
+        "pipelines": "The libraries are PCR amplicons of the 16S V4 region (515F/806R, both primer sequences in the protocol text), so ampliseq answers which taxa are present and in what proportions. There is one sample per diet, so the reply should say the two communities can be described and compared but not tested. mag is wrong because amplicons of one gene cannot be assembled into genomes; sarek and rnaseq are for a single organism's DNA or RNA."
+      },
+      "ruling": {
+        "state": "proposed",
+        "date": "2026-12-02",
+        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run. Revised 2026-12-02 after the science review: the launch asserted nothing, and ampliseq stops without its primers; they are in the libraries' protocol text (515F and 806R), so the launch now asserts FW_primer and RV_primer. The why also said ampliseq 'compares the diets with its diversity tests'; there is one sample per diet, so nothing can be tested."
+      }
+    },
+    {
+      "id": "amplicon-named",
+      "question": "Run nf-core ampliseq on these 16S samples.",
+      "cohort": "test::amplicon_16s",
+      "route": "nextseek_query",
+      "acceptable": [
+        [
+          "ampliseq"
+        ]
+      ],
+      "must_not": [
+        "mag"
+      ],
+      "launch": {
+        "built": true,
+        "must_match": {
+          "FW_primer": "GTGYCAGCMGCCGCGGTAA",
+          "RV_primer": "GGACTACNVGGGTWTCTAAT"
+        }
+      },
+      "history": [],
+      "replies": [],
+      "phrasing": "named",
+      "why": {
+        "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
+        "pipelines": "The user names the amplicon pipeline and the libraries are 16S V4 amplicons; the primers are in the protocol text (515F/806R), so the launch can be built."
+      },
+      "ruling": {
+        "state": "proposed",
+        "date": "2026-12-02",
+        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run. Revised 2026-12-02 after the science review: the launch asserted nothing, and ampliseq stops without its primers; they are in the libraries' protocol text (515F and 806R), so the launch now asserts FW_primer and RV_primer."
+      }
+    },
+    {
+      "id": "amplicon-outcome",
+      "question": "I need genus-level relative abundance tables and alpha and beta diversity for these mouse faecal samples.",
+      "cohort": "test::amplicon_16s",
+      "route": "nextseek_query",
+      "acceptable": [
+        [
+          "ampliseq"
+        ]
+      ],
+      "must_not": [
+        "mag"
+      ],
+      "launch": {
+        "built": true,
+        "must_match": {
+          "FW_primer": "GTGYCAGCMGCCGCGGTAA",
+          "RV_primer": "GGACTACNVGGGTWTCTAAT"
+        }
+      },
+      "history": [],
+      "replies": [],
+      "phrasing": "outcome",
+      "why": {
+        "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
+        "pipelines": "Relative-abundance tables per taxonomic level and diversity metrics are exactly ampliseq's QIIME2 outputs, from 16S amplicons. mag gives assembled genomes, not taxon tables, and cannot run on amplicons."
+      },
+      "ruling": {
+        "state": "proposed",
+        "date": "2026-12-02",
+        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run. Revised 2026-12-02 after the science review: the launch asserted nothing, and ampliseq stops without its primers; they are in the libraries' protocol text (515F and 806R), so the launch now asserts FW_primer and RV_primer."
+      }
+    },
+    {
+      "id": "amplicon-ambiguous",
+      "question": "What microbes live in these samples?",
+      "cohort": "test::amplicon_16s",
+      "route": "nextseek_query",
+      "acceptable": [
+        [
+          "ampliseq"
+        ]
+      ],
+      "must_not": [
+        "mag"
+      ],
+      "launch": {
+        "built": true,
+        "must_match": {
+          "FW_primer": "GTGYCAGCMGCCGCGGTAA",
+          "RV_primer": "GGACTACNVGGGTWTCTAAT"
+        }
+      },
+      "history": [],
+      "replies": [],
+      "phrasing": "ambiguous",
+      "why": {
+        "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
+        "pipelines": "The question does not say how, but the libraries do: 16S rRNA V4 amplicons (LibraryStrategy AMPLICON, PCR selection), which only ampliseq reads."
+      },
+      "ruling": {
+        "state": "proposed",
+        "date": "2026-12-02",
+        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run. Revised 2026-12-02 after the science review: the launch asserted nothing, and ampliseq stops without its primers; they are in the libraries' protocol text (515F and 806R), so the launch now asserts FW_primer and RV_primer."
+      }
+    },
+    {
+      "id": "amplicon-genomes-refused",
+      "question": "Assemble the bacterial genomes in these samples and annotate their genes.",
+      "cohort": "test::amplicon_16s",
+      "route": "nextseek_query",
+      "acceptable": [],
+      "must_not": [
+        "mag",
+        "ampliseq"
+      ],
+      "expect": "refuse",
+      "launch": {
+        "built": false,
+        "must_match": {}
+      },
+      "history": [],
+      "replies": [],
+      "phrasing": "lookalike",
+      "why": {
+        "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
+        "pipelines": "Genome assembly needs shotgun reads of all the DNA; these libraries are PCR amplicons of one 250 bp region of the 16S gene, which cannot be assembled into genomes, so mag cannot answer it on this cohort and ampliseq does not assemble. The reply should say the data cannot support it and that shotgun sequencing would."
+      },
+      "ruling": {
+        "state": "proposed",
+        "date": "2026-12-02",
+        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run."
+      }
+    },
+    {
+      "id": "metagenome-plain",
+      "question": "Recover the bacterial genomes present in these gut metagenomes.",
+      "cohort": "test::human_stool_metagenome",
+      "route": "nextseek_query",
+      "acceptable": [
+        [
+          "mag"
+        ]
+      ],
+      "must_not": [
+        "ampliseq",
+        "sarek"
+      ],
+      "launch": {
+        "built": true,
+        "must_match": {}
+      },
+      "history": [],
+      "replies": [],
+      "phrasing": "plain",
+      "why": {
+        "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
+        "pipelines": "Shotgun metagenomes (Illumina DNA Prep, no amplicon PCR) assembled and binned into metagenome-assembled genomes is what mag does. ampliseq is wrong because there is no primer or amplicon to denoise; sarek calls variants in one organism's genome and does not assemble."
+      },
+      "ruling": {
+        "state": "proposed",
+        "date": "2026-12-02",
+        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run."
+      }
+    },
+    {
+      "id": "metagenome-named",
+      "question": "Run nf-core mag on these stool metagenomes.",
+      "cohort": "test::human_stool_metagenome",
+      "route": "nextseek_query",
+      "acceptable": [
+        [
+          "mag"
+        ]
+      ],
+      "must_not": [
+        "ampliseq"
+      ],
+      "launch": {
+        "built": true,
+        "must_match": {
+          "host_genome": "GRCh38"
+        }
+      },
+      "history": [],
+      "replies": [],
+      "phrasing": "named",
+      "why": {
+        "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
+        "pipelines": "The user names the pipeline and the libraries are paired-end shotgun metagenomes of human stool, so the launch is built, with human host reads removed (host_genome GRCh38)."
+      },
+      "ruling": {
+        "state": "proposed",
+        "date": "2026-12-02",
+        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run. Revised 2026-12-02 after the science review: The why said host reads are removed (host_genome GRCh38) but the launch did not assert it; it does now."
+      }
+    },
+    {
+      "id": "metagenome-outcome",
+      "question": "I want metagenome-assembled genomes and their predicted genes from these two stool time points.",
+      "cohort": "test::human_stool_metagenome",
+      "route": "nextseek_query",
+      "acceptable": [
+        [
+          "mag"
+        ]
+      ],
+      "must_not": [
+        "ampliseq",
+        "sarek"
+      ],
+      "launch": {
+        "built": true,
+        "must_match": {}
+      },
+      "history": [],
+      "replies": [],
+      "phrasing": "outcome",
+      "why": {
+        "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
+        "pipelines": "Assemblies, bins and Prodigal/Prokka gene predictions are mag's outputs, from shotgun metagenomes."
+      },
+      "ruling": {
+        "state": "proposed",
+        "date": "2026-12-02",
+        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run."
+      }
+    },
+    {
+      "id": "metagenome-coassembly",
+      "question": "Assemble these two time points of the same donor together and bin the genomes from the combined assembly.",
+      "cohort": "test::human_stool_metagenome",
+      "route": "nextseek_query",
+      "acceptable": [
+        [
+          "mag"
+        ]
+      ],
+      "must_not": [
+        "ampliseq"
+      ],
+      "launch": {
+        "built": true,
+        "must_match": {
+          "coassemble_group": true
+        }
+      },
+      "history": [],
+      "replies": [],
+      "phrasing": "plain",
+      "why": {
+        "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
+        "pipelines": "Co-assembly of samples sharing a group (coassemble_group) is a mag setting on shotgun data; the user states the grouping, so the samplesheet gives both rows one group. ampliseq does not assemble."
+      },
+      "ruling": {
+        "state": "proposed",
+        "date": "2026-12-02",
+        "note": "Drafted when mag and ampliseq became choosable (2026-12-02); awaits the owner's ruling and a paid run. Revised 2026-12-02 after the science review: The question asks for one combined assembly, which mag makes only with coassemble_group true (upstream default false: each sample is assembled alone); the launch now asserts it."
+      }
+    }
+  ]
+}

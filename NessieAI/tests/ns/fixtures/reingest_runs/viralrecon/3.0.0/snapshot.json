@@ -1,0 +1,38 @@
+{
+ "rules": {
+  "aln": {
+   "attributes": [
+    "Aligner",
+    "DataType",
+    "File_PrimaryData",
+    "File_SecondaryData",
+    "Genome",
+    "Link_PrimaryData",
+    "Link_SecondaryData",
+    "Name",
+    "Software"
+   ],
+   "rows": 3,
+   "sample_type": "A.ALN"
+  },
+  "vcf_ivar": {
+   "attributes": [
+    "File_PrimaryData",
+    "FilterMethod",
+    "Link_PrimaryData",
+    "Notes",
+    "Pipeline",
+    "PipelineVersion",
+    "ReferenceGenome",
+    "Software"
+   ],
+   "rows": 3,
+   "sample_type": "A.VCF"
+  }
+ },
+ "warnings": [
+  "SAMPLE1_PE: no Notes on A.ALN; also in run: variants/bowtie2/SAMPLE1_PE.sorted.bam.bai, variants/bowtie2/SAMPLE1_PE.sorted.bam",
+  "SAMPLE2_PE: no Notes on A.ALN; also in run: variants/bowtie2/SAMPLE2_PE.sorted.bam.bai, variants/bowtie2/SAMPLE2_PE.sorted.bam",
+  "SAMPLE3_SE: no Notes on A.ALN; also in run: variants/bowtie2/SAMPLE3_SE.sorted.bam.bai, variants/bowtie2/SAMPLE3_SE.sorted.bam"
+ ]
+}

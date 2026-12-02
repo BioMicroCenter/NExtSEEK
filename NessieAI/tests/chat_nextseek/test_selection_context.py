@@ -65,7 +65,7 @@ def test_the_rich_pipelines_are_the_ones_that_get_schemas():
         "rnaseq", "scrnaseq", "smrnaseq", "hlatyping", "rnafusion", "rnasplice", "sarek",
         "atacseq", "chipseq", "methylseq", "cutandrun", "rnavar", "riboseq", "denovotranscript",
         "fastquorum", "variantbenchmarking", "oncoanalyser", "createpanelrefs", "tumourevo",
-        "variantprioritization", "rnadnavar", "stableexpression",
+        "variantprioritization", "rnadnavar", "stableexpression", "hic",
         "taxprofiler", "funcscan", "proteinfold", "pangenome",
         "eager", "raredisease",
     )

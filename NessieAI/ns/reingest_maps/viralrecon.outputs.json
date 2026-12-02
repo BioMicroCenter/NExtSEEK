@@ -1,0 +1,126 @@
+{
+  "map_version": 2,
+  "pipeline": "nf-core/viralrecon",
+  "applies_to_versions": ">=3.0,<3.1",
+  "accepts_parent_types": [
+    "D.SEQ"
+  ],
+  "inventory_globs": [
+    "**/variants/{ivar,bcftools}/*.vcf.gz.tbi",
+    "**/variants/{ivar,bcftools}/snpeff/*.vcf.gz.tbi"
+  ],
+  "harvest_globs": [],
+  "derived_metrics": [],
+  "outputs": [
+    {
+      "id": "aln",
+      "candidates": [
+        "variants/bowtie2/*.markduplicates.sorted.bam",
+        "variants/bowtie2/*.ivar_trim.sorted.bam",
+        "variants/bowtie2/*.sorted.bam"
+      ],
+      "sample_type": "A.ALN",
+      "assay": "Genome Alignment",
+      "cardinality": "per_sample",
+      "primary_data": true,
+      "companions": [
+        {
+          "glob": "variants/bowtie2/*.markduplicates.sorted.bam.bai"
+        },
+        {
+          "glob": "variants/bowtie2/*.ivar_trim.sorted.bam.bai"
+        },
+        {
+          "glob": "variants/bowtie2/*.sorted.bam.bai"
+        }
+      ],
+      "attributes": {
+        "DataType": "BAM",
+        "Name": "@fastq_stem",
+        "Scientist": "@nextseek_user",
+        "SampleCreationDate": "@run_date",
+        "Aligner": "bowtie2",
+        "Genome": "$params.genome",
+        "Software": "nf-core/viralrecon"
+      }
+    },
+    {
+      "id": "vcf_ivar",
+      "optional": true,
+      "skip_samples_without_file": true,
+      "alternative_group": "variants",
+      "candidates": [
+        "variants/ivar/snpeff/*.snpeff.vcf.gz",
+        "variants/ivar/*.vcf.gz"
+      ],
+      "sample_type": "A.VCF",
+      "assay": "Variant Call Filtering",
+      "cardinality": "per_sample",
+      "primary_data": true,
+      "include_provenance": true,
+      "companions": [
+        {
+          "glob": "variants/ivar/snpeff/*.snpeff.vcf.gz.tbi"
+        },
+        {
+          "glob": "variants/ivar/*.vcf.gz.tbi"
+        }
+      ],
+      "attributes": {
+        "Scientist": "@nextseek_user",
+        "Software": "iVar variants",
+        "FilterMethod": "iVar variants on the primer-trimmed alignment (amplicon) or the alignment (metagenomic): minimum allele frequency 0.25, base quality 20 and depth 10 (-t 0.25 -q 20 -m 10), converted to VCF by viralrecon's ivar_variants_to_vcf.py, which ignores strand bias for amplicon libraries. Low-frequency (intrahost) variants down to 25% are kept; the consensus uses only those at 75% or more. The file is SnpEff's annotated copy when SnpEff ran (the default), else the caller's own VCF."
+      }
+    },
+    {
+      "id": "vcf_bcftools",
+      "optional": true,
+      "skip_samples_without_file": true,
+      "alternative_group": "variants",
+      "candidates": [
+        "variants/bcftools/snpeff/*.snpeff.vcf.gz",
+        "variants/bcftools/*.vcf.gz"
+      ],
+      "sample_type": "A.VCF",
+      "assay": "Variant Call Filtering",
+      "cardinality": "per_sample",
+      "primary_data": true,
+      "include_provenance": true,
+      "companions": [
+        {
+          "glob": "variants/bcftools/snpeff/*.snpeff.vcf.gz.tbi"
+        },
+        {
+          "glob": "variants/bcftools/*.vcf.gz.tbi"
+        }
+      ],
+      "attributes": {
+        "Scientist": "@nextseek_user",
+        "Software": "BCFtools mpileup and call",
+        "FilterMethod": "BCFtools mpileup (minimum base quality 20) and call as haploid (--ploidy 1, multiallelic caller, variant sites only), keeping sites of depth 10 or more (INFO/DP>=10), then multiallelic sites split by bcftools norm. The file is SnpEff's annotated copy when SnpEff ran (the default), else the caller's own VCF."
+      }
+    }
+  ],
+  "provenance_attributes": {
+    "Pipeline": "$pipeline.name",
+    "PipelineVersion": "$pipeline.version",
+    "ReferenceGenome": "$params.genome",
+    "Link_ReferenceGenome": "@genome_path"
+  },
+  "qc_attributes": {
+    "Link_QC": {
+      "from": "$outputs.multiqc_report_html",
+      "target": "D.SEQ",
+      "datatype": "string",
+      "provenance": "seed"
+    },
+    "Link_Contamination": {
+      "from": "$outputs.kraken2_report",
+      "target": "D.SEQ",
+      "datatype": "string",
+      "note": "Kraken 2 against a host database (human by default): the share of host reads in a viral library. Only when --skip_kraken2 is false; NExtSEEK's launch skips it by default",
+      "provenance": "seed"
+    }
+  },
+  "deliberately_unmapped": []
+}

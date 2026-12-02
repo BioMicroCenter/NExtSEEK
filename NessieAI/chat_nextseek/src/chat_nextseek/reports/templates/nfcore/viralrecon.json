@@ -29,6 +29,14 @@
       "allowed": ["metagenomic", "amplicon"]
     },
     {
+      "name": "genome",
+      "scope": "run",
+      "definition": "Which VIRUS to reconstruct: a genome key of viralrecon's own genome config (MN908947.3 for SARS-CoV-2). Never the host: the cohort's species bundle names the host genome (GRCh38, GRCm39, a macaque), which viralrecon would treat as the viral reference and still finish. NExtSEEK records no viral reference, so only the user can say.",
+      "example": "MN908947.3",
+      "pattern": "^(?!(GRC|GATK|Mfas|Mmul|hg[0-9]|mm[0-9]))[A-Za-z0-9_.-]+$",
+      "pattern_hint": "name the virus's reference (MN908947.3 for SARS-CoV-2), not a host genome such as GRCh38 or GRCm39"
+    },
+    {
       "name": "primer_set",
       "scope": "run",
       "definition": "Which tiled primer scheme was used, so the right primer coordinates can be trimmed. Only asked for amplicon libraries.",
@@ -53,6 +61,7 @@
   },
   "validation_rules": [
     "platform and protocol must be answered by the user. Neither has a default and both change the analysis.",
+    "genome must be answered by the user (a required user param): it overrides the host genome the cohort's species bundle would otherwise send.",
     "The reference is the VIRUS, not the host. Do not resolve it from the sample's organism metadata — that names the host.",
     "Do NOT pass --gtf: the 3.0.0 schema has no gtf parameter.",
     "primer_set / primer_set_version apply only when protocol=amplicon; leave them unset for metagenomic.",

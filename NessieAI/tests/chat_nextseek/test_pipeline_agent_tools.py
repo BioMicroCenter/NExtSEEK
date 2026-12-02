@@ -977,20 +977,20 @@ def test_configuring_an_atlas_pipeline_after_a_decline_carries_no_miss(monkeypat
 
 def test_configuring_a_non_atlas_pipeline_flags_it_with_the_real_key(monkeypatch):
     from chat_nextseek.pipeline.agent_tools import _ATLAS_MISS_NEXT_STEP
-    out = _dispatch_configure(monkeypatch, "mag")
-    assert out["atlas_miss"] == {"pipelines": ["mag"]}
+    out = _dispatch_configure(monkeypatch, "bacass")
+    assert out["atlas_miss"] == {"pipelines": ["bacass"]}
     assert out["message"] == _ATLAS_MISS_NEXT_STEP
     assert "curated pipeline atlas" in out["message"] and "selection tool" in out["message"]
 
 
 def test_accessions_path_with_a_non_atlas_key_is_flagged_once(monkeypatch):
     monkeypatch.setattr("chat_nextseek.pipeline.agent_tools.load_atlas", lambda: {"pipelines": {"rnaseq": {}}})
-    state = {"pipeline_key": "mag"}
+    state = {"pipeline_key": "bacass"}
     out = _json.loads(dispatch_pipeline_tool_call(
         config=_Cfg(), session={}, state=state, name="resolve_samples",
         tool_input={"kind": "accessions", "accessions": ["SRR222"]}, log_dir="/tmp"))
-    assert out["atlas_miss"] == {"pipelines": ["mag"]}
-    out2 = _dispatch_configure(monkeypatch, "mag", state)            # same key: not told twice
+    assert out["atlas_miss"] == {"pipelines": ["bacass"]}
+    out2 = _dispatch_configure(monkeypatch, "bacass", state)            # same key: not told twice
     assert "atlas_miss" not in out2
 
 

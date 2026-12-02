@@ -105,7 +105,8 @@ PIPELINE_TOOL_SCHEMAS: list[dict[str, Any]] = [
             "'fork' (ask the user which), 'refused' (these samples cannot answer that — "
             "conclude(rejected)), or 'out_of_scope' (decide for yourself from the catalog, "
             "exactly as you would if this tool did not exist). It covers the pipelines in its "
-            "atlas (RNA, DNA variants, HLA, chromatin and methylation); out_of_scope means the "
+            "atlas (RNA, DNA variants, HLA, chromatin, methylation, and amplicon and shotgun "
+            "metagenomes); out_of_scope means the "
             "atlas cannot judge this request, which is normal."
         ),
         "input_schema": {

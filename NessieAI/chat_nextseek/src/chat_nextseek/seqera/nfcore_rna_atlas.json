@@ -79,6 +79,10 @@
             "ask_user": "Do you want each gene's expression level in these samples, or a ranking of the genes whose expression stays the most constant across them (reference genes for qPCR)?"
           }
         },
+        "viralrecon": {
+          "differs_by": "Same RNA can feed both. rnaseq measures the host's gene expression against the host genome. viralrecon ignores the host and reconstructs a virus from its reads: alignment to a viral reference, variants down to low frequencies, a consensus genome and its lineage. A tiled viral amplicon library (ARTIC and similar) is never rnaseq.",
+          "ask_user": "Do you want the host's gene expression, or the virus's genome (its variants, consensus sequence or lineage)?"
+        },
         "nanoseq": {
           "differs_by": "nanoseq if the reads are Oxford Nanopore long reads (MinION, GridION, PromethION; cDNA or direct RNA), whatever the question: rnaseq's short-read aligners give wrong answers on them. rnaseq for Illumina reads.",
           "ask_user": "Were these libraries sequenced on Oxford Nanopore (MinION, GridION, PromethION) or on Illumina?"
