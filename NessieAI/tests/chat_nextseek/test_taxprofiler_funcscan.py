@@ -21,6 +21,9 @@ from chat_nextseek.seqera.param_atlas import evaluate_data_driven_param, load_pa
 from chat_nextseek.seqera.pipeline_params import build_run_params
 from chat_nextseek.seqera.schema_check import check_params
 
+# Their subject is another check; the parameter-choice gate is tested in test_param_choice.py.
+pytestmark = pytest.mark.usefixtures("params_already_chosen")
+
 FIXTURES = Path(__file__).parent / "fixtures" / "nfcore"
 PINS = {"taxprofiler": "2.0.1", "funcscan": "4.0.0"}
 

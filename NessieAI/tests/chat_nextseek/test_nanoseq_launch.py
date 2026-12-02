@@ -18,6 +18,9 @@ from chat_nextseek.seqera.catalog import NFCORE_PIPELINE_CATALOG
 from chat_nextseek.seqera.emitter import NANOSEQ_COLUMNS, _nanoseq_rows, emit_nfcore_artifacts
 from chat_nextseek.seqera.schema_check import check_params
 
+# Their subject is another check; the parameter-choice gate is tested in test_param_choice.py.
+pytestmark = pytest.mark.usefixtures("params_already_chosen")
+
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "nfcore"
 CHECKER = FIXTURES / "nanoseq.check_samplesheet.py"
 TEMPLATE = json.loads((Path(at.__file__).resolve().parents[1] / "reports" / "templates" / "nfcore"

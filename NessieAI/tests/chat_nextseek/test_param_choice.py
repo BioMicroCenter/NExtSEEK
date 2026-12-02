@@ -176,7 +176,7 @@ def test_choose_params_needs_the_question_and_a_samplesheet(tmp_path):
 
 
 def test_choose_params_refuses_a_pipeline_without_a_menu(tmp_path):
-    state = _state(tmp_path, pipeline_key="ampliseq")
+    state = _state(tmp_path, pipeline_key="crisprseq")
     out = json.loads(at.tool_choose_params(_Cfg({}), state, {"question": "q"}))
     assert out["ok"] is False and "no parameter menu" in out["error"]
 
@@ -264,6 +264,15 @@ def test_a_must_choose_param_left_unset_is_named():
     assert pm.unchosen("chipseq", {"macs_gsize": 2.7e9}) == []          # the other way to a genome size
     assert [n for n, _ in pm.unchosen("scrnaseq", {})] == ["protocol"]   # 'auto' stops a simpleaf run
     assert pm.unchosen("rnaseq", {}) == []
+
+
+def test_a_must_choose_default_backed_by_evidence_counts_as_chosen():
+    """raredisease's analysis_type defaults to wgs and must be chosen: a whole-genome cohort's wgs
+    is kept as a choice, or configure_run would ask about every whole-genome run."""
+    choice = pc.check_proposals("raredisease", {"changes": [
+        {"param": "analysis_type", "value": "wgs", "reason": "LibraryStrategy WGS"}], "asks": []})
+    assert choice.changes["analysis_type"]["value"] == "wgs"
+    assert pm.unchosen("raredisease", {"analysis_type": "wgs"}) == []
 
 
 def test_a_value_the_template_does_not_offer_is_dropped():

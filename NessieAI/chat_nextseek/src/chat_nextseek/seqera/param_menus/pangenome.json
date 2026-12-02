@@ -1,0 +1,282 @@
+{
+  "pipeline": "pangenome",
+  "revision": "1.1.3",
+  "source": "nf-core/pangenome 1.1.3 nextflow_schema.json, nextflow.config, docs/usage.md and docs/output.md, with the PGGB README's example builds; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them.",
+    "There is no samplesheet and no reference genome: --input is ONE bgzipped FASTA (an A.ASM sample) already holding every genome, sequence names in PanSN form (sample#haplotype#contig). The graph is built from those genomes alone.",
+    "Decide first how divergent the genomes are and how big and repetitive they are (Species, the A.ASM sample's description, GenomeCount, genome size, whether it is several strains of one species, cultivars, phased human haplotypes, or several species of a genus). wfmash_map_pct_id, wfmash_segment_length, seqwish_min_match_length, smoothxg_poa_params and communities all follow from those two facts; the PGGB example builds are the reference points.",
+    "n_haplotypes has no default and must be chosen: take it from the A.ASM sample's GenomeCount when that is recorded and counts haplotypes; ask when it is absent, disagrees between records, or the genomes are phased diploid assemblies (two haplotypes per genome)."
+  ],
+  "excluded": {
+    "compute and scratch settings that do not change the graph (Luria runs every step; these only split or batch the work)": [
+      "wfmash_chunks", "wfmash_temp_dir", "seqwish_temp_dir", "smoothxg_temp_dir", "seqwish_transclose_batch",
+      "smoothxg_poa_cpus"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "hook_url", "version", "publish_dir_mode", "validate_params",
+      "pipelines_testdata_base_path", "multiqc_config", "multiqc_logo", "multiqc_methods_description",
+      "custom_config_version", "custom_config_base", "config_profile_name", "config_profile_description",
+      "config_profile_contact", "config_profile_url", "trace_report_suffix", "show_hidden_params",
+      "schema_ignore_params"
+    ]
+  },
+  "params": {
+    "n_haplotypes": {
+      "must_choose": {"unless_set": [], "why": "pangenome 1.1.3 requires it and has no default: unset, the run stops at parameter validation. A wrong count does not error: wfmash keeps n_haplotypes - 1 mappings per segment and smoothxg scales by it, so too few drops real homologies and too many adds redundant alignments, giving a wrong graph."},
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Number of haplotypes in the combined FASTA: the distinct PanSN sample#haplotype prefixes of its sequence names (HG002#1 and HG002#2 are two; each haploid bacterial genome is one). wfmash keeps n_haplotypes - 1 mappings per segment (the most secondary mappings expected), unless wfmash_n_mappings overrides it. Alignment work grows with N*N. A pangenome needs at least 2.",
+      "change_when": [
+        {"value": 12, "when": "Set it to the A.ASM sample's GenomeCount (an exact number, at least 2) when it is recorded once, or every record agrees, and each counted genome is one haplotype (haploid genomes, or each phase of a diploid registered as its own genome). When GenomeCount records disagree, ask: 'The genome counts recorded for this file disagree. How many distinct sample#haplotype prefixes do its sequence names have?' When nothing records it, ask: 'Nothing in this assembly's metadata says how many genomes the combined FASTA holds. How many distinct PanSN sample#haplotype prefixes (sample#haplotype#contig) do its sequence names have?' When the genomes are phased diploid assemblies counted once each, ask rather than double the count yourself.", "evidence": "GenomeCount of the A.ASM sample; its description or protocol (phased, diploid, haplotype-resolved)"}
+      ]
+    },
+    "wfmash_map_pct_id": {
+      "type": "number", "default": 90, "risk": "silent",
+      "does": "Minimum percent identity of wfmash's mappings: genomes (or regions) more divergent than this from each other are not aligned and stay apart in the graph. Too high splits real homologues of divergent genomes; too low lets paralogues and repeats collapse together. Upstream advises estimating divergence with mash dist and converting it to a percent identity.",
+      "change_when": [
+        {"value": 98, "when": "Very close genomes: phased human or other haplotypes of one species, or strains of one species known to differ by well under 1% (PGGB's human build uses 98).", "evidence": "Species, the genomes listed in the A.ASM description, the question"},
+        {"value": 95, "when": "Genomes of one species at a few percent divergence where paralogues must stay apart.", "evidence": "Species, the A.ASM description"},
+        {"value": 80, "when": "Divergent genomes: several species of one genus, or highly variable strains (10% or more divergence), so distant genomes still align.", "evidence": "several species or a genus named in the A.ASM description or the question"},
+        {"value": 70, "when": "The user wants genomes of different species of a genus or family aligned even where they are very divergent, accepting more spurious alignment.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Divergence is unknown or around 5-10% (bacterial strains, yeast): upstream's 90 is the fallback and PGGB's defaults suit yeast-like divergence."
+    },
+    "wfmash_segment_length": {
+      "type": "string", "default": "5000", "risk": "silent",
+      "does": "wfmash segment length, in base pairs: in effect a minimum alignment length filter, since mashmap only considers segments of this size. Short values find short homologous segments (small genomes, a single locus, rearranged genomes); long values keep long collinear regions together and stop transposons and other repeats from aligning spuriously. Upstream says it should exceed the common repeats of the pangenome.",
+      "change_when": [
+        {"value": "10000", "when": "Large repeat-rich eukaryotic genomes, such as whole human genomes (PGGB's human build uses 10k).", "evidence": "Species, genome size"},
+        {"value": "50000", "when": "Whole human or other large mammalian genomes where the user wants upstream's most conservative suggestion (50k) against repeat-driven misalignment.", "evidence": "Species, genome size, the question"},
+        {"value": "1000", "when": "Small genomes (bacteria, viruses, organelles) or highly rearranged genomes, so short homologous segments are found.", "evidence": "Species, genome size"},
+        {"value": "500", "when": "A single locus or small region with few repeats, such as an MHC or other gene-cluster pangenome (upstream's example).", "evidence": "the A.ASM description, the question"}
+      ],
+      "keep_default_when": "Mid-sized genomes (bacteria to yeast) with no evidence of unusual repeat content."
+    },
+    "wfmash_block_length": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Minimum length of a chain of mappings (block) wfmash keeps. Unset, wfmash keeps mappings at least 5 times the segment length.",
+      "change_when": [
+        {"value": "3000", "when": "Short sequences (single loci, contigs barely longer than 5 segments) would lose their mappings to the 5x segment rule; set it just below the shortest sequence that must align.", "evidence": "sequence lengths in the A.ASM description, the question"}
+      ],
+      "keep_default_when": "Whole genomes or long contigs."
+    },
+    "wfmash_mash_kmer": {
+      "type": "integer", "default": 19, "risk": "silent",
+      "does": "k-mer size mashmap uses to find approximate mappings. Smaller k is more sensitive for divergent sequences; larger k is more specific.",
+      "change_when": [
+        {"value": 15, "when": "Divergent genomes (wfmash_map_pct_id lowered to 80 or below) where the user wants more sensitive mapping.", "evidence": "the question, divergence"}
+      ]
+    },
+    "wfmash_mash_kmer_thres": {
+      "type": "number", "default": 0.001, "risk": "silent",
+      "does": "Fraction of the most frequent k-mers mashmap ignores (repeat masking for mapping).",
+      "change_when": [
+        {"value": 0.0001, "when": "The user wants fewer k-mers masked, for example in a small repeat-poor genome where common k-mers are informative.", "evidence": "the question"}
+      ]
+    },
+    "wfmash_sparse_map": {
+      "type": "string", "default": "1.0", "risk": "silent",
+      "does": "Fraction of mappings wfmash keeps; auto keeps enough to connect the genomes (giant-component heuristic). 1.0 keeps all, the all-versus-all default.",
+      "change_when": [
+        {"value": "auto", "when": "Many hundreds to thousands of genomes, where PGGB advises mapping sparsification (its build of a few thousand bacterial genomes uses -x auto).", "evidence": "GenomeCount, n_haplotypes"}
+      ],
+      "keep_default_when": "Tens of genomes: keep every mapping."
+    },
+    "wfmash_merge_segments": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Merges successive segment mappings into longer ones.",
+      "change_when": [
+        {"value": true, "when": "The user asks for merged mappings, for example to match an earlier PGGB run made with -M.", "evidence": "the question"}
+      ]
+    },
+    "wfmash_no_splits": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Disables splitting input sequences into segments during mapping, so each sequence maps end to end.",
+      "change_when": [
+        {"value": true, "when": "The user asks for end-to-end mapping of whole sequences, for example short collinear loci.", "evidence": "the question"}
+      ]
+    },
+    "wfmash_exclude_delim": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Skips mappings between sequences sharing the same name prefix up to this delimiter (with PanSN names and #, contigs of one sample#haplotype are not aligned to each other).",
+      "change_when": [
+        {"value": "#", "when": "Several contigs come from one haplotype (fragmented assemblies) and the user does not want them aligned to each other.", "evidence": "fragmented assemblies in the A.ASM description, the question"}
+      ]
+    },
+    "wfmash_hg_filter_ani_diff": {
+      "type": "integer", "default": 30, "risk": "silent",
+      "does": "Drops mappings whose identity is this much (ANI percent points) below the best mapping of the segment.",
+      "change_when": [
+        {"value": 10, "when": "The user wants only near-best mappings kept, for example to reduce paralogous alignments.", "evidence": "the question"}
+      ]
+    },
+    "wfmash_n_mappings": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Number of mappings kept per segment. Unset, it is n_haplotypes - 1.",
+      "change_when": [
+        {"value": 5, "when": "The user wants fewer mappings per segment than n_haplotypes - 1 (very many highly redundant haplotypes), or more, accepting the change in which homologies are aligned. Use their number.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Almost always: n_haplotypes - 1 is what PGGB intends."
+    },
+    "wfmash_only": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Runs only the wfmash all-versus-all alignment and stops: PAF alignments come back, no graph, no VCF, no odgi statistics.",
+      "change_when": [
+        {"value": true, "when": "The user wants only the pairwise alignments (PAF) of the genomes, not a graph.", "evidence": "the question"}
+      ]
+    },
+    "seqwish_min_match_length": {
+      "type": "integer", "default": 23, "risk": "silent",
+      "does": "seqwish ignores exact matches shorter than this when inducing the graph (-k), which removes spurious short homologies in poorly aligned regions; smoothxg resolves the rest. Upstream: 47 suits about 5% divergence, lower it for higher divergence and raise it for lower; up to 311 works for human haplotypes. N tolerates a local difference rate of about 1/N.",
+      "change_when": [
+        {"value": 47, "when": "Genomes at about 5% divergence or less, such as bacterial strains of one species or human haplotypes (PGGB's helicobacter and human builds use 47).", "evidence": "Species, divergence"},
+        {"value": 29, "when": "About 5-10% divergence, such as vertebrate MHC assemblies (PGGB uses 29).", "evidence": "Species, the A.ASM description"},
+        {"value": 23, "when": "About 10% divergence (PGGB's divergent helicobacter build uses 23): the default.", "evidence": "divergence"},
+        {"value": 311, "when": "Human haplotypes and the user wants upstream's most conservative graph induction.", "evidence": "Species, the question"}
+      ]
+    },
+    "seqwish_sparse_factor": {
+      "type": "number", "default": 0, "risk": "silent",
+      "does": "Keeps only this randomly selected fraction of input matches (0 keeps all).",
+      "change_when": [
+        {"value": 0.5, "when": "Only when the user asks for sparsified graph induction.", "evidence": "the question"}
+      ]
+    },
+    "seqwish_paf": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "A PAF of all-versus-all alignments made earlier (for example by a wfmash_only run); the wfmash step is skipped and the graph is induced from it. It must come from the same input FASTA.",
+      "change_when": [
+        {"value": "ask", "when": "The user already has the alignments of these genomes (an earlier wfmash run) and wants the graph built from them: ask for the PAF's path on Luria.", "evidence": "the question"}
+      ]
+    },
+    "skip_smoothxg": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips smoothxg, the partial-order-alignment step that smooths and normalises the raw seqwish graph; the graph then keeps seqwish's underalignment artefacts around indels and structural variants.",
+      "change_when": [
+        {"value": true, "when": "The user explicitly wants the raw seqwish graph.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Always otherwise: never skip it to save time on Luria."
+    },
+    "smoothxg_max_path_jump": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Maximum path jump to include in a smoothxg block (hidden upstream; 0 is PGGB's setting).",
+      "change_when": [
+        {"value": 100, "when": "Only when the user asks for it (use their value).", "evidence": "the question"}
+      ]
+    },
+    "smoothxg_max_edge_jump": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Maximum edge jump before a smoothxg block is broken (hidden upstream; 0 is PGGB's setting).",
+      "change_when": [
+        {"value": 100, "when": "Only when the user asks for it (use their value).", "evidence": "the question"}
+      ]
+    },
+    "smoothxg_poa_length": {
+      "type": "string", "default": "700,900,1100", "risk": "silent",
+      "does": "Target lengths of the partial-order-alignment blocks, one smoothxg pass per comma-separated value. Upstream: ideally above the length of transposon repeats; base-level graph quality improves as it is set higher, especially for low-diversity pangenomes, at several GB of memory per thread.",
+      "change_when": [
+        {"value": "1000,2000,3000", "when": "Low-diversity pangenomes (human haplotypes, strains of one species) or repeat-rich genomes with transposons longer than 1 kb, where the user wants better base-level graph quality.", "evidence": "Species, divergence, the question"}
+      ]
+    },
+    "smoothxg_block_id_min": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Minimum edit-based identity for sequences to be clustered into one smoothxg block (hidden upstream).",
+      "change_when": [
+        {"value": "0.9", "when": "Only when the user asks for it (use their value).", "evidence": "the question"}
+      ]
+    },
+    "smoothxg_block_ratio_min": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Minimum smallest/largest sequence length ratio to cluster in a block (hidden upstream).",
+      "change_when": [
+        {"value": 1, "when": "Only when the user asks for it (use their value).", "evidence": "the question"}
+      ]
+    },
+    "smoothxg_pad_max_depth": {
+      "type": "integer", "default": 100, "risk": "silent",
+      "does": "Path depth above which smoothxg stops padding POA problems.",
+      "change_when": [
+        {"value": 1000, "when": "Hundreds of haplotypes and the user wants padding kept at higher depth.", "evidence": "n_haplotypes, the question"}
+      ]
+    },
+    "smoothxg_poa_padding": {
+      "type": "number", "default": 0.001, "risk": "silent",
+      "does": "Pads each end of each POA sequence by this fraction of the longest sequence in the block.",
+      "change_when": [
+        {"value": 0.01, "when": "Only when the user asks for more padding (use their value).", "evidence": "the question"}
+      ]
+    },
+    "smoothxg_poa_params": {
+      "type": "string", "default": "1,19,39,3,81,1", "risk": "silent",
+      "does": "POA scoring as match,mismatch,gap1,ext1,gap2,ext2, or a minimap2-style preset asm5, asm10, asm15 or asm20. The default equals asm5, for about 0.1% divergence; nextflow.config notes asm10 suits about 1% and asm20 about 5%.",
+      "change_when": [
+        {"value": "asm20", "when": "Genomes at about 5% divergence or more (bacterial strains, species of a genus).", "evidence": "Species, divergence"},
+        {"value": "asm10", "when": "Genomes at about 1% divergence.", "evidence": "Species, divergence"}
+      ],
+      "keep_default_when": "Very close genomes (human haplotypes, near-clonal strains)."
+    },
+    "smoothxg_write_maf": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Also writes a MAF multiple alignment of the merged POA blocks.",
+      "change_when": [
+        {"value": true, "when": "The question wants a multiple sequence alignment of the genomes (for example for phylogenetics or conservation) as well as the graph.", "evidence": "the question"}
+      ]
+    },
+    "smoothxg_consensus_prefix": {
+      "type": "string", "default": "Consensus_", "risk": "output",
+      "does": "Name prefix of the consensus paths smoothxg adds (hidden upstream).",
+      "change_when": [
+        {"value": "Cons_", "when": "Only when the user wants a different prefix, for example because a genome's own names start with Consensus_.", "evidence": "the question"}
+      ]
+    },
+    "smoothxg_keep_intermediate_files": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the intermediate graphs of each smoothxg pass (hidden upstream).",
+      "change_when": [
+        {"value": true, "when": "The user wants to inspect the graph after each smoothing pass.", "evidence": "the question"}
+      ]
+    },
+    "smoothxg_run_abpoa": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Uses abPOA instead of the default SPOA for the partial order alignments.",
+      "change_when": [
+        {"value": true, "when": "The user asks for abPOA, for example to match an earlier PGGB build.", "evidence": "the question"}
+      ]
+    },
+    "smoothxg_run_global_poa": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Runs the POA in global mode instead of the default local mode.",
+      "change_when": [
+        {"value": true, "when": "The user asks for global POA, for example to match an earlier PGGB build.", "evidence": "the question"}
+      ]
+    },
+    "vcf_spec": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Writes VCFs of the graph's variation with vg deconstruct, one per REF[:LEN] entry (comma-separated): paths whose names start with REF are the reference, the other samples and haplotypes come from the PanSN path names. With LEN above 0 the VCF is decomposed and sites with a longer maximum allele are dropped. Unset, no VCF is written. Needs PanSN names.",
+      "change_when": [
+        {"value": "GRCh38", "when": "The question asks for variants (SNPs, indels, SVs) relative to one of the genomes: use the PanSN sample prefix of that genome as the user or the A.ASM description names it. Ask which genome when the question wants variants but names no reference.", "evidence": "the question, the genome names in the A.ASM description"}
+      ]
+    },
+    "communities": {
+      "type": "boolean", "default": null, "risk": "silent",
+      "does": "Splits the input into communities from an all-versus-all approximate mapping (usually one per chromosome), builds a graph for each, then squeezes them into one graph. Upstream recommends it for whole-genome assemblies with many chromosomes; it warns to think twice when the genomes carry known rearrangements such as translocations, which the split would separate. Unset (upstream's false), one graph is built for the whole input.",
+      "change_when": [
+        {"value": true, "when": "Whole-genome assemblies of a eukaryote with several chromosomes (human, plants, animals, fungi with many chromosomes) and the question is not about translocations between chromosomes.", "evidence": "Species, genome size, the A.ASM description"}
+      ],
+      "keep_default_when": "Bacteria, viruses, organelles, a single locus or chromosome, or a question about inter-chromosomal rearrangements."
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU pangenome graph", "when": "Name the report after the study or project the assembly belongs to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

@@ -46,7 +46,8 @@ Start from every default. Change a parameter only when the digest or the questio
 reason to, and say which: quote or name the field, protocol passage or words of the question.
 A reason listed in the menu is a known one, not the only one; a different reason is fine when
 the evidence supports it. Do not change a parameter to restate its default, and do not change
-one because a value "might help" without evidence.
+one because a value "might help" without evidence. The one exception is a must_choose parameter
+whose evidence points to its default: send that value with its reason, so it counts as chosen.
 
 Read the protocol text closely: the library kit, whether only the 3' end of transcripts is
 sequenced, UMIs and where they sit in the read, spike-ins, rRNA depletion or poly(A)
@@ -189,7 +190,9 @@ def check_proposals(pipeline_key: str, parsed: dict[str, Any], raw: str = "") ->
             # The schema allows it, but the launcher only offers the template's subset.
             choice.dropped.append(f"{name}: {value!r} is not offered here (choose from {narrowed.get('allowed')})")
             continue
-        if value == spec.get("default"):
+        # Restating a default is no change, except for a must_choose parameter, where the default
+        # backed by evidence is the choice that keeps configure_run from asking.
+        if value == spec.get("default") and "must_choose" not in spec:
             continue
         choice.changes[name] = {"value": value, "reason": reason,
                                 "evidence": str(item.get("evidence") or "").strip()}

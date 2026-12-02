@@ -1,0 +1,611 @@
+{
+  "pipeline": "scdownstream",
+  "revision": "d9264b35ed88b648baf157d76bd9b261344fb585",
+  "source": "nf-core/scdownstream at the pinned dev commit d9264b35: nextflow_schema.json, nextflow.config, main.nf, workflows/scdownstream.nf, the pipeline utils subworkflow, docs/usage.md and docs/output.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them. Comma lists take bare names separated by commas, no spaces.",
+    "The input is count matrices (A.SCXP), one samplesheet row per sample: the filtered matrix, plus the raw (unfiltered) one when the record has it; a sample with only a raw matrix gets its cells called by empty_droplet_removal. No genome is used.",
+    "batch_col, label_col, condition_col and donor_col are samplesheet columns naming obs columns inside each matrix. NExtSEEK does not record them, so they are set only when the user names them; never guess. Without batch_col each sample is one batch, so integration aligns samples to each other, which also removes differences confounded with sample (one condition per sample). Say so when the question compares conditions.",
+    "Everything that needs donors, conditions or cell labels waits on those columns: pseudobulk DE (pydeseq2, edgepython, edgepython_sc), pseudobulk, decoupler and cell2cell need donor_col (the pipeline stops at start without it); pseudobulk DE also needs reference_condition; scanvi and cluster_per_label need real labels. Ask for the column names (and the reference condition) before choosing any of them.",
+    "species: configure_run fills human or mouse from the cohort's species and refuses a value that contradicts it. For any other organism the bundled cell-cycle gene lists and LIANA's ligand-receptor resource do not exist: set species, cell_cycle_scoring false and skip_liana true, or ask the user for S- and G2M-phase gene files.",
+    "Ambient RNA: soupx (the default) needs every sample's raw matrix, and configure_run refuses it otherwise; decontx works from the filtered matrix; none when the matrices were already corrected (an nf-core/scrnaseq CellBender matrix, *cellbender_filter_matrix.h5ad). Corrected counts are kept as a layer; QC, clustering, annotation and DE use them only with use_ambient_corrected_counts.",
+    "Several steps download at run time (CellTypist models, the scimilarity model, Azimuth weights, Omnipath resources for decoupler), so compute nodes need outbound HTTPS. CyteType sends each cluster's marker genes and the study description to an external web service: turn it on only when the user asks and agrees.",
+    "Every integration method gets its own neighbour graph, UMAP, clustering at every resolution and downstream analyses. That multiplies the work, which is fine on Luria: never trim methods, resolutions or analyses to save time.",
+    "The pinned commit is an unreleased development version; describe results by what it ran, not by a release's documentation."
+  ],
+  "excluded": {
+    "settings of base_adata-only runs (no samplesheet): Nessie always passes a samplesheet, and with one the pipeline ignores these": [
+      "base_embeddings", "base_label_col", "base_condition_col", "base_donor_col", "integrate_per_label",
+      "integrate_per_label_whitelist"
+    ],
+    "random seeds (fixed for reproducibility; no scientific question changes them)": [
+      "liana_subsample_seed", "cell2cell_seed", "scib_subsample_seed"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size", "monochrome_logs",
+      "version", "publish_dir_mode", "validate_params", "pipelines_testdata_base_path", "multiqc_config",
+      "multiqc_logo", "multiqc_methods_description", "custom_config_version", "custom_config_base",
+      "config_profile_name", "config_profile_description", "config_profile_contact", "config_profile_url",
+      "trace_report_suffix", "help", "help_full", "show_hidden"
+    ]
+  },
+  "params": {
+    "save_intermediates": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps intermediate files (per-step H5ADs, empty-droplet and ambient-correction outputs) in the results.",
+      "change_when": [
+        {"value": true, "when": "The user wants the per-step objects, for example to inspect QC or correction before integration.", "evidence": "the question"}
+      ]
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU single-cell analysis", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    },
+    "unify_gene_symbols": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Updates human gene symbols to current HGNC names with HUGO-unifier, so matrices made with different annotation releases share gene names. Runs only when species is human; skipped with a warning otherwise.",
+      "change_when": [
+        {"value": true, "when": "Human matrices from different sources or annotation releases (for example public data combined with in-house runs) are combined.", "evidence": "matrix sources or reference versions in the metadata"}
+      ]
+    },
+    "duplicate_var_resolution": {
+      "type": "enum", "allowed": ["mean", "sum", "max", "make_unique"], "default": "sum", "risk": "silent",
+      "does": "How expression of genes that share a symbol after unification is combined: sum (default), mean, max, or make_unique (keeps them apart with suffixes).",
+      "change_when": [
+        {"value": "make_unique", "when": "The user wants genes that share a symbol kept separate.", "evidence": "the question"}
+      ]
+    },
+    "force_obs_cols": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "obs columns kept in the merged object even when not every sample has them, comma-separated.",
+      "change_when": [
+        {"value": "tissue,treatment", "when": "The user names per-cell metadata columns present in only some matrices that they want kept (use their names).", "evidence": "the user naming the column inside the matrices (NExtSEEK does not record a matrix's obs columns)"}
+      ]
+    },
+    "aggregate_isoforms": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Strips numeric suffixes after a dot from gene names (SOD2.1 becomes SOD2) before duplicate_var_resolution combines them.",
+      "change_when": [
+        {"value": true, "when": "The matrices carry isoform- or version-suffixed gene names and the user wants them combined per gene.", "evidence": "gene names in the matrices, the question"}
+      ]
+    },
+    "species": {
+      "type": "string", "default": "human", "risk": "fails",
+      "does": "Organism of the cells: picks the bundled cell-cycle gene lists (human and mouse only), the MyGene.info taxonomy for gene-ID conversion, LIANA's ligand-receptor resource (human and mouse only), and the organism for decoupler and Tensor-cell2cell. configure_run fills human or mouse from the cohort's detected species, asks when none is detected, and refuses a value that contradicts the cohort.",
+      "change_when": [
+        {"value": "mouse", "when": "The cells are mouse (configure_run would set it too).", "evidence": "Species in the metadata"},
+        {"value": "rat", "when": "The cells are from another organism (use its MyGene.info name, for example rat or zebrafish); set cell_cycle_scoring false and skip_liana true with it.", "evidence": "Species in the metadata"}
+      ],
+      "keep_default_when": "Human cohorts. Leave it to configure_run for human and mouse."
+    },
+    "cell_cycle_scoring": {
+      "type": "boolean", "default": true, "risk": "fails",
+      "does": "Scores S and G2M phase per cell (Tirosh gene sets), which integration can use as covariates when cycling cells would otherwise split clusters. Needs species human or mouse (bundled lists), or the user's s_genes and g2m_genes files; configure_run refuses it for another species.",
+      "change_when": [
+        {"value": false, "when": "The organism is not human or mouse and the user has no S- and G2M-phase gene lists.", "evidence": "Species in the metadata"},
+        {"value": false, "when": "The question rules cell-cycle effects out and the user asks to skip it.", "evidence": "the question"}
+      ]
+    },
+    "s_genes": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "File of S-phase gene symbols (one per line), overriding the bundled list for species.",
+      "change_when": [
+        {"value": "ask", "when": "Cell-cycle scoring is wanted for an organism other than human or mouse: ask for S- and G2M-phase gene files (g2m_genes) on the cluster.", "evidence": "Species in the metadata"}
+      ]
+    },
+    "g2m_genes": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "File of G2M-phase gene symbols (one per line), overriding the bundled list for species.",
+      "change_when": [
+        {"value": "ask", "when": "Cell-cycle scoring is wanted for an organism other than human or mouse: ask for G2M- and S-phase gene files on the cluster.", "evidence": "Species in the metadata"}
+      ]
+    },
+    "mito_genes": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "File of mitochondrial gene symbols (one per line) used for the mitochondrial QC metrics. Unset, genes are found by an mt- name prefix, which fits human and mouse symbols but not organisms whose mitochondrial genes are named otherwise.",
+      "change_when": [
+        {"value": "ask", "when": "The organism's mitochondrial genes do not start with mt- (for example Drosophila mt: names) or the matrices use gene IDs: ask for a list of mitochondrial gene symbols.", "evidence": "Species in the metadata, gene names in the matrices"}
+      ]
+    },
+    "ambient_correction": {
+      "type": "enum", "allowed": ["none", "decontx", "cellbender", "soupx", "scar"], "default": "soupx", "risk": "fails",
+      "does": "Ambient RNA correction method. soupx (upstream's default) needs each sample's raw matrix and configure_run refuses it without one; decontx works from the filtered matrix alone; cellbender and scar train models (slow, GPU-friendly); none skips correction. Corrected counts are kept as the layer ambient_corrected_<method>; analyses use them only with use_ambient_corrected_counts.",
+      "change_when": [
+        {"value": "decontx", "when": "Some or all samples have only the filtered matrix (no raw matrix in the record).", "evidence": "the samples' matrix files in the metadata"},
+        {"value": "none", "when": "The matrices were already corrected upstream (an nf-core/scrnaseq CellBender matrix, *cellbender_filter_matrix.h5ad), where a second correction would double-correct.", "evidence": "matrix file names in the metadata"},
+        {"value": "cellbender", "when": "The user asks for CellBender (raw matrices needed).", "evidence": "the question"},
+        {"value": "scar", "when": "The user asks for scAR.", "evidence": "the question"}
+      ]
+    },
+    "use_ambient_corrected_counts": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Uses the ambient-corrected counts for QC, doublets, annotation, integration and DE instead of the raw counts (default false: correction is computed and kept as a layer only).",
+      "change_when": [
+        {"value": true, "when": "Ambient correction is on and the user wants the analysis on corrected counts, for example tissue with heavy ambient RNA (dissociated solid tissue, single-nucleus data) and a question about markers that ambient RNA would blur.", "evidence": "sample type and protocol text, the question"}
+      ],
+      "keep_default_when": "Upstream default: corrected counts stay available as a layer for inspection."
+    },
+    "doublet_detection": {
+      "type": "string", "default": "scdblfinder", "risk": "silent",
+      "does": "Doublet detector(s), comma-separated from solo, scrublet, doubletdetection, scdblfinder; none skips. scDblFinder (default) follows sc-best-practices. Scores are always written to obs; cells are removed only with doublet_removal.",
+      "change_when": [
+        {"value": "scdblfinder,scrublet", "when": "doublet_removal is on and the user wants two detectors to agree (set doublet_detection_threshold 2).", "evidence": "the question"},
+        {"value": "none", "when": "The matrices were already doublet-filtered upstream and the user asks to skip detection.", "evidence": "processing history in the metadata, the question"}
+      ]
+    },
+    "doublet_detection_threshold": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "How many detectors must call a cell a doublet for doublet_removal to remove it (1). Must not exceed the number of detectors.",
+      "change_when": [
+        {"value": 2, "when": "doublet_removal is on with two or more detectors and the user wants only consensus doublets removed.", "evidence": "the question"}
+      ]
+    },
+    "scdblfinder_dbr_sd": {
+      "type": "number", "default": null, "risk": "silent",
+      "does": "Uncertainty of the expected doublet rate passed to scDblFinder (dbr.sd, 0 to 1). Unset keeps scDblFinder's own default.",
+      "change_when": [
+        {"value": 1, "when": "The loading (cells per channel) is unknown or unusual, so the expected doublet rate is uncertain and the user wants scDblFinder to estimate it freely.", "evidence": "loading or chemistry in the protocol text, the question"}
+      ]
+    },
+    "doublet_removal": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Removes cells flagged as doublets before integration and clustering. False (upstream's default) keeps every cell and only scores doublets in obs for inspection.",
+      "change_when": [
+        {"value": true, "when": "The question needs doublets gone before clustering: rare populations, transitional states, or cell counts and proportions per cluster.", "evidence": "the question"}
+      ]
+    },
+    "empty_droplet_removal": {
+      "type": "enum", "allowed": ["cellbender", "emptydrops"], "default": "cellbender", "risk": "silent",
+      "does": "Calls cells in samples that have only a raw matrix: cellbender (default; trains a model per sample, uses expected_cells when given) or emptydrops (DropletUtils test against the ambient profile). Samples with a filtered matrix are not affected.",
+      "change_when": [
+        {"value": "emptydrops", "when": "Some samples have only a raw matrix and the user asks for EmptyDrops, or wants the Cell Ranger-style statistical test.", "evidence": "the samples' matrix files, the question"}
+      ]
+    },
+    "emptydrops_lower": {
+      "type": "integer", "default": 100, "risk": "silent",
+      "does": "EmptyDrops only: barcodes with at most this many UMIs define the ambient profile (100).",
+      "change_when": [
+        {"value": 200, "when": "empty_droplet_removal is emptydrops and the libraries are deep (high UMI counts per empty droplet).", "evidence": "sequencing depth in the metadata"}
+      ]
+    },
+    "emptydrops_fdr": {
+      "type": "number", "default": 0.01, "risk": "silent",
+      "does": "EmptyDrops only: FDR at or below which a barcode is kept as a cell (0.01).",
+      "change_when": [
+        {"value": 0.001, "when": "empty_droplet_removal is emptydrops and the user wants a stricter cell call.", "evidence": "the question"}
+      ]
+    },
+    "cellbender_epochs": {
+      "type": "integer", "default": 150, "risk": "silent",
+      "does": "Training epochs for CellBender, both for empty-droplet removal and for ambient_correction cellbender (150; CellBender's authors advise about 150).",
+      "change_when": [
+        {"value": 300, "when": "CellBender runs and the user asks for longer training (an earlier run's learning curve had not converged).", "evidence": "the question, an earlier run"}
+      ]
+    },
+    "integration_methods": {
+      "type": "string", "default": "scvi", "risk": "silent",
+      "does": "Integration method(s), comma-separated from scvi, scanvi, symphony, bbknn, combat, seurat, scimilarity, pca, expimap, scanorama. scvi (upstream's default) models counts and corrects batch effects between samples; scanvi also uses cell labels (label_col) and needs at least two known labels; pca alone does no batch correction; scimilarity embeds cells with a model trained on human cells, downloaded from Zenodo; symphony and scvi/scanvi can map onto a reference model. Each method gets its own clustering and downstream analyses.",
+      "change_when": [
+        {"value": "pca", "when": "All samples share one batch (one sample, or samples processed together) and the user wants no batch correction.", "evidence": "number of samples and their processing dates in the metadata"},
+        {"value": "scvi,scanvi", "when": "The user names a cell-type label column in the matrices and wants label-aware integration.", "evidence": "the user naming the column inside the matrices (NExtSEEK does not record a matrix's obs columns)"},
+        {"value": "scvi,symphony,bbknn", "when": "The user wants several integrations to compare (add scib true to benchmark them).", "evidence": "the question"}
+      ],
+      "keep_default_when": "scvi for multi-sample cohorts."
+    },
+    "feature_selection": {
+      "type": "enum", "allowed": ["hvgs", "deviance", "pearson_residuals_hvgs", "none"], "default": "deviance", "risk": "silent",
+      "does": "Gene selection before integration: deviance (default, binomial deviance via scry, about 4000 genes), hvgs (scanpy highly variable genes), pearson_residuals_hvgs, or none (all genes).",
+      "change_when": [
+        {"value": "hvgs", "when": "The user asks for highly variable genes, to match an earlier scanpy analysis.", "evidence": "the question"}
+      ]
+    },
+    "integration_n_features": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Number of genes feature selection keeps (0: automatic, 4000 for deviance and Pearson residuals; negative keeps all with hvgs or none).",
+      "change_when": [
+        {"value": 2000, "when": "The user asks for a specific number of genes (use theirs).", "evidence": "the question"}
+      ]
+    },
+    "integration_excluded_genes": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "File of gene symbols excluded from feature selection for integration (for example cell-cycle, ribosomal or sex genes that would drive the embedding).",
+      "change_when": [
+        {"value": "ask", "when": "The question needs certain genes kept out of the integration (cell-cycle genes in a proliferation study, sex genes in a mixed-sex cohort): ask for a gene list file.", "evidence": "the question"}
+      ]
+    },
+    "normalization_method": {
+      "type": "enum", "allowed": ["log1p", "scran"], "default": "scran", "risk": "silent",
+      "does": "Normalisation computed before feature selection and integration: scran (default, pooling size factors) or log1p (shifted log of counts per cell). Used by pca, bbknn, combat, scanorama and scanpy HVGs; count-model methods (scvi, scanvi) use counts.",
+      "change_when": [
+        {"value": "log1p", "when": "The user asks for shifted-log normalisation, to match an earlier analysis.", "evidence": "the question"}
+      ]
+    },
+    "symphony_reference": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "Symphony reference AnnData from an earlier de novo Symphony run; query cells are mapped onto it instead of a new Symphony integration.",
+      "change_when": [
+        {"value": "ask", "when": "integration_methods includes symphony and the user wants these cells mapped onto an existing Symphony reference: ask for the symphony_reference.h5ad path.", "evidence": "the question"}
+      ]
+    },
+    "scvi_model": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "Pre-trained scVI model (.pt); query cells are mapped into its latent space instead of training a new model.",
+      "change_when": [
+        {"value": "ask", "when": "integration_methods includes scvi and the user wants mapping onto an existing scVI model (an atlas or an earlier run): ask for the model path.", "evidence": "the question"}
+      ]
+    },
+    "scanvi_model": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "Pre-trained scANVI model (.pt); query cells are mapped and labelled with it instead of training a new model.",
+      "change_when": [
+        {"value": "ask", "when": "integration_methods includes scanvi and the user wants mapping onto an existing scANVI model: ask for the model path.", "evidence": "the question"}
+      ]
+    },
+    "scimilarity_model": {
+      "type": "path", "default": "https://zenodo.org/records/10685499/files/model_v1.1.tar.gz", "ask_only": true, "risk": "silent",
+      "does": "scimilarity model, a .tar.gz or unpacked directory; the default is the official model on Zenodo, downloaded at run time. Used only when integration_methods includes scimilarity.",
+      "change_when": [
+        {"value": "ask", "when": "integration_methods includes scimilarity and the user has a local copy of the model (or the compute nodes cannot reach Zenodo): ask for its path.", "evidence": "the question"}
+      ]
+    },
+    "expimap_gmt": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "Pathway gene sets (GMT) for expiMap; unset uses Reactome pathways.",
+      "change_when": [
+        {"value": "ask", "when": "integration_methods includes expimap and the user wants their own pathway set: ask for the GMT file.", "evidence": "the question"}
+      ]
+    },
+    "base_adata": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "Integrated H5AD from an earlier scdownstream run to extend with these samples (new cells are projected into its latent space). Needs integration_methods limited to scvi, scanvi, scimilarity and symphony, with the matching model files.",
+      "change_when": [
+        {"value": "ask", "when": "The user wants these samples added to an existing scdownstream object or atlas: ask for the base H5AD and the model files of the earlier run.", "evidence": "the question"}
+      ]
+    },
+    "clustering_resolutions": {
+      "type": "string", "default": "0.25,0.5,1.0", "risk": "output",
+      "does": "Leiden resolutions, comma-separated; higher gives finer clusters. Every resolution gets its own clustering and downstream analyses.",
+      "change_when": [
+        {"value": "0.25,0.5,1.0,2.0", "when": "The question is about subtypes or rare populations, so a finer resolution is worth having.", "evidence": "the question"},
+        {"value": "0.1,0.25,0.5", "when": "The question is about broad lineages only.", "evidence": "the question"}
+      ]
+    },
+    "neighbors_n_pcs": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Principal components used for the neighbour graph before UMAP and Leiden (scanpy's default when unset). Applies to PCA-type embeddings.",
+      "change_when": [
+        {"value": 30, "when": "integration_methods includes pca or symphony and the user wants the sc-best-practices setting.", "evidence": "the question"}
+      ]
+    },
+    "tsne": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Also computes a t-SNE embedding for each integration.",
+      "change_when": [
+        {"value": true, "when": "The user wants t-SNE plots.", "evidence": "the question"}
+      ]
+    },
+    "cluster_per_label": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Also builds a UMAP and clustering for each value of the label column. Without a label column every cell is unknown, so there is only one group.",
+      "change_when": [
+        {"value": true, "when": "The user names a cell-type label column and wants sub-clustering within each cell type.", "evidence": "the user naming the column inside the matrices (NExtSEEK does not record a matrix's obs columns)"}
+      ]
+    },
+    "cluster_global": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "Builds the global UMAP and clustering of all cells (per integration method).",
+      "change_when": [
+        {"value": false, "when": "cluster_per_label is on and the user wants only per-label clusterings.", "evidence": "the question"}
+      ]
+    },
+    "analysis_plan": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "CSV choosing which integration and resolution combinations get which downstream analyses (PAGA, LIANA, DE, per-cluster annotation, CyteType, cell2cell, decoupler). Unset, every combination gets every enabled analysis.",
+      "change_when": [
+        {"value": "ask", "when": "The user wants downstream analyses limited to particular integrations or resolutions, or different DE methods per clustering: ask for their analysis-plan CSV.", "evidence": "the question"}
+      ]
+    },
+    "celltypist_model": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "CellTypist model(s), comma-separated, matching the tissue; each labels every cell, and labels are summarised per cluster. Models are downloaded by name at run time. Upstream skips CellTypist when unset. Most models are human; a few mouse models exist.",
+      "change_when": [
+        {"value": "Immune_All_Low", "when": "The question asks for cell-type labels of immune cells (blood, PBMC, lymphoid tissue, tumour immune infiltrate) in human samples.", "evidence": "tissue and Species in the metadata, the question"},
+        {"value": "Immune_All_Low,Human_Lung_Atlas", "when": "Human lung samples and the question asks for cell-type labels.", "evidence": "tissue and Species in the metadata, the question"}
+      ]
+    },
+    "azimuth": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Annotates each cell with Pan-human Azimuth (broad, medium and fine labels and an embedding). Human only; weights downloaded from Zenodo at run time.",
+      "change_when": [
+        {"value": true, "when": "Human samples and the question asks for cell-type labels across tissues.", "evidence": "Species in the metadata, the question"}
+      ]
+    },
+    "celldex_reference": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "CSV naming celldex references (and label level and version) for SingleR annotation; references can be names (downloaded) or tar archives.",
+      "change_when": [
+        {"value": "ask", "when": "The user wants SingleR annotation against celldex references (for example HPCA or Monaco immune): ask for their reference CSV, or offer to write one if they name the references.", "evidence": "the question"}
+      ]
+    },
+    "cytetype_study_context": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Free-text study description that turns on CyteType, an LLM-based cluster annotator. It sends each cluster's marker genes and this description to an external web service (cytetype.nygen.io). Skipped when unset.",
+      "change_when": [
+        {"value": "Human PBMC from healthy donors, 10x Genomics 3 prime scRNA-seq", "when": "The user asks for LLM-based cluster annotation and agrees to send marker genes outside. Write the context from the metadata (species, tissue, chemistry), without quotes or apostrophes.", "evidence": "the question and the user's consent; Species, tissue and kit in the metadata"}
+      ]
+    },
+    "memory_scale": {
+      "type": "integer", "default": 1, "risk": "fails",
+      "does": "Multiplies every process's memory request; upstream advises raising it for large cell counts. Too low makes large steps run out of memory.",
+      "change_when": [
+        {"value": 2, "when": "Large datasets (several hundred thousand cells, or many samples).", "evidence": "cell counts in the metadata"},
+        {"value": 4, "when": "Very large datasets (around a million cells or more), or an earlier run ran out of memory.", "evidence": "cell counts in the metadata, an earlier run"}
+      ]
+    },
+    "qc_only": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Runs only QC, ambient correction, doublet scoring and per-cell annotation; no integration, clustering or downstream analyses.",
+      "change_when": [
+        {"value": true, "when": "The user wants only cleaned per-sample objects (QC) without integration.", "evidence": "the question"}
+      ]
+    },
+    "skip_liana": {
+      "type": "boolean", "default": null, "risk": "fails",
+      "does": "Skips LIANA ligand-receptor analysis. LIANA's resource exists only for human and mouse, so other species must skip it; it can also run out of memory on large datasets.",
+      "change_when": [
+        {"value": true, "when": "The organism is neither human nor mouse.", "evidence": "Species in the metadata"},
+        {"value": true, "when": "The user asks to leave cell-cell communication out.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Human or mouse cohorts: do not skip it to save time; raise memory_scale or set liana_max_cells instead."
+    },
+    "liana_n_perms": {
+      "type": "integer", "default": 1000, "risk": "silent",
+      "does": "Permutations for LIANA's specificity testing (1000). 0 turns permutation testing off, so specificity ranks are no longer permutation-based.",
+      "change_when": [
+        {"value": 0, "when": "The user accepts specificity ranks without permutation testing (for example an earlier run timed out on a very large object).", "evidence": "the question, an earlier run"}
+      ]
+    },
+    "liana_max_cells": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Caps the cells LIANA uses, subsampled stratified by cluster (and batch with liana_subsample_strategy stratified_obs_batch). Unset uses all cells.",
+      "change_when": [
+        {"value": 100000, "when": "A very large dataset where LIANA ran out of memory before; say interactions are estimated on a subsample.", "evidence": "cell counts, an earlier run"}
+      ]
+    },
+    "liana_subsample_strategy": {
+      "type": "enum", "allowed": ["none", "stratified_obs", "stratified_obs_batch"], "default": "stratified_obs", "risk": "silent",
+      "does": "How liana_max_cells subsamples: stratified_obs (by cluster, default) or stratified_obs_batch (also by batch); none falls back to stratified_obs.",
+      "change_when": [
+        {"value": "stratified_obs_batch", "when": "liana_max_cells is set and batches differ a lot in size.", "evidence": "sample sizes in the metadata"}
+      ]
+    },
+    "cell2cell": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Runs Tensor-cell2cell: LIANA per donor, then tensor factorisation of communication across donors. Needs donor_col and at least two donors; human or mouse.",
+      "change_when": [
+        {"value": true, "when": "The question compares cell-cell communication across donors or conditions, and the user names the donor column.", "evidence": "the user naming the column inside the matrices (NExtSEEK does not record a matrix's obs columns)"}
+      ]
+    },
+    "cell2cell_rank": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Tensor-cell2cell factorisation rank; estimated automatically when unset.",
+      "change_when": [
+        {"value": 6, "when": "cell2cell is on and the user names a rank (use theirs).", "evidence": "the question"}
+      ]
+    },
+    "skip_qc_report": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the Quarto QC HTML report.",
+      "change_when": [
+        {"value": true, "when": "The user asks not to have it.", "evidence": "the question"}
+      ]
+    },
+    "scib": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Benchmarks each integration with scib-metrics (batch removal against biological conservation); most useful with several integration methods and real cell labels.",
+      "change_when": [
+        {"value": true, "when": "Several integration methods are run and the user wants to know which integrates best.", "evidence": "the question"}
+      ]
+    },
+    "scib_max_cells": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Caps the cells scib-metrics uses (stratified subsample). Unset uses all.",
+      "change_when": [
+        {"value": 200000, "when": "scib is on, the dataset is very large and an earlier benchmark ran out of memory.", "evidence": "cell counts, an earlier run"}
+      ]
+    },
+    "scib_subsample_strategy": {
+      "type": "enum", "allowed": ["none", "stratified_label", "stratified_label_batch"], "default": "stratified_label_batch", "risk": "silent",
+      "does": "How scib_max_cells subsamples: stratified_label_batch (default), stratified_label; none falls back to the default.",
+      "change_when": [
+        {"value": "stratified_label", "when": "scib_max_cells is set and the user wants stratification by label only.", "evidence": "the question"}
+      ]
+    },
+    "scib_metric_profile": {
+      "type": "enum", "allowed": ["fast", "full"], "default": "fast", "risk": "output",
+      "does": "scib-metrics set: fast (default; skips isolated labels, k-means NMI/ARI and PCR comparison) or full (the standard benchmark suite, for publication-style scoring).",
+      "change_when": [
+        {"value": "full", "when": "scib is on and the user wants the full benchmark (publication).", "evidence": "the question"}
+      ]
+    },
+    "de_methods": {
+      "type": "string", "default": "wilcoxon", "risk": "silent",
+      "does": "DE engines, comma-separated: wilcoxon (default), t-test, t-test_overestim_var, logreg (scanpy cluster markers and per-condition comparisons); pydeseq2 and edgepython (pseudobulk per donor; need donor_col and reference_condition); edgepython_sc (donor-aware single-cell model; needs reference_condition). Treating cells as replicates (scanpy tests) overstates significance for condition comparisons.",
+      "change_when": [
+        {"value": "wilcoxon,pydeseq2", "when": "The question compares conditions across biological replicates, and the user names the donor and condition columns and the reference condition.", "evidence": "the user naming the column inside the matrices (NExtSEEK does not record a matrix's obs columns)"},
+        {"value": "wilcoxon,edgepython_sc", "when": "Donor-aware single-cell DE between conditions, with the condition column and reference condition named.", "evidence": "the user naming the column inside the matrices (NExtSEEK does not record a matrix's obs columns)"}
+      ]
+    },
+    "reference_condition": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "Baseline condition level for condition contrasts; required (the run stops at start without it) for pydeseq2, edgepython and edgepython_sc. Must match a level of the condition column exactly.",
+      "change_when": [
+        {"value": "control", "when": "Pseudobulk or donor-aware DE is chosen and the user names the baseline condition (use their exact level).", "evidence": "the user's answer"}
+      ]
+    },
+    "interesting_genes": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "CSV of gene symbols marked with a distinct shape on DE volcano plots.",
+      "change_when": [
+        {"value": "ask", "when": "The user wants particular genes highlighted on the volcano plots: ask for the gene list file, or the genes.", "evidence": "the question"}
+      ]
+    },
+    "prep_cellxgene": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Also writes the final object prepared for viewing in cellxgene.",
+      "change_when": [
+        {"value": true, "when": "The user wants to browse the results in cellxgene.", "evidence": "the question"}
+      ]
+    },
+    "tords": {
+      "type": "boolean", "default": null, "risk": "output",
+      "does": "Also writes the final object as an RDS SingleCellExperiment. Upstream's fallback writes the H5AD only.",
+      "change_when": [
+        {"value": true, "when": "The researcher works in R (Seurat, Bioconductor).", "evidence": "the question"}
+      ]
+    },
+    "sample_n": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Subsamples every sample to this many cells (at least 50). Cannot be combined with sample_fraction. Fewer cells lose rare populations.",
+      "change_when": [
+        {"value": 5000, "when": "The user asks for a subsampled run (for example a quick look before the full analysis).", "evidence": "the question"}
+      ],
+      "keep_default_when": "Always unless the user asks: never to save time."
+    },
+    "sample_fraction": {
+      "type": "number", "default": null, "risk": "silent",
+      "does": "Subsamples every sample to this fraction of cells. Cannot be combined with sample_n.",
+      "change_when": [
+        {"value": 0.5, "when": "The user asks for a fractional subsample.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Always unless the user asks: never to save time."
+    },
+    "scvi_n_latent": {
+      "type": "integer", "default": 30, "risk": "silent",
+      "does": "Latent dimensions of scVI/scANVI (30).",
+      "change_when": [
+        {"value": 10, "when": "Small, simple datasets and the user asks for scVI's own default.", "evidence": "the question"}
+      ]
+    },
+    "scvi_n_hidden": {
+      "type": "integer", "default": 128, "risk": "silent",
+      "does": "Hidden units per layer of scVI/scANVI (128).",
+      "change_when": [
+        {"value": 256, "when": "Very large, complex atlases and the user asks for a bigger network.", "evidence": "the question"}
+      ]
+    },
+    "scvi_n_layers": {
+      "type": "integer", "default": 2, "risk": "silent",
+      "does": "Hidden layers of scVI/scANVI (2).",
+      "change_when": [
+        {"value": 1, "when": "The user asks for scVI's own default of one layer.", "evidence": "the question"}
+      ]
+    },
+    "scvi_dispersion": {
+      "type": "enum", "allowed": ["gene", "gene-batch", "gene-label", "gene-cell"], "default": "gene", "risk": "silent",
+      "does": "scVI/scANVI dispersion: gene (default), gene-batch (per batch), gene-label, gene-cell.",
+      "change_when": [
+        {"value": "gene-batch", "when": "Batches differ strongly in technology or chemistry (for example 10x v2 and v3 mixed).", "evidence": "Sequencer, kit or chemistry in the metadata"}
+      ]
+    },
+    "scvi_gene_likelihood": {
+      "type": "enum", "allowed": ["zinb", "nb", "poisson", "normal"], "default": "zinb", "risk": "silent",
+      "does": "scVI/scANVI count distribution: zinb (default), nb, poisson, normal.",
+      "change_when": [
+        {"value": "nb", "when": "UMI data and the user prefers a negative binomial (zero inflation is usually not needed for UMI counts).", "evidence": "UMI-based chemistry in the protocol text, the question"}
+      ]
+    },
+    "scvi_max_epochs": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Maximum training epochs for scVI/scANVI; scVI's heuristic when unset.",
+      "change_when": [
+        {"value": 400, "when": "The user asks for longer training (an earlier model did not converge).", "evidence": "the question, an earlier run"}
+      ]
+    },
+    "scvi_categorical_covariates": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra categorical obs columns scVI/scANVI corrects for, comma-separated. Must exist in the merged object.",
+      "change_when": [
+        {"value": "donor", "when": "The user names an extra technical factor column to regress out (for example donor or chemistry) beyond the batch.", "evidence": "the user naming the column inside the matrices (NExtSEEK does not record a matrix's obs columns)"}
+      ]
+    },
+    "scvi_continuous_covariates": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Continuous obs columns scVI/scANVI regresses out, comma-separated. The cell-cycle scores S_score and G2M_score exist when cell_cycle_scoring is on.",
+      "change_when": [
+        {"value": "S_score,G2M_score", "when": "Cycling cells split otherwise-identical populations and the question is not about proliferation; needs cell_cycle_scoring on.", "evidence": "the question, tissue type (proliferating tissue, tumour, development)"}
+      ]
+    },
+    "scvi_use_observed_lib_size": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "scVI/scANVI use each cell's observed library size as its scaling factor (true) rather than learning it.",
+      "change_when": [
+        {"value": false, "when": "The user asks for a learned library size.", "evidence": "the question"}
+      ]
+    },
+    "pseudobulk": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Exports pseudobulk count matrices (per donor, cell type and condition) even without a pseudobulk DE method. Needs donor_col in the samplesheet; the run stops at start without it.",
+      "change_when": [
+        {"value": true, "when": "The user wants pseudobulk matrices for their own analysis and names the donor column.", "evidence": "the user naming the column inside the matrices (NExtSEEK does not record a matrix's obs columns)"}
+      ]
+    },
+    "pseudobulk_min_num_cells": {
+      "type": "integer", "default": 10, "risk": "silent",
+      "does": "Minimum cells for a pseudobulk profile to be kept (10).",
+      "change_when": [
+        {"value": 20, "when": "The user wants more robust pseudobulk profiles at the cost of dropping small groups.", "evidence": "the question"}
+      ]
+    },
+    "pseudobulk_min_total_counts": {
+      "type": "integer", "default": 1000, "risk": "silent",
+      "does": "Minimum total UMIs for a pseudobulk profile to be kept (1000).",
+      "change_when": [
+        {"value": 5000, "when": "The user wants more robust pseudobulk profiles.", "evidence": "the question"}
+      ]
+    },
+    "decoupler": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Scores pathway (PROGENy) and transcription factor (CollecTRI) activity on pseudobulk profiles, and enrichment on pseudobulk DE results. Enables pseudobulking, so needs donor_col; Omnipath resources are downloaded at run time for species.",
+      "change_when": [
+        {"value": true, "when": "The question asks about pathway or transcription factor activity, and the user names the donor column.", "evidence": "the user naming the column inside the matrices (NExtSEEK does not record a matrix's obs columns)"}
+      ]
+    },
+    "decoupler_resources": {
+      "type": "string", "default": "progeny,collectri", "risk": "output",
+      "does": "Omnipath resources decoupler scores, comma-separated: progeny (pathways), collectri (transcription factor regulons), hallmark (MSigDB Hallmark). Default progeny,collectri.",
+      "change_when": [
+        {"value": "progeny,collectri,hallmark", "when": "decoupler is on and the question also wants Hallmark gene-set activity.", "evidence": "the question"}
+      ]
+    },
+    "decoupler_network": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "Custom prior-knowledge network (TSV/CSV with source and target, optional weight; or GMT) scored in addition to decoupler_resources.",
+      "change_when": [
+        {"value": "ask", "when": "decoupler is on and the user wants their own gene sets or regulons scored: ask for the file.", "evidence": "the question"}
+      ]
+    },
+    "decoupler_method": {
+      "type": "enum", "allowed": ["ulm", "mlm", "waggr", "viper", "zscore", "aucell", "ora", "gsea"], "default": "ulm", "risk": "silent",
+      "does": "decoupler scoring method: ulm (default, univariate linear model), mlm, waggr, viper, zscore, aucell, ora, gsea.",
+      "change_when": [
+        {"value": "viper", "when": "decoupler is on and the user asks for VIPER, for example to match a published regulon analysis.", "evidence": "the question"}
+      ]
+    },
+    "decoupler_min_targets": {
+      "type": "integer", "default": 5, "risk": "silent",
+      "does": "Minimum targets a source must share with the data to be scored (5).",
+      "change_when": [
+        {"value": 10, "when": "The user wants only well-supported pathways and regulators scored.", "evidence": "the question"}
+      ]
+    }
+  }
+}

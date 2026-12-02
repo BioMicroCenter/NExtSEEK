@@ -1,0 +1,1356 @@
+{
+  "pipeline": "funcscan",
+  "revision": "4.0.0",
+  "source": "nf-core/funcscan 4.0.0 nextflow_schema.json, nextflow.config, conf/modules.config, workflows/funcscan.nf, docs/usage.md and docs/output.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them. Comma lists take bare names separated by commas, no spaces.",
+    "The input is assembled sequence, one FASTA per A.ASM sample; the pipeline predicts genes itself (Nessie's samplesheet carries no protein, GenBank or GFF column). A cohort with only reads is assembled first (mag for metagenomes, bacass for isolates).",
+    "Choose the screens from the question: run_amp_screening (antimicrobial peptides), run_arg_screening (antibiotic resistance genes), run_bgc_screening (biosynthetic gene clusters), run_cazyme_screening (carbohydrate-active enzymes). All are off by default, and configure_run refuses a run with none. Several can run together; when the question does not say which, ask.",
+    "Decide next whether each FASTA is one isolate genome or a metagenome assembly. The gene predictors (and DeepBGC's internal Prodigal) run in metagenome mode by default, which is right for metagenome assemblies and bins; for complete or near-complete isolate genomes, single-genome mode (annotation_pyrodigal_singlemode, or the prokka, bakta, prodigal and bgc_deepbgc equivalents) trains on the genome and predicts genes better.",
+    "The annotation tools and nearly all screens assume bacterial or archaeal sequence. Eukaryotic genomes (fungi included) have introns that these gene predictors cannot model; antiSMASH's fungal taxon still reads the prokaryotic gene calls. For a eukaryotic cohort, say so and ask before choosing anything.",
+    "Each tool downloads its database on first use unless a local copy is given (the *_db paths, ask_only). None is provisioned on Luria, so compute nodes need outbound HTTPS; save_db keeps the downloads for later runs. Never skip a tool to save download or compute time.",
+    "Thresholds of the screening tools (identity, coverage, probability and score cut-offs) are the tools' published defaults. Change one only when the question or the user asks for more sensitivity (novel or distant homologues, discovery) or more stringency (high-confidence hits for experiments), and say which way it moves the result."
+  ],
+  "excluded": {
+    "only one option at this revision": [
+      "taxa_classification_tool", "protein_annotation_tool"
+    ],
+    "file suffixes AMPcombi uses to find each tool's output (internal wiring; changing one breaks the summary)": [
+      "amp_ampcombi_parsetables_ampir", "amp_ampcombi_parsetables_amplify", "amp_ampcombi_parsetables_macrel",
+      "amp_ampcombi_parsetables_hmmsearch"
+    ],
+    "temporary files, compression and speed settings that do not change results": [
+      "taxa_classification_mmseqs_compressed", "taxa_classification_mmseqs_db_savetmp", "taxa_classification_mmseqs_taxonomy_savetmp",
+      "arg_fargene_savetmpfiles", "arg_rgi_savetmpfiles", "arg_rgi_split_prodigal_jobs", "arg_rgi_removetemporaryfiles",
+      "protein_annotation_interproscan_enableprecalc"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size", "monochrome_logs",
+      "version", "publish_dir_mode", "validate_params", "pipelines_testdata_base_path", "multiqc_config",
+      "multiqc_logo", "multiqc_methods_description", "custom_config_version", "custom_config_base",
+      "config_profile_name", "config_profile_description", "config_profile_contact", "config_profile_url",
+      "trace_report_suffix", "help", "help_full", "show_hidden"
+    ]
+  },
+  "params": {
+    "run_amp_screening": {
+      "type": "boolean", "default": null, "risk": "output",
+      "does": "Screens for antimicrobial peptide genes with ampir, AMPlify and Macrel (hmmsearch on request), summarised and clustered by AMPcombi against an AMP database (DRAMP by default). Off upstream.",
+      "change_when": [
+        {"value": true, "when": "The question asks about antimicrobial peptides, bacteriocins or novel small antimicrobials.", "evidence": "the question"}
+      ]
+    },
+    "run_arg_screening": {
+      "must_choose": {"unless_set": ["run_amp_screening", "run_bgc_screening", "run_cazyme_screening"], "why": "funcscan screens nothing unless at least one screen is on, and configure_run refuses such a run: set the screens the question names (resistance genes, antimicrobial peptides, biosynthetic gene clusters, CAZymes), or ask which."},
+      "type": "boolean", "default": null, "risk": "output",
+      "does": "Screens for antibiotic resistance genes with ABRicate, AMRFinderPlus, DeepARG, fARGene and RGI, summarised by hAMRonization and normalised to ARO terms by argNorm. Off upstream.",
+      "change_when": [
+        {"value": true, "when": "The question asks about antimicrobial or antibiotic resistance, the resistome or AMR surveillance.", "evidence": "the question"}
+      ]
+    },
+    "run_bgc_screening": {
+      "type": "boolean", "default": null, "risk": "output",
+      "does": "Screens for biosynthetic gene clusters with antiSMASH, DeepBGC and GECCO, summarised by comBGC. Only contigs of at least bgc_mincontiglength (3 kb) are screened. Off upstream.",
+      "change_when": [
+        {"value": true, "when": "The question asks about secondary metabolites, natural products, antibiotics production or biosynthetic potential.", "evidence": "the question"}
+      ]
+    },
+    "run_cazyme_screening": {
+      "type": "boolean", "default": null, "risk": "output",
+      "does": "Screens for carbohydrate-active enzymes with run_dbcan, plus CAZyme gene clusters and their predicted substrates from the pipeline's own gene coordinates. Off upstream.",
+      "change_when": [
+        {"value": true, "when": "The question asks about carbohydrate or polysaccharide degradation, glycan or fibre metabolism, or CAZymes.", "evidence": "the question"}
+      ]
+    },
+    "run_taxa_classification": {
+      "type": "boolean", "default": null, "risk": "output",
+      "does": "Classifies every contig taxonomically with MMseqs2 and merges the lineage into the screening summaries, replacing the plain summary tables with taxonomy-merged ones. Downloads its database (Kalamari by default).",
+      "change_when": [
+        {"value": true, "when": "The question asks which organisms the hits come from, typically for a metagenome assembly whose sources are unknown.", "evidence": "the question; metagenome assembly in the metadata"}
+      ],
+      "keep_default_when": "Isolate genomes of a known species, where the source of every hit is already known."
+    },
+    "taxa_classification_mmseqs_db": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "Local MMseqs2-formatted database with taxonomy for contig classification; takes precedence over taxa_classification_mmseqs_db_id. Unset, the database named there is downloaded.",
+      "change_when": [
+        {"value": "ask", "when": "run_taxa_classification is on and the user has a local MMseqs2 database (for example GTDB) they want used: ask for its directory on the cluster.", "evidence": "the question, or the user saying they have a local copy"}
+      ]
+    },
+    "taxa_classification_mmseqs_db_id": {
+      "type": "string", "default": "Kalamari", "risk": "silent",
+      "does": "Name of the MMseqs2 ready-made database to download for contig taxonomy (only ones with taxonomy files). Kalamari is a small curated set of bacterial and other reference genomes aimed at known pathogens and common organisms; contigs from organisms outside it get coarse or no assignments.",
+      "change_when": [
+        {"value": "GTDB", "when": "run_taxa_classification is on and the samples are environmental or otherwise diverse metagenomes, where a comprehensive bacterial and archaeal taxonomy is needed. It is much larger (the docs advise more memory and time for MMSEQS_TAXONOMY).", "evidence": "sample source (soil, water, gut and so on) in the metadata, the question"}
+      ]
+    },
+    "taxa_classification_mmseqs_taxonomy_searchtype": {
+      "type": "integer", "default": 2, "risk": "silent",
+      "does": "MMseqs2 alignment type: 0 automatic, 1 amino acid, 2 translated (contigs translated and searched against a protein database; the default), 3 nucleotide, 4 translated nucleotide. Must match the database: a nucleotide database (SILVA) needs 3.",
+      "change_when": [
+        {"value": 3, "when": "The user's or chosen database is nucleotide-based (for example SILVA).", "evidence": "the database named by the user"}
+      ]
+    },
+    "taxa_classification_mmseqs_taxonomy_lcaranks": {
+      "type": "string", "default": "kingdom,phylum,class,order,family,genus,species", "risk": "output",
+      "does": "Taxonomic ranks written in the lineage column of the taxonomy table.",
+      "change_when": [
+        {"value": "superkingdom,phylum,class,order,family,genus,species", "when": "The user wants the superkingdom (domain) rank in the table as well.", "evidence": "the question"}
+      ]
+    },
+    "taxa_classification_mmseqs_taxonomy_taxlineage": {
+      "type": "integer", "default": 1, "risk": "output",
+      "does": "Lineage column in the taxonomy table: 0 none, 1 full lineage names (default), 2 NCBI taxonomy IDs.",
+      "change_when": [
+        {"value": 2, "when": "The user wants taxonomy IDs to join with other tables.", "evidence": "the question"}
+      ]
+    },
+    "taxa_classification_mmseqs_taxonomy_sensitivity": {
+      "type": "number", "default": 5, "risk": "silent",
+      "does": "MMseqs2 search sensitivity (-s): about 1 is very fast, 7 very sensitive; 5 is the default. Higher finds more distant matches and assigns more contigs.",
+      "change_when": [
+        {"value": 7, "when": "Divergent or poorly characterised communities where many contigs stay unclassified, and the user wants more of them assigned.", "evidence": "the question, sample source"}
+      ]
+    },
+    "taxa_classification_mmseqs_taxonomy_orffilters": {
+      "type": "number", "default": 2, "risk": "silent",
+      "does": "Sensitivity of MMseqs2's ORF prefilter before taxonomy assignment (--orf-filter-s); higher keeps more ORFs.",
+      "change_when": [
+        {"value": 4, "when": "The user asks for a more sensitive taxonomy search together with a higher sensitivity.", "evidence": "the question"}
+      ]
+    },
+    "taxa_classification_mmseqs_taxonomy_lcamode": {
+      "type": "integer", "default": 3, "risk": "silent",
+      "does": "How MMseqs2 picks the lowest common ancestor: 1 single-search LCA, 3 approximate 2bLCA (default, recommended by MMseqs2), 4 top hit.",
+      "change_when": [
+        {"value": 4, "when": "The user explicitly wants top-hit assignment (more specific but less robust labels).", "evidence": "the question"}
+      ]
+    },
+    "taxa_classification_mmseqs_taxonomy_votemode": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "Weights for the taxonomy vote across a contig's ORFs: 0 uniform, 1 minus log E-value (default), 2 alignment score.",
+      "change_when": [
+        {"value": 0, "when": "The user asks for uniform weighting.", "evidence": "the question"}
+      ]
+    },
+    "annotation_tool": {
+      "type": "enum", "allowed": ["prodigal", "pyrodigal", "prokka", "bakta"], "default": "pyrodigal", "risk": "silent",
+      "does": "Gene prediction the screens read. pyrodigal (the release default) predicts genes only, fast. prokka and bakta also name each gene's product, for a question that wants annotated genes; bakta is bacteria-only and downloads its database (full by default, about 33 GB) unless one is given. prodigal is switched to pyrodigal by the pipeline when AMP or BGC screening runs (its GenBank output breaks AMPcombi, antiSMASH, DeepBGC and GECCO). The docs advise against prokka with antiSMASH: a known Prokka GenBank bug can crash antiSMASH.",
+      "change_when": [
+        {"value": "bakta", "when": "The question wants annotated gene products (for example to register Genome Annotation rows) and the genomes are bacterial.", "evidence": "the question, Species or organism of the assembled genomes in the metadata"},
+        {"value": "prokka", "when": "The question wants annotated gene products, the genomes are archaeal or viral (or bakta is unwanted), and BGC screening is off.", "evidence": "the question, Species or organism of the assembled genomes in the metadata"}
+      ],
+      "keep_default_when": "Screening only, or BGC screening with antiSMASH (prokka can crash it)."
+    },
+    "save_annotations": {
+      "type": "boolean", "default": null, "risk": "output",
+      "does": "Keeps the predicted genes (GBK, GFF, proteins) in the results. The screening summaries come back either way.",
+      "change_when": [
+        {"value": true, "when": "The question wants the gene annotations themselves, or wants them registered in NExtSEEK as Genome Annotation rows.", "evidence": "the question"}
+      ]
+    },
+    "annotation_bakta_db": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "Local Bakta database (full or light). Unset and annotation_tool bakta, the pipeline downloads it (annotation_bakta_db_downloadtype).",
+      "change_when": [
+        {"value": "ask", "when": "annotation_tool is bakta and the user has a local Bakta database: ask for its directory on the cluster.", "evidence": "the question, or the user saying they have a local copy"}
+      ]
+    },
+    "annotation_bakta_db_downloadtype": {
+      "type": "enum", "allowed": ["full", "light", null], "default": null, "risk": "silent",
+      "does": "Which Bakta database is downloaded when annotation_tool is bakta and no local one is given: full (the release default, about 33 GB, richest annotation, including UPS/IPS lookups) or light (about 1.3 GB, fewer genes get specific names).",
+      "change_when": [
+        {"value": "light", "when": "annotation_tool is bakta and the user accepts a less complete annotation, or asks for the light database.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The full database is the documented recommendation; do not pick light to save download time."
+    },
+    "annotation_bakta_singlemode": {
+      "type": "boolean", "default": null, "risk": "silent",
+      "does": "Bakta's genome mode instead of the --meta mode the pipeline uses by default (meta mode suits fragmented metagenome assemblies).",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is bakta and each FASTA is one isolate genome.", "evidence": "assembly type in the metadata: an isolate genome (from bacass or genomeassembler, one organism per FASTA) rather than a metagenome assembly or bins (mag)"}
+      ]
+    },
+    "annotation_bakta_mincontiglen": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "Minimum contig length Bakta annotates (default 1: all). With annotation_bakta_compliant Bakta forces 200.",
+      "change_when": [
+        {"value": 200, "when": "annotation_tool is bakta and the annotations are for submission to INSDC, or the user wants very short contigs ignored.", "evidence": "the question"}
+      ]
+    },
+    "annotation_bakta_translationtable": {
+      "type": "integer", "default": 11, "risk": "silent",
+      "does": "Genetic code for Bakta (11, the bacterial and archaeal code, by default). A wrong code mistranslates genes that use reassigned codons.",
+      "change_when": [
+        {"value": 4, "when": "annotation_tool is bakta and the genomes are Mycoplasma, Spiroplasma or other Mollicutes (UGA codes tryptophan).", "evidence": "Species or organism of the assembled genomes in the metadata"}
+      ]
+    },
+    "annotation_bakta_gram": {
+      "type": "enum", "allowed": ["+", "-", "?"], "default": "?", "risk": "silent",
+      "does": "Gram type for Bakta's signal peptide prediction: + positive, - negative, ? unknown (default; no Gram-specific prediction).",
+      "change_when": [
+        {"value": "+", "when": "annotation_tool is bakta and every genome is a Gram-positive species (for example Staphylococcus, Streptococcus, Bacillus, Enterococcus).", "evidence": "Species or organism of the assembled genomes in the metadata"},
+        {"value": "-", "when": "annotation_tool is bakta and every genome is a Gram-negative species (for example Escherichia, Klebsiella, Pseudomonas, Salmonella).", "evidence": "Species or organism of the assembled genomes in the metadata"}
+      ],
+      "keep_default_when": "Mixed or unknown organisms, including every metagenome."
+    },
+    "annotation_bakta_complete": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Tells Bakta that every contig is a complete replicon (closed chromosome or plasmid), which changes how it treats contig ends and topology.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is bakta and the assemblies are closed, circularised genomes (typically long-read or hybrid assemblies reported as complete).", "evidence": "assembly method and completeness in the metadata"}
+      ],
+      "keep_default_when": "Draft or short-read assemblies and every metagenome."
+    },
+    "annotation_bakta_renamecontigheaders": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Lets Bakta rewrite contig names; by default the pipeline keeps the original names (--keep-contig-headers), so hits can be matched to the input contigs.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is bakta and the user wants Bakta's standardised contig names.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Keep the original names unless asked: renamed contigs no longer match the input FASTA or other tools' output."
+    },
+    "annotation_bakta_compliant": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Cleans Bakta's annotation to GenBank/ENA/DDBJ conventions (hypothetical products for weakly supported CDS) and forces a 200 bp minimum contig length.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is bakta and the annotations are for submission to INSDC.", "evidence": "the question"}
+      ]
+    },
+    "annotation_bakta_trna": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Bakta also annotates tRNA genes (tRNAscan-SE); the pipeline skips them by default because the screens read only protein-coding genes.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is bakta and the user wants a full genome annotation (save_annotations) that includes these features.", "evidence": "the question"}
+      ]
+    },
+    "annotation_bakta_tmrna": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Bakta also annotates tmRNA genes (Aragorn); the pipeline skips them by default because the screens read only protein-coding genes.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is bakta and the user wants a full genome annotation (save_annotations) that includes these features.", "evidence": "the question"}
+      ]
+    },
+    "annotation_bakta_rrna": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Bakta also annotates rRNA genes (Infernal against Rfam); the pipeline skips them by default because the screens read only protein-coding genes.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is bakta and the user wants a full genome annotation (save_annotations) that includes these features.", "evidence": "the question"}
+      ]
+    },
+    "annotation_bakta_ncrna": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Bakta also annotates ncRNA genes (Infernal against Rfam); the pipeline skips them by default because the screens read only protein-coding genes.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is bakta and the user wants a full genome annotation (save_annotations) that includes these features.", "evidence": "the question"}
+      ]
+    },
+    "annotation_bakta_ncrnaregion": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Bakta also annotates ncRNA cis-regulatory regions such as riboswitches (Infernal against Rfam); the pipeline skips them by default because the screens read only protein-coding genes.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is bakta and the user wants a full genome annotation (save_annotations) that includes these features.", "evidence": "the question"}
+      ]
+    },
+    "annotation_bakta_crispr": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Bakta also annotates CRISPR arrays (PILER-CR); the pipeline skips them by default because the screens read only protein-coding genes.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is bakta and the user wants a full genome annotation (save_annotations) that includes these features.", "evidence": "the question"}
+      ]
+    },
+    "annotation_bakta_pseudo": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Bakta also annotates pseudogenes; the pipeline skips them by default because the screens read only protein-coding genes.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is bakta and the user wants a full genome annotation (save_annotations) that includes these features.", "evidence": "the question"}
+      ]
+    },
+    "annotation_bakta_gap": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Bakta also annotates genes in assembly gaps; the pipeline skips them by default because the screens read only protein-coding genes.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is bakta and the user wants a full genome annotation (save_annotations) that includes these features.", "evidence": "the question"}
+      ]
+    },
+    "annotation_bakta_ori": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Bakta also annotates oriC and oriT origins; the pipeline skips them by default because the screens read only protein-coding genes.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is bakta and the user wants a full genome annotation (save_annotations) that includes these features.", "evidence": "the question"}
+      ]
+    },
+    "annotation_bakta_activate_plot": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Bakta also draws circular genome plots (can need a lot of memory).",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is bakta and the user wants genome plots, typically for closed isolate genomes.", "evidence": "the question"}
+      ]
+    },
+    "annotation_bakta_skipcds": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips Bakta's protein-coding gene prediction. The screens read those genes, so they would find nothing.",
+      "change_when": [],
+      "keep_default_when": "Always: every screen needs the predicted proteins."
+    },
+    "annotation_bakta_skipsorf": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips Bakta's prediction of small ORFs (under 30 amino acids); by default they are predicted and kept when they match a named protein. Antimicrobial peptides are often this short.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is bakta and the user asks to drop small ORFs.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Keep small ORFs, especially with AMP screening."
+    },
+    "annotation_bakta_hmms": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "HMMER-format file of trusted HMMs Bakta uses to annotate CDS (trusted cut-offs, E-value at most 1e-6).",
+      "change_when": [
+        {"value": "ask", "when": "annotation_tool is bakta and the user wants their own protein family HMMs used for naming genes: ask for the file on the cluster.", "evidence": "the question, or the user saying they have a local copy"}
+      ]
+    },
+    "annotation_prokka_singlemode": {
+      "type": "boolean", "default": null, "risk": "silent",
+      "does": "Prokka's genome mode instead of the --metagenome mode the pipeline uses by default.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is prokka and each FASTA is one isolate genome.", "evidence": "assembly type in the metadata: an isolate genome (from bacass or genomeassembler, one organism per FASTA) rather than a metagenome assembly or bins (mag)"}
+      ]
+    },
+    "annotation_prokka_rawproduct": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps Prokka's raw product names instead of cleaning them to GenBank conventions (vague names become hypothetical protein).",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is prokka and the user wants the uncleaned product names.", "evidence": "the question"}
+      ]
+    },
+    "annotation_prokka_kingdom": {
+      "type": "enum", "allowed": ["Archaea", "Bacteria", "Mitochondria", "Viruses"], "default": "Bacteria", "risk": "silent",
+      "does": "Kingdom Prokka annotates for (its gene and RNA models follow it). Prokka cannot annotate eukaryotes. The pipeline always passes annotation_prokka_gcode too, so change both together.",
+      "change_when": [
+        {"value": "Archaea", "when": "annotation_tool is prokka and the genomes are archaeal.", "evidence": "Species or organism of the assembled genomes in the metadata"},
+        {"value": "Viruses", "when": "annotation_tool is prokka and the sequences are viral genomes; set annotation_prokka_gcode 1 with it.", "evidence": "Species or organism of the assembled genomes in the metadata"}
+      ]
+    },
+    "annotation_prokka_gcode": {
+      "type": "integer", "default": 11, "risk": "silent",
+      "does": "Genetic code Prokka translates with (11 by default). The pipeline passes it explicitly, so it overrides the code Prokka would pick for a kingdom.",
+      "change_when": [
+        {"value": 4, "when": "annotation_tool is prokka and the genomes are Mycoplasma, Spiroplasma or other Mollicutes.", "evidence": "Species or organism of the assembled genomes in the metadata"},
+        {"value": 1, "when": "annotation_tool is prokka with kingdom Viruses (standard code).", "evidence": "Species or organism of the assembled genomes in the metadata"}
+      ]
+    },
+    "annotation_prokka_mincontiglen": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "Minimum contig length Prokka annotates (default 1: all; NCBI submissions need 200, which annotation_prokka_compliant sets).",
+      "change_when": [
+        {"value": 200, "when": "annotation_tool is prokka and the user wants very short contigs ignored.", "evidence": "the question"}
+      ]
+    },
+    "annotation_prokka_evalue": {
+      "type": "number", "default": 1e-06, "risk": "silent",
+      "does": "Maximum E-value for Prokka's similarity searches when naming genes (1e-06).",
+      "change_when": [
+        {"value": 1e-09, "when": "annotation_tool is prokka and the user wants stricter product assignments.", "evidence": "the question"}
+      ]
+    },
+    "annotation_prokka_coverage": {
+      "type": "integer", "default": 80, "risk": "silent",
+      "does": "Minimum percent coverage of a reference protein for Prokka to transfer its name (80).",
+      "change_when": [
+        {"value": 90, "when": "annotation_tool is prokka and the user wants stricter product assignments.", "evidence": "the question"}
+      ]
+    },
+    "annotation_prokka_cdsrnaolap": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Allows Prokka's CDS predictions to overlap RNA features (by default overlapping CDS are removed).",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is prokka and the user asks to keep CDS that overlap RNA genes.", "evidence": "the question"}
+      ]
+    },
+    "annotation_prokka_rnammer": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Uses RNAmmer instead of Barrnap for Prokka's rRNA prediction.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is prokka and the user asks for RNAmmer.", "evidence": "the question"}
+      ]
+    },
+    "annotation_prokka_compliant": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "Forces GenBank/ENA/DDBJ compliance in Prokka (adds gene features and a 200 bp minimum contig length). On by default.",
+      "change_when": [
+        {"value": false, "when": "annotation_tool is prokka and the user wants contigs under 200 bp annotated too.", "evidence": "the question"}
+      ]
+    },
+    "annotation_prokka_addgenes": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Adds a gene feature for every CDS in Prokka's output.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is prokka and the user wants gene features alongside the CDS.", "evidence": "the question"}
+      ]
+    },
+    "annotation_prokka_retaincontigheaders": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the original contig names in Prokka's output; by default the pipeline sets locus tag PROKKA and centre CENTER, so Prokka renames contigs.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is prokka and hits must be matched back to the input contig names.", "evidence": "the question"}
+      ]
+    },
+    "annotation_prodigal_singlemode": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Prodigal single-genome mode (-p single) instead of the metagenome mode the pipeline uses by default. Single mode trains on the sequence and needs at least 20 kb of it.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is prodigal and each FASTA is one isolate genome.", "evidence": "assembly type in the metadata: an isolate genome (from bacass or genomeassembler, one organism per FASTA) rather than a metagenome assembly or bins (mag)"}
+      ]
+    },
+    "annotation_prodigal_closed": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Prodigal does not predict partial genes running off contig ends. Only right when no sequence end falls inside a gene; use with single mode.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is prodigal, single mode, and the user confirms the sequences are closed replicons.", "evidence": "the question, assembly completeness"}
+      ]
+    },
+    "annotation_prodigal_transtable": {
+      "type": "integer", "default": 11, "risk": "silent",
+      "does": "Genetic code for Prodigal (11).",
+      "change_when": [
+        {"value": 4, "when": "annotation_tool is prodigal and the genomes are Mycoplasma, Spiroplasma or other Mollicutes.", "evidence": "Species or organism of the assembled genomes in the metadata"}
+      ]
+    },
+    "annotation_prodigal_forcenonsd": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Prodigal scans for ribosome-binding motifs in full instead of using its Shine-Dalgarno finder.",
+      "change_when": [
+        {"value": true, "when": "annotation_tool is prodigal in single mode and the organism is known not to use Shine-Dalgarno sites, or the user asks.", "evidence": "Species or organism of the assembled genomes in the metadata, the question"}
+      ]
+    },
+    "annotation_pyrodigal_singlemode": {
+      "type": "boolean", "default": null, "risk": "silent",
+      "does": "Pyrodigal single-genome mode instead of the metagenome mode the pipeline uses by default. Single mode trains on the sequence and needs at least 20 kb of it; it predicts genes better on an isolate genome.",
+      "change_when": [
+        {"value": true, "when": "Each FASTA is one isolate genome.", "evidence": "assembly type in the metadata: an isolate genome (from bacass or genomeassembler, one organism per FASTA) rather than a metagenome assembly or bins (mag)"}
+      ],
+      "keep_default_when": "Metagenome assemblies and bins (mag), where meta mode is right."
+    },
+    "annotation_pyrodigal_closed": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Pyrodigal does not predict partial genes running off contig ends. Only right when no sequence end falls inside a gene; use with single mode.",
+      "change_when": [
+        {"value": true, "when": "Single mode and the user confirms the sequences are closed replicons.", "evidence": "the question, assembly completeness"}
+      ]
+    },
+    "annotation_pyrodigal_transtable": {
+      "type": "integer", "default": 11, "risk": "silent",
+      "does": "Genetic code for Pyrodigal (11, the bacterial and archaeal code). A wrong code truncates or mistranslates genes that use reassigned codons.",
+      "change_when": [
+        {"value": 4, "when": "The genomes are Mycoplasma, Spiroplasma or other Mollicutes (UGA codes tryptophan).", "evidence": "Species or organism of the assembled genomes in the metadata"}
+      ]
+    },
+    "annotation_pyrodigal_forcenonsd": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Pyrodigal scans for ribosome-binding motifs in full instead of using its Shine-Dalgarno finder.",
+      "change_when": [
+        {"value": true, "when": "Single mode and the organism is known not to use Shine-Dalgarno sites, or the user asks.", "evidence": "Species or organism of the assembled genomes in the metadata, the question"}
+      ]
+    },
+    "annotation_pyrodigal_usespecialstopcharacter": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Pyrodigal ends protein sequences with * at the stop codon. AMPlify cannot read sequences containing *, so AMP screening breaks.",
+      "change_when": [
+        {"value": true, "when": "AMP screening is off and the user wants stop codons marked in the protein FASTA.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Always when run_amp_screening is on."
+    },
+    "run_protein_annotation": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Annotates every predicted protein with InterProScan (protein families and domains), and AMPcombi adds those classifications to the AMP summaries. Downloads the InterPro database (about 5.5 GB) unless one is given.",
+      "change_when": [
+        {"value": true, "when": "The question wants protein family or domain context for the hits (what the genes around an AMP or resistance gene do), or the user asks for InterPro annotation.", "evidence": "the question"}
+      ]
+    },
+    "protein_annotation_interproscan_db_url": {
+      "type": "string", "default": "https://ftp.ebi.ac.uk/pub/software/unix/iprscan/5/5.72-103.0/interproscan-5.72-103.0-64-bit.tar.gz", "risk": "silent",
+      "does": "URL of the InterProScan release the pipeline downloads (5.72-103.0 at this revision).",
+      "change_when": [],
+      "keep_default_when": "Keep unless the user names a newer InterProScan release URL they want downloaded instead."
+    },
+    "protein_annotation_interproscan_db": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "Local, unpacked InterProScan installation with its data. Unset, the release at protein_annotation_interproscan_db_url is downloaded.",
+      "change_when": [
+        {"value": "ask", "when": "run_protein_annotation is on and the user has a local InterProScan copy: ask for its directory on the cluster.", "evidence": "the question, or the user saying they have a local copy"}
+      ]
+    },
+    "protein_annotation_interproscan_applications": {
+      "type": "string", "default": "PANTHER,ProSiteProfiles,ProSitePatterns,Pfam", "risk": "output",
+      "does": "InterPro member databases searched, comma-separated (default PANTHER,ProSiteProfiles,ProSitePatterns,Pfam). The docs warn that other applications may not be merged correctly into AMPcombi.",
+      "change_when": [
+        {"value": "PANTHER,ProSiteProfiles,ProSitePatterns,Pfam,TIGRFAM", "when": "The user wants TIGRFAM families as well (useful for prokaryotic functional roles).", "evidence": "the question"}
+      ]
+    },
+    "save_db": {
+      "type": "boolean", "default": null, "risk": "output",
+      "does": "Copies the databases this run downloads (AMRFinderPlus, antiSMASH, Bakta, CARD, DeepARG, DeepBGC, InterProScan, MMseqs2, AMPcombi, dbCAN, BiG-SLiCE) into the results.",
+      "change_when": [
+        {"value": true, "when": "The user wants to reuse the downloaded databases in later runs instead of downloading them again.", "evidence": "the question"}
+      ]
+    },
+    "amp_skip_amplify": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips AMPlify (deep-learning AMP prediction) in AMP screening; fewer tools means fewer and less corroborated AMP calls.",
+      "change_when": [
+        {"value": true, "when": "The user asks to leave AMPlify out.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Run every AMP tool unless the user asks otherwise; the docs advise more than one AMP tool."
+    },
+    "amp_skip_ampir": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips ampir (SVM-based AMP prediction) in AMP screening.",
+      "change_when": [
+        {"value": true, "when": "The user asks to leave ampir out.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Run every AMP tool unless the user asks otherwise."
+    },
+    "amp_skip_macrel": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips Macrel (AMP prediction designed for metagenomes) in AMP screening.",
+      "change_when": [
+        {"value": true, "when": "The user asks to leave Macrel out.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Run every AMP tool unless the user asks otherwise."
+    },
+    "amp_ampir_model": {
+      "type": "enum", "allowed": ["precursor", "mature"], "default": "precursor", "risk": "silent",
+      "does": "ampir model: precursor (default) for full predicted proteins from gene models; mature for already-cleaved mature peptide sequences.",
+      "change_when": [],
+      "keep_default_when": "Always here: funcscan feeds ampir predicted full-length proteins, which the precursor model is for."
+    },
+    "amp_ampir_minlength": {
+      "type": "integer", "default": 10, "risk": "silent",
+      "does": "Minimum protein length (amino acids) ampir evaluates (10).",
+      "change_when": [
+        {"value": 20, "when": "The user wants very short peptides excluded from ampir's calls.", "evidence": "the question"}
+      ]
+    },
+    "amp_run_hmmsearch": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Adds hmmsearch with the user's AMP HMM models to AMP screening. Off by default because the HMMs must come from the user (amp_hmmsearch_models).",
+      "change_when": [
+        {"value": true, "when": "The user wants specific AMP families searched with their own HMMs, and gives the files.", "evidence": "the question"}
+      ]
+    },
+    "amp_hmmsearch_models": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "HMM file(s) (.hmm) of AMP families hmmsearch searches with; a directory glob such as a path ending in *.hmm is allowed. Needed when amp_run_hmmsearch is on.",
+      "change_when": [
+        {"value": "ask", "when": "amp_run_hmmsearch is on: ask for the path to the HMM files on the cluster.", "evidence": "the question, or the user saying they have a local copy"}
+      ]
+    },
+    "amp_hmmsearch_savealignments": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps a multiple alignment of all significant hits from the AMP hmmsearch.",
+      "change_when": [
+        {"value": true, "when": "amp_run_hmmsearch is on and the user wants these files.", "evidence": "the question"}
+      ]
+    },
+    "amp_hmmsearch_savetargets": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps a per-target hit table from the AMP hmmsearch.",
+      "change_when": [
+        {"value": true, "when": "amp_run_hmmsearch is on and the user wants these files.", "evidence": "the question"}
+      ]
+    },
+    "amp_hmmsearch_savedomains": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps a per-domain hit table from the AMP hmmsearch.",
+      "change_when": [
+        {"value": true, "when": "amp_run_hmmsearch is on and the user wants these files.", "evidence": "the question"}
+      ]
+    },
+    "amp_ampcombi_db_id": {
+      "type": "enum", "allowed": ["DRAMP", "APD", "UniRef100"], "default": "DRAMP", "risk": "silent",
+      "does": "Reference AMP database AMPcombi aligns hits to for classification: DRAMP (default, general AMPs), APD (experimentally validated AMPs only) or UniRef100 (broad protein reference, much larger).",
+      "change_when": [
+        {"value": "APD", "when": "The question wants hits classified only against experimentally validated AMPs.", "evidence": "the question"},
+        {"value": "UniRef100", "when": "The user wants hits compared with all known proteins, not just AMP databases.", "evidence": "the question"}
+      ]
+    },
+    "amp_ampcombi_db": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "Local AMPcombi reference database folder (FASTA plus table, optionally an mmseqs2 directory). Unset, the database named by amp_ampcombi_db_id is downloaded.",
+      "change_when": [
+        {"value": "ask", "when": "run_amp_screening is on and the user has a custom or pre-downloaded AMP reference database: ask for its folder on the cluster.", "evidence": "the question, or the user saying they have a local copy"}
+      ]
+    },
+    "amp_ampcombi_parsetables_cutoff": {
+      "type": "number", "default": 0.6, "risk": "silent",
+      "does": "Prediction-score cut-off for all AMP tools except hmmsearch: scores below it are set to 0 in AMPcombi's summary (0.6).",
+      "change_when": [
+        {"value": 0.4, "when": "The question is discovery of novel or distant AMPs, or an earlier run found no AMP hits; say more false positives are expected.", "evidence": "the question, an earlier run"},
+        {"value": 0.8, "when": "The user wants only high-confidence AMP candidates (for example for synthesis and testing).", "evidence": "the question"}
+      ]
+    },
+    "amp_ampcombi_parsetables_aalength": {
+      "type": "integer", "default": 120, "risk": "silent",
+      "does": "Maximum length in amino acids of an AMP hit kept in AMPcombi's summary (120); longer predicted peptides are removed (the schema text says shorter, but AMPcombi's --aminoacid_length is a maximum).",
+      "change_when": [
+        {"value": 200, "when": "The question includes larger antimicrobial proteins such as bacteriocins or lysins.", "evidence": "the question"}
+      ]
+    },
+    "amp_ampcombi_parsetables_dbevalue": {
+      "type": "number", "default": 5, "risk": "silent",
+      "does": "E-value above which AMPcombi drops a hit's database classification (not the hit) (5).",
+      "change_when": [
+        {"value": 0.001, "when": "The user wants database classifications only for close matches.", "evidence": "the question"}
+      ]
+    },
+    "amp_ampcombi_parsetables_hmmevalue": {
+      "type": "number", "default": 0.06, "risk": "silent",
+      "does": "E-value cut-off for hmmsearch AMP hits in AMPcombi's summary (0.06).",
+      "change_when": [
+        {"value": 0.001, "when": "amp_run_hmmsearch is on and the user wants stricter HMM hits.", "evidence": "the question"}
+      ]
+    },
+    "amp_ampcombi_parsetables_windowstopcodon": {
+      "type": "integer", "default": 60, "risk": "output",
+      "does": "Codons upstream and downstream of an AMP hit AMPcombi searches for a stop codon (60).",
+      "change_when": [
+        {"value": 30, "when": "The user asks for a narrower stop-codon window.", "evidence": "the question"}
+      ]
+    },
+    "amp_ampcombi_parsetables_windowtransport": {
+      "type": "integer", "default": 11, "risk": "output",
+      "does": "Number of CDSs upstream and downstream of an AMP hit AMPcombi searches for a transporter gene (11).",
+      "change_when": [
+        {"value": 5, "when": "The user asks for a narrower transporter window.", "evidence": "the question"}
+      ]
+    },
+    "amp_ampcombi_parsetables_removehitswostopcodons": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Removes AMP hits with no stop codon found in the window up- and downstream (likely fragments). The docs recommend it when results are used experimentally.",
+      "change_when": [
+        {"value": true, "when": "The AMP candidates are meant for experimental follow-up (synthesis, cloning, testing).", "evidence": "the question"}
+      ]
+    },
+    "amp_ampcombi_cluster_covmode": {
+      "type": "number", "default": 0, "risk": "silent",
+      "does": "MMseqs2 coverage mode for clustering AMP hits (0: coverage of query and target).",
+      "change_when": [
+        {"value": 1, "when": "The user asks for target-coverage clustering.", "evidence": "the question"}
+      ]
+    },
+    "amp_ampcombi_cluster_sensitivity": {
+      "type": "number", "default": 4, "risk": "silent",
+      "does": "MMseqs2 sensitivity for clustering AMP hits (4).",
+      "change_when": [
+        {"value": 7, "when": "The user wants more sensitive grouping of distant AMP variants.", "evidence": "the question"}
+      ]
+    },
+    "amp_ampcombi_cluster_minmembers": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Clusters with this many AMP hits or fewer are removed (0 keeps all).",
+      "change_when": [
+        {"value": 1, "when": "The user wants only AMP families seen more than once.", "evidence": "the question"}
+      ]
+    },
+    "amp_ampcombi_cluster_mode": {
+      "type": "number", "default": 1, "risk": "silent",
+      "does": "MMseqs2 clustering mode for AMP hits (1: connected component).",
+      "change_when": [
+        {"value": 0, "when": "The user asks for set-cover (greedy) clustering.", "evidence": "the question"}
+      ]
+    },
+    "amp_ampcombi_cluster_coverage": {
+      "type": "number", "default": 0.8, "risk": "silent",
+      "does": "Minimum alignment coverage for two AMP hits to cluster (0.8).",
+      "change_when": [
+        {"value": 0.9, "when": "The user wants tighter AMP clusters.", "evidence": "the question"}
+      ]
+    },
+    "amp_ampcombi_cluster_seqid": {
+      "type": "number", "default": 0.4, "risk": "silent",
+      "does": "Minimum sequence identity for two AMP hits to cluster (0.4).",
+      "change_when": [
+        {"value": 0.7, "when": "The user wants clusters of close AMP variants only.", "evidence": "the question"}
+      ]
+    },
+    "amp_ampcombi_cluster_keepsingletons": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps AMP hits that form single-member clusters in the cluster table.",
+      "change_when": [
+        {"value": true, "when": "The user wants every AMP hit in the clustered summary, including unique ones.", "evidence": "the question"}
+      ]
+    },
+    "arg_skip_amrfinderplus": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips NCBI AMRFinderPlus (curated reference genes and HMMs, also point mutations with an organism) in ARG screening.",
+      "change_when": [
+        {"value": true, "when": "The user asks to leave AMRFinderPlus out.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Run every ARG tool unless the user asks otherwise."
+    },
+    "arg_amrfinderplus_db": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "Local AMRFinderPlus database (the 'latest' directory). Unset, it is downloaded.",
+      "change_when": [
+        {"value": "ask", "when": "run_arg_screening is on and the user has a local AMRFinderPlus database (for example a specific dated release for comparability): ask for the path to its latest directory.", "evidence": "the question, or the user saying they have a local copy"}
+      ]
+    },
+    "arg_amrfinderplus_identmin": {
+      "type": "number", "default": -1, "risk": "silent",
+      "does": "Minimum identity for an AMRFinderPlus BLAST hit; -1 uses each gene family's curated cut-off (0.9 where none). Changing it overrides the curated cut-offs.",
+      "change_when": [
+        {"value": 0.8, "when": "The question is about more distant resistance gene variants and the user accepts overriding the curated cut-offs.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The curated per-family cut-offs, unless the user asks."
+    },
+    "arg_amrfinderplus_coveragemin": {
+      "type": "number", "default": 0.5, "risk": "silent",
+      "does": "Minimum share of the reference protein an AMRFinderPlus hit must cover (0.5).",
+      "change_when": [
+        {"value": 0.9, "when": "The user wants only near-full-length resistance genes.", "evidence": "the question"}
+      ]
+    },
+    "arg_amrfinderplus_translationtable": {
+      "type": "integer", "default": 11, "risk": "silent",
+      "does": "Genetic code for AMRFinderPlus's translated searches (11).",
+      "change_when": [
+        {"value": 4, "when": "The genomes are Mycoplasma or other Mollicutes.", "evidence": "Species or organism of the assembled genomes in the metadata"}
+      ]
+    },
+    "arg_amrfinderplus_plus": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Adds AMRFinderPlus's 'plus' genes: stress response (biocide, metal, heat), virulence factors, some antigens and porins.",
+      "change_when": [
+        {"value": true, "when": "The question also covers virulence, biocide or heavy-metal resistance, or stress response genes.", "evidence": "the question"}
+      ]
+    },
+    "arg_amrfinderplus_name": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Adds a column with the sample name to AMRFinderPlus's own output tables.",
+      "change_when": [
+        {"value": true, "when": "The user wants the per-tool AMRFinderPlus tables to carry sample names.", "evidence": "the question"}
+      ]
+    },
+    "arg_skip_deeparg": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips DeepARG (deep-learning ARG prediction, finds novel and distant ARGs) in ARG screening.",
+      "change_when": [
+        {"value": true, "when": "The user asks to leave DeepARG out.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Run every ARG tool unless the user asks otherwise."
+    },
+    "arg_deeparg_db": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "Local DeepARG database. Unset, it is downloaded (slowly).",
+      "change_when": [
+        {"value": "ask", "when": "run_arg_screening is on and the user has a local DeepARG database: ask for its directory, and its version for arg_deeparg_db_version.", "evidence": "the question, or the user saying they have a local copy"}
+      ]
+    },
+    "arg_deeparg_db_version": {
+      "type": "integer", "default": 2, "risk": "output",
+      "does": "Version number of a user-supplied DeepARG database, recorded by hAMRonization (DeepARG does not report it). 2 matches the database the pipeline downloads.",
+      "change_when": [
+        {"value": 1, "when": "The user supplied a version-1 DeepARG database.", "evidence": "the user's database"}
+      ]
+    },
+    "arg_deeparg_model": {
+      "type": "enum", "allowed": ["LS", "SS"], "default": "LS", "risk": "silent",
+      "does": "DeepARG model: LS for gene-length sequences (what funcscan feeds it), SS for short reads.",
+      "change_when": [],
+      "keep_default_when": "Always: funcscan screens predicted genes, which the LS model is for."
+    },
+    "arg_deeparg_minprob": {
+      "type": "number", "default": 0.8, "risk": "silent",
+      "does": "Minimum DeepARG probability for a hit (0.8).",
+      "change_when": [
+        {"value": 0.5, "when": "The question is discovery of novel or distant ARGs; say more false positives are expected.", "evidence": "the question"},
+        {"value": 0.9, "when": "The user wants only high-confidence ARG calls.", "evidence": "the question"}
+      ]
+    },
+    "arg_deeparg_alignmentevalue": {
+      "type": "number", "default": 1e-10, "risk": "silent",
+      "does": "Maximum E-value of the DIAMOND alignment DeepARG starts from (1e-10).",
+      "change_when": [
+        {"value": 1e-05, "when": "The question is discovery of distant ARG homologues.", "evidence": "the question"}
+      ]
+    },
+    "arg_deeparg_alignmentidentity": {
+      "type": "integer", "default": 50, "risk": "silent",
+      "does": "Minimum percent identity of the DIAMOND alignment DeepARG starts from (50).",
+      "change_when": [
+        {"value": 35, "when": "The question is discovery of distant ARG homologues.", "evidence": "the question"},
+        {"value": 80, "when": "The user wants only close matches to known ARGs.", "evidence": "the question"}
+      ]
+    },
+    "arg_deeparg_alignmentoverlap": {
+      "type": "number", "default": 0.8, "risk": "silent",
+      "does": "Minimum alignment overlap DeepARG requires (0.8).",
+      "change_when": [
+        {"value": 0.6, "when": "The user wants partial genes on fragmented contigs kept.", "evidence": "the question"}
+      ]
+    },
+    "arg_deeparg_numalignmentsperentry": {
+      "type": "integer", "default": 1000, "risk": "silent",
+      "does": "Number of DIAMOND alignments per sequence DeepARG considers (1000).",
+      "change_when": [
+        {"value": 2000, "when": "The user asks for more alignments per sequence.", "evidence": "the question"}
+      ]
+    },
+    "arg_skip_fargene": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips fARGene (HMM models for beta-lactamases, quinolone and tetracycline resistance, aimed at novel variants) in ARG screening.",
+      "change_when": [
+        {"value": true, "when": "The user asks to leave fARGene out.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Run every ARG tool unless the user asks otherwise."
+    },
+    "arg_fargene_hmmmodel": {
+      "type": "string", "default": "class_a,class_b_1_2,class_b_3,class_c,class_d_1,class_d_2,qnr,tet_efflux,tet_rpg,tet_enzyme", "risk": "output",
+      "does": "fARGene models searched, comma-separated: class_a, class_b_1_2, class_b_3, class_c, class_d_1, class_d_2 (beta-lactamase classes), qnr (quinolone), tet_efflux, tet_rpg, tet_enzyme (tetracycline). Default all.",
+      "change_when": [
+        {"value": "class_a,class_b_1_2,class_b_3,class_c,class_d_1,class_d_2", "when": "The user asks for beta-lactamases only.", "evidence": "the question"}
+      ],
+      "keep_default_when": "All models: running them all costs nothing in accuracy; narrow only when the user asks."
+    },
+    "arg_fargene_score": {
+      "type": "number", "default": null, "risk": "silent",
+      "does": "Score threshold for fARGene to call a sequence a (near) complete gene. Unset, each model's own threshold (tuned for sensitivity and specificity) applies.",
+      "change_when": [],
+      "keep_default_when": "Keep the per-model thresholds unless the user gives a score."
+    },
+    "arg_fargene_minorflength": {
+      "type": "integer", "default": 90, "risk": "silent",
+      "does": "Minimum ORF length fARGene keeps, as a percentage of the model's length (90).",
+      "change_when": [
+        {"value": 70, "when": "Fragmented assemblies where genes are often cut at contig ends, and the user wants partial genes kept.", "evidence": "assembly fragmentation in the metadata, the question"}
+      ]
+    },
+    "arg_fargene_orffinder": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Uses fARGene's built-in NCBI ORFfinder instead of the Prodigal/Prokka-based ORF prediction.",
+      "change_when": [
+        {"value": true, "when": "The user asks for ORFfinder.", "evidence": "the question"}
+      ]
+    },
+    "arg_fargene_translationformat": {
+      "type": "string", "default": "pearson", "risk": "output",
+      "does": "Sequence format transeq uses for fARGene's translations (pearson).",
+      "change_when": [],
+      "keep_default_when": "Always: an internal format setting."
+    },
+    "arg_skip_rgi": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips RGI (CARD resistance gene identifier, homology and SNP models) in ARG screening.",
+      "change_when": [
+        {"value": true, "when": "The user asks to leave RGI out.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Run every ARG tool unless the user asks otherwise."
+    },
+    "arg_rgi_db": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "Local CARD database for RGI. Unset, it is downloaded.",
+      "change_when": [
+        {"value": "ask", "when": "run_arg_screening is on and the user has a local CARD release (for example to match an earlier analysis): ask for its directory.", "evidence": "the question, or the user saying they have a local copy"}
+      ]
+    },
+    "arg_rgi_savejson": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps RGI's JSON output, which can be uploaded to the CARD website for visualisation.",
+      "change_when": [
+        {"value": true, "when": "The user wants to view RGI results on the CARD website.", "evidence": "the question"}
+      ]
+    },
+    "arg_rgi_alignmenttool": {
+      "type": "enum", "allowed": ["BLAST", "DIAMOND"], "default": "BLAST", "risk": "silent",
+      "does": "Aligner RGI uses: BLAST (default, RGI's own default) or DIAMOND (faster, slightly less sensitive).",
+      "change_when": [
+        {"value": "DIAMOND", "when": "The user asks for DIAMOND.", "evidence": "the question"}
+      ],
+      "keep_default_when": "BLAST; do not switch to save time."
+    },
+    "arg_rgi_includeloose": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Adds RGI's Loose hits (outside the curated detection cut-offs) to Strict and Perfect: finds distant homologues and emerging variants, but also many spurious matches.",
+      "change_when": [
+        {"value": true, "when": "The question is discovery of novel or distant resistance genes; say Loose hits need confirmation.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Surveillance or clinical-style questions, where Strict and Perfect hits are the standard."
+    },
+    "arg_rgi_includenudge": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "With Loose hits on, stops RGI promoting Loose hits of more than 95 percent identity to Strict or Perfect.",
+      "change_when": [
+        {"value": true, "when": "arg_rgi_includeloose is on and the user wants Loose hits never promoted.", "evidence": "the question"}
+      ]
+    },
+    "arg_rgi_lowquality": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Tells RGI the contigs are short or of poor quality, so it predicts partial genes.",
+      "change_when": [
+        {"value": true, "when": "Highly fragmented assemblies (short contigs, low N50), typically complex metagenomes.", "evidence": "assembly statistics or sample source in the metadata"}
+      ]
+    },
+    "arg_rgi_data": {
+      "type": "enum", "allowed": ["NA", "wgs", "plasmid", "chromosome"], "default": "NA", "risk": "output",
+      "does": "Data type RGI records for the input: NA (no assumption, default), wgs, plasmid or chromosome.",
+      "change_when": [
+        {"value": "plasmid", "when": "Every FASTA is plasmid sequence.", "evidence": "sample description in the metadata"},
+        {"value": "wgs", "when": "Every FASTA is a whole-genome assembly of an isolate.", "evidence": "assembly type in the metadata: an isolate genome (from bacass or genomeassembler, one organism per FASTA) rather than a metagenome assembly or bins (mag)"}
+      ]
+    },
+    "arg_skip_abricate": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips ABRicate (BLAST against a chosen ARG or virulence database) in ARG screening.",
+      "change_when": [
+        {"value": true, "when": "The user asks to leave ABRicate out.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Run every ARG tool unless the user asks otherwise."
+    },
+    "arg_abricate_db_id": {
+      "type": "string", "default": "ncbi", "risk": "silent",
+      "does": "Database ABRicate screens against (one per run): ncbi (default, AMRFinderPlus genes), card, resfinder, argannot, megares, ecoh, plasmidfinder, vfdb, ecoli_vf. A custom name needs arg_abricate_db.",
+      "change_when": [
+        {"value": "resfinder", "when": "The question asks for ResFinder results (common in clinical and surveillance reporting).", "evidence": "the question"},
+        {"value": "vfdb", "when": "The question is about virulence factors rather than resistance.", "evidence": "the question"},
+        {"value": "plasmidfinder", "when": "The question is about plasmid replicons carrying resistance.", "evidence": "the question"}
+      ]
+    },
+    "arg_abricate_db": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "Directory of a local ABRicate installation's databases, for a custom database named in arg_abricate_db_id.",
+      "change_when": [
+        {"value": "ask", "when": "The user wants a custom ABRicate database (for example BacMet for biocide and metal resistance): ask for the database directory and its name.", "evidence": "the question, or the user saying they have a local copy"}
+      ]
+    },
+    "arg_abricate_minid": {
+      "type": "integer", "default": 80, "risk": "silent",
+      "does": "Minimum percent identity of an ABRicate hit (80).",
+      "change_when": [
+        {"value": 90, "when": "The user wants only close matches to known genes.", "evidence": "the question"},
+        {"value": 70, "when": "The question is about more distant variants.", "evidence": "the question"}
+      ]
+    },
+    "arg_abricate_mincov": {
+      "type": "integer", "default": 80, "risk": "silent",
+      "does": "Minimum percent coverage of the reference gene for an ABRicate hit (80).",
+      "change_when": [
+        {"value": 60, "when": "Fragmented assemblies where genes are often cut at contig ends, and the user wants partial genes kept.", "evidence": "assembly fragmentation in the metadata, the question"}
+      ]
+    },
+    "arg_hamronization_summarizeformat": {
+      "type": "enum", "allowed": ["interactive", "tsv", "json"], "default": "tsv", "risk": "output",
+      "does": "Format of the combined ARG summary from hAMRonization: tsv (default), json or interactive (HTML).",
+      "change_when": [
+        {"value": "interactive", "when": "The user wants a browsable HTML summary of the ARG hits.", "evidence": "the question"}
+      ]
+    },
+    "arg_skip_argnorm": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips argNorm, which normalises every tool's ARG names to ARO (CARD ontology) terms and drug categories.",
+      "change_when": [
+        {"value": true, "when": "The user asks to leave argNorm out.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Keep: normalised names make the tools' hits comparable."
+    },
+    "bgc_mincontiglength": {
+      "type": "integer", "default": 3000, "risk": "silent",
+      "does": "Minimum contig length that goes into BGC screening (3000). Shorter contigs rarely hold a whole cluster and can crash the BGC tools; a sample with no contig this long is not screened.",
+      "change_when": [
+        {"value": 5000, "when": "The user wants only contigs long enough to hold substantial clusters.", "evidence": "the question"},
+        {"value": 1000, "when": "Highly fragmented assemblies and the user wants partial clusters on short contigs too; warn that tools may fail on samples with only short contigs.", "evidence": "assembly statistics, the question"}
+      ]
+    },
+    "bgc_savefilteredcontigs": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the length-filtered FASTAs used for BGC screening.",
+      "change_when": [
+        {"value": true, "when": "The user wants the filtered contigs.", "evidence": "the question"}
+      ]
+    },
+    "bgc_skip_antismash": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips antiSMASH (rule-based BGC detection, the reference tool) in BGC screening. BiG-SLiCE needs antiSMASH or GECCO's bigslice output.",
+      "change_when": [
+        {"value": true, "when": "The user asks to leave antiSMASH out.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Run every BGC tool unless the user asks otherwise."
+    },
+    "bgc_antismash_db": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "Local antiSMASH database directory. Unset, it is downloaded (slow).",
+      "change_when": [
+        {"value": "ask", "when": "run_bgc_screening is on and the user has local antiSMASH databases: ask for the directory.", "evidence": "the question, or the user saying they have a local copy"}
+      ]
+    },
+    "bgc_antismash_contigminlength": {
+      "type": "integer", "default": 3000, "risk": "silent",
+      "does": "Minimum contig length antiSMASH screens (3000). If no contig of a sample reaches it, antiSMASH fails and stops the run.",
+      "change_when": [
+        {"value": 5000, "when": "The user wants antiSMASH only on long contigs.", "evidence": "the question"}
+      ]
+    },
+    "bgc_antismash_cbgeneral": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "antiSMASH also compares each cluster with antiSMASH-predicted clusters (ClusterBlast general).",
+      "change_when": [
+        {"value": true, "when": "The user wants this extra antiSMASH analysis.", "evidence": "the question"}
+      ]
+    },
+    "bgc_antismash_cbknownclusters": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "antiSMASH also compares each cluster with experimentally characterised clusters in MIBiG (KnownClusterBlast).",
+      "change_when": [
+        {"value": true, "when": "The question asks whether the clusters resemble known natural products (novelty, dereplication).", "evidence": "the question"}
+      ]
+    },
+    "bgc_antismash_cbsubclusters": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "antiSMASH also compares clusters with known subclusters that make precursors (SubClusterBlast).",
+      "change_when": [
+        {"value": true, "when": "The user wants this extra antiSMASH analysis.", "evidence": "the question"}
+      ]
+    },
+    "bgc_antismash_ccmibig": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "antiSMASH also compares clusters with MIBiG using ClusterCompare (shown in the HTML).",
+      "change_when": [
+        {"value": true, "when": "The question asks whether the clusters resemble known natural products (novelty, dereplication).", "evidence": "the question"}
+      ]
+    },
+    "bgc_antismash_smcogtrees": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "antiSMASH also builds phylogenetic trees of secondary-metabolism gene families (smCOGs).",
+      "change_when": [
+        {"value": true, "when": "The user wants this extra antiSMASH analysis.", "evidence": "the question"}
+      ]
+    },
+    "bgc_antismash_pfam2go": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "antiSMASH also maps Pfam domains to Gene Ontology terms.",
+      "change_when": [
+        {"value": true, "when": "The user wants this extra antiSMASH analysis.", "evidence": "the question"}
+      ]
+    },
+    "bgc_antismash_rre": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "antiSMASH also runs RREFinder on RiPP clusters.",
+      "change_when": [
+        {"value": true, "when": "The user wants this extra antiSMASH analysis.", "evidence": "the question"}
+      ]
+    },
+    "bgc_antismash_tfbs": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "antiSMASH also predicts transcription factor binding sites in clusters.",
+      "change_when": [
+        {"value": true, "when": "The user wants this extra antiSMASH analysis.", "evidence": "the question"}
+      ]
+    },
+    "bgc_antismash_clusterhmmer": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "antiSMASH also runs Pfam HMMs on cluster genes.",
+      "change_when": [
+        {"value": true, "when": "The user wants this extra antiSMASH analysis.", "evidence": "the question"}
+      ]
+    },
+    "bgc_antismash_fullhmmer": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "antiSMASH also runs Pfam HMMs on every gene of the genome.",
+      "change_when": [
+        {"value": true, "when": "The user wants this extra antiSMASH analysis.", "evidence": "the question"}
+      ]
+    },
+    "bgc_antismash_tigrfam": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "antiSMASH also adds TIGRFAM annotation.",
+      "change_when": [
+        {"value": true, "when": "The user wants this extra antiSMASH analysis.", "evidence": "the question"}
+      ]
+    },
+    "bgc_antismash_hmmdetectionstrictness": {
+      "type": "enum", "allowed": ["relaxed", "strict", "loose"], "default": "relaxed", "risk": "silent",
+      "does": "Which antiSMASH detection rules apply: strict (well-defined clusters only), relaxed (default; also partial clusters, such as some NRPS) or loose (also poorly defined classes such as saccharides; more false positives).",
+      "change_when": [
+        {"value": "loose", "when": "The question is broad biosynthetic potential or discovery, accepting more false positives.", "evidence": "the question"},
+        {"value": "strict", "when": "The user wants only well-defined clusters.", "evidence": "the question"}
+      ]
+    },
+    "bgc_antismash_taxon": {
+      "type": "enum", "allowed": ["bacteria", "fungi", null], "default": null, "risk": "silent",
+      "does": "antiSMASH's taxon: bacteria (release default) or fungi, which switches its detection rules. The gene calls it reads still come from the prokaryotic gene predictors.",
+      "change_when": [
+        {"value": "fungi", "when": "The assemblies are fungal genomes; tell the user funcscan's prokaryotic gene prediction does not model introns.", "evidence": "Species or organism of the assembled genomes in the metadata"}
+      ]
+    },
+    "bgc_skip_deepbgc": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips DeepBGC (deep-learning BGC detection) in BGC screening.",
+      "change_when": [
+        {"value": true, "when": "The user asks to leave DeepBGC out.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Run every BGC tool unless the user asks otherwise."
+    },
+    "bgc_deepbgc_db": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "Local DeepBGC models directory. Unset, it is downloaded.",
+      "change_when": [
+        {"value": "ask", "when": "run_bgc_screening is on and the user has a local DeepBGC download: ask for the directory.", "evidence": "the question, or the user saying they have a local copy"}
+      ]
+    },
+    "bgc_deepbgc_score": {
+      "type": "number", "default": 0.5, "risk": "silent",
+      "does": "Average protein-wise DeepBGC score needed to extract a BGC region (0.5).",
+      "change_when": [
+        {"value": 0.7, "when": "The user wants fewer, higher-confidence DeepBGC clusters.", "evidence": "the question"},
+        {"value": 0.3, "when": "Discovery of unusual clusters, accepting more false positives.", "evidence": "the question"}
+      ]
+    },
+    "bgc_deepbgc_prodigalsinglemode": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "DeepBGC's internal Prodigal in single-genome mode instead of the metagenome mode the pipeline uses by default.",
+      "change_when": [
+        {"value": true, "when": "Each FASTA is one isolate genome.", "evidence": "assembly type in the metadata: an isolate genome (from bacass or genomeassembler, one organism per FASTA) rather than a metagenome assembly or bins (mag)"}
+      ]
+    },
+    "bgc_deepbgc_mergemaxproteingap": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Merges DeepBGC clusters separated by at most this many proteins (0: no merging).",
+      "change_when": [
+        {"value": 2, "when": "The user wants adjacent fragments of one cluster merged.", "evidence": "the question"}
+      ]
+    },
+    "bgc_deepbgc_mergemaxnuclgap": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Merges DeepBGC clusters separated by at most this many nucleotides (0: no merging).",
+      "change_when": [
+        {"value": 1000, "when": "The user wants adjacent fragments of one cluster merged.", "evidence": "the question"}
+      ]
+    },
+    "bgc_deepbgc_minnucl": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "Minimum DeepBGC cluster length in bp (1: any).",
+      "change_when": [
+        {"value": 5000, "when": "The user wants only substantial clusters reported.", "evidence": "the question"}
+      ]
+    },
+    "bgc_deepbgc_minproteins": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "Minimum number of proteins in a DeepBGC cluster (1).",
+      "change_when": [
+        {"value": 3, "when": "The user wants only multi-gene clusters reported.", "evidence": "the question"}
+      ]
+    },
+    "bgc_deepbgc_mindomains": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "Minimum number of protein domains in a DeepBGC cluster (1).",
+      "change_when": [
+        {"value": 3, "when": "The user wants only multi-domain clusters reported.", "evidence": "the question"}
+      ]
+    },
+    "bgc_deepbgc_minbiodomains": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Minimum number of known biosynthetic domains (antiSMASH definitions) in a DeepBGC cluster (0).",
+      "change_when": [
+        {"value": 1, "when": "The user wants DeepBGC clusters to carry at least one known biosynthetic domain.", "evidence": "the question"}
+      ]
+    },
+    "bgc_deepbgc_classifierscore": {
+      "type": "number", "default": 0.5, "risk": "silent",
+      "does": "DeepBGC score needed to assign a product class to a cluster (0.5).",
+      "change_when": [
+        {"value": 0.7, "when": "The user wants only confident class assignments.", "evidence": "the question"}
+      ]
+    },
+    "bgc_skip_gecco": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips GECCO (conditional-random-field BGC detection) in BGC screening.",
+      "change_when": [
+        {"value": true, "when": "The user asks to leave GECCO out.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Run every BGC tool unless the user asks otherwise."
+    },
+    "bgc_gecco_mask": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "GECCO masks unknown nucleotides (N runs) so genes do not stretch across assembly gaps.",
+      "change_when": [
+        {"value": true, "when": "Scaffolded assemblies with N gaps.", "evidence": "assembly method in the metadata, the question"}
+      ]
+    },
+    "bgc_gecco_cds": {
+      "type": "integer", "default": 3, "risk": "silent",
+      "does": "Minimum number of consecutive genes in a GECCO cluster (3).",
+      "change_when": [
+        {"value": 5, "when": "The user wants only larger GECCO clusters.", "evidence": "the question"}
+      ]
+    },
+    "bgc_gecco_pfilter": {
+      "type": "number", "default": 1e-09, "risk": "silent",
+      "does": "P-value cut-off for protein domains GECCO uses (1e-09).",
+      "change_when": [
+        {"value": 1e-06, "when": "The user wants GECCO to consider weaker domain hits.", "evidence": "the question"}
+      ]
+    },
+    "bgc_gecco_threshold": {
+      "type": "number", "default": 0.8, "risk": "silent",
+      "does": "Minimum probability for a gene to be part of a GECCO cluster (0.8); lower gives more and longer clusters, less accurate.",
+      "change_when": [
+        {"value": 0.6, "when": "Discovery of unusual clusters, accepting more false positives.", "evidence": "the question"},
+        {"value": 0.9, "when": "The user wants only confident GECCO clusters.", "evidence": "the question"}
+      ]
+    },
+    "bgc_gecco_edgedistance": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Minimum number of genes between a GECCO cluster and the contig edge (0); longer edge clusters are kept anyway. Low values allow more false positives on short contigs.",
+      "change_when": [
+        {"value": 2, "when": "Fragmented assemblies where edge clusters are often spurious.", "evidence": "assembly statistics, the question"}
+      ]
+    },
+    "bgc_gecco_runconvert": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Converts GECCO's output into other formats (gecco convert), set by bgc_gecco_convertmode and bgc_gecco_convertformat. Needed for GECCO input to BiG-SLiCE.",
+      "change_when": [
+        {"value": true, "when": "The user wants GECCO clusters as GFF, FASTA or BiG-SLiCE input, or bgc_run_bigslice is on with antiSMASH skipped.", "evidence": "the question"}
+      ]
+    },
+    "bgc_gecco_convertmode": {
+      "type": "enum", "allowed": ["clusters", "gbk"], "default": "clusters", "risk": "fails",
+      "does": "What gecco convert reformats: clusters (only to gff) or gbk (to bigslice, fna or faa). Any other pairing with bgc_gecco_convertformat stops the run at start.",
+      "change_when": [
+        {"value": "gbk", "when": "bgc_gecco_runconvert is on and the user wants BiG-SLiCE input or cluster FASTA; set bgc_gecco_convertformat to bigslice, fna or faa with it.", "evidence": "the question"}
+      ]
+    },
+    "bgc_gecco_convertformat": {
+      "type": "enum", "allowed": ["gff", "bigslice", "fna", "faa"], "default": "gff", "risk": "fails",
+      "does": "Output format of gecco convert: gff with mode clusters; bigslice, fna or faa with mode gbk. A mismatch stops the run at start.",
+      "change_when": [
+        {"value": "bigslice", "when": "bgc_gecco_convertmode is gbk and GECCO clusters should feed BiG-SLiCE.", "evidence": "the question"},
+        {"value": "faa", "when": "bgc_gecco_convertmode is gbk and the user wants cluster proteins.", "evidence": "the question"}
+      ]
+    },
+    "bgc_run_bigslice": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Clusters the detected BGCs into gene cluster families with BiG-SLiCE (from antiSMASH, and GECCO when converted to bigslice). It finds no BGCs itself; it needs antiSMASH or GECCO's bigslice output, else the run stops at start.",
+      "change_when": [
+        {"value": true, "when": "The question compares biosynthetic diversity across many samples (which cluster families are shared or unique).", "evidence": "the question"}
+      ]
+    },
+    "bgc_bigslice_db": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "Local BiG-SLiCE HMM models directory. Unset, it is downloaded.",
+      "change_when": [
+        {"value": "ask", "when": "bgc_run_bigslice is on and the user has the BiG-SLiCE models locally: ask for the directory.", "evidence": "the question, or the user saying they have a local copy"}
+      ]
+    },
+    "bgc_bigslice_exporttsv": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Also exports BiG-SLiCE results as TSV files, not just the SQLite database.",
+      "change_when": [
+        {"value": true, "when": "bgc_run_bigslice is on and the user wants tables rather than a database.", "evidence": "the question"}
+      ]
+    },
+    "bgc_bigslice_complete": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "BiG-SLiCE --complete. The schema says it forces a full re-clustering; the usage docs say it clusters all input BGCs, including those with no significant HMM hits, and may fail with fewer than about 10 samples.",
+      "change_when": [
+        {"value": true, "when": "bgc_run_bigslice is on, the dataset is large and the user asks for complete mode.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Small cohorts (under about 10 samples), where the docs warn it may fail."
+    },
+    "bgc_bigslice_threshold": {
+      "type": "number", "default": 0.4, "risk": "silent",
+      "does": "Membership threshold for a BGC to join a gene cluster family (0.4). The schema and the usage docs describe its direction differently (the docs also give a different default), so change it only to a value the user names. Mutually exclusive with bgc_bigslice_thresholdpct: setting both stops the run.",
+      "change_when": [
+        {"value": 0.3, "when": "bgc_run_bigslice is on and the user names this threshold (use their value).", "evidence": "the question"}
+      ]
+    },
+    "bgc_bigslice_thresholdpct": {
+      "type": "number", "default": -1, "risk": "silent",
+      "does": "Percentage-based family membership threshold instead of bgc_bigslice_threshold (-1: off). Setting both stops the run.",
+      "change_when": [
+        {"value": 30, "when": "The user asks for a percentile threshold; leave bgc_bigslice_threshold at its default.", "evidence": "the question"}
+      ]
+    },
+    "bgc_bigslice_nranks": {
+      "type": "integer", "default": 1, "risk": "fails",
+      "does": "Number of best family hits recorded per BGC (1). BiG-SLiCE fails if it exceeds the number of BGCs found.",
+      "change_when": [
+        {"value": 3, "when": "bgc_run_bigslice is on, the cohort is large and the user wants alternative family assignments.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Small cohorts."
+    },
+    "bgc_run_hmmsearch": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Adds hmmsearch with the user's BGC HMM models to BGC screening. Off by default because the HMMs must come from the user (bgc_hmmsearch_models).",
+      "change_when": [
+        {"value": true, "when": "The user wants specific biosynthetic genes searched with their own HMMs, and gives the files.", "evidence": "the question"}
+      ]
+    },
+    "bgc_hmmsearch_models": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "HMM file(s) (.hmm) of biosynthetic genes hmmsearch searches with; a directory glob such as a path ending in *.hmm is allowed. Needed when bgc_run_hmmsearch is on.",
+      "change_when": [
+        {"value": "ask", "when": "bgc_run_hmmsearch is on: ask for the path to the HMM files on the cluster.", "evidence": "the question, or the user saying they have a local copy"}
+      ]
+    },
+    "bgc_hmmsearch_savealignments": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps a multiple alignment of all significant hits from the BGC hmmsearch.",
+      "change_when": [
+        {"value": true, "when": "bgc_run_hmmsearch is on and the user wants these files.", "evidence": "the question"}
+      ]
+    },
+    "bgc_hmmsearch_savetargets": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps a per-target hit table from the BGC hmmsearch.",
+      "change_when": [
+        {"value": true, "when": "bgc_run_hmmsearch is on and the user wants these files.", "evidence": "the question"}
+      ]
+    },
+    "bgc_hmmsearch_savedomains": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps a per-domain hit table from the BGC hmmsearch.",
+      "change_when": [
+        {"value": true, "when": "bgc_run_hmmsearch is on and the user wants these files.", "evidence": "the question"}
+      ]
+    },
+    "cazyme_skip_dbcan": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips run_dbcan in CAZyme screening; with it skipped the CAZyme screen finds nothing.",
+      "change_when": [
+        {"value": true, "when": "The user asks to leave dbCAN out.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Always while run_cazyme_screening is on: dbCAN is its only tool."
+    },
+    "cazyme_dbcan_db": {
+      "type": "path", "default": null, "ask_only": true, "risk": "silent",
+      "does": "Local dbCAN database directory. Unset, it is downloaded.",
+      "change_when": [
+        {"value": "ask", "when": "run_cazyme_screening is on and the user has a local dbCAN database: ask for the directory.", "evidence": "the question, or the user saying they have a local copy"}
+      ]
+    },
+    "dbcan_skip_cgc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips CAZyme gene cluster (CGC) annotation, which reads the gene coordinates the pipeline predicted.",
+      "change_when": [
+        {"value": true, "when": "The user wants only per-gene CAZyme calls, not clusters.", "evidence": "the question"}
+      ]
+    },
+    "dbcan_skip_substrate": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips substrate prediction for CAZyme gene clusters.",
+      "change_when": [
+        {"value": true, "when": "The user wants only per-gene CAZyme calls, not predicted substrates.", "evidence": "the question"}
+      ]
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU functional screening", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

@@ -1,0 +1,759 @@
+{
+  "pipeline": "taxprofiler",
+  "revision": "2.0.1",
+  "source": "nf-core/taxprofiler 2.0.1 nextflow_schema.json and docs/usage.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's). The databases sheet comes from the user (required_user_params) or the curated list, and configure_run derives the run_<tool> flags and perform_runmerging from it and the samplesheet (seqera/taxprofiler_databases.py).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them.",
+    "Every step in taxprofiler is opt in. A classifier runs only when its run_<tool> flag is on AND the databases sheet has a database for it. configure_run asks the user for that sheet (or uses the curated list) and turns on run_<tool> for every classifier it has a database for. You do not see the sheet here, so leave every run_<tool> unset unless the question names particular classifiers: setting any run_<tool> true makes only the ones set true run, setting one false drops it, and a classifier set true with no database row is refused at configure_run. Never turn a classifier on that the question did not name.",
+    "instrument_platform is a samplesheet column, set per row from the Sequencer field (param atlas), not a parameter here. It tells short reads from long reads (OXFORD_NANOPORE, PACBIO_SMRT), which decides their preprocessing and which tools run on them: Bracken, ganon and KMCP skip Nanopore rows and Melon runs on long reads only. nf-core recommends short and long reads in separate runs.",
+    "Preprocessing (perform_shortread_qc, perform_longread_qc, complexity filtering, host removal) is off in the release. Raw reads should be cleaned before profiling: adapter and artefact sequence causes false-positive hits against contaminated reference genomes.",
+    "configure_run sets perform_runmerging when a sample can arrive as several runs, and refuses host removal without hostremoval_reference.",
+    "Runs are on Luria: never skip a step only to save time."
+  ],
+  "excluded": {
+    "asked of the user by configure_run (required_user_params): it writes databases.csv into the run folder and sets the run_<tool> flags from it": [
+      "databases"
+    ],
+    "TAXPASTA taxonomy enrichment (not offered: needs a taxdump directory that is not staged on Luria)": [
+      "taxpasta_taxonomy_dir", "taxpasta_add_name", "taxpasta_add_rank", "taxpasta_add_lineage",
+      "taxpasta_add_idlineage", "taxpasta_add_ranklineage"
+    ],
+    "compute and batching settings that do not change results (pre-built host indexes only save the build the pipeline does from hostremoval_reference)": [
+      "krakenuniq_ram_chunk_size", "krakenuniq_batch_size", "shortread_hostremoval_index", "longread_hostremoval_index"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "version", "publish_dir_mode", "validate_params", "pipelines_testdata_base_path",
+      "multiqc_config", "multiqc_logo", "multiqc_methods_description", "custom_config_version",
+      "custom_config_base", "config_profile_name", "config_profile_description", "config_profile_contact",
+      "config_profile_url", "trace_report_suffix", "help", "help_full", "show_hidden"
+    ]
+  },
+  "params": {
+    "save_untarred_databases": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the decompressed copies of databases given as .tar.gz, so later runs can use them unpacked.",
+      "change_when": [
+        {"value": true, "when": "The databases are .tar.gz archives and the user wants the unpacked copies kept for reuse.", "evidence": "the question"}
+      ]
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU taxonomic profiling", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    },
+    "skip_preprocessing_qc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips FastQC or Falco on the raw reads.",
+      "change_when": [],
+      "keep_default_when": "Always, unless the user asks."
+    },
+    "preprocessing_qc_tool": {
+      "type": "enum", "allowed": ["fastqc", "falco"], "default": "fastqc", "risk": "output",
+      "does": "Read QC tool: FastQC, or Falco (a faster drop-in replacement that nf-core recommends for long reads).",
+      "change_when": [
+        {"value": "falco", "when": "Long reads (Nanopore or PacBio), where nf-core recommends Falco.", "evidence": "instrument platform OXFORD_NANOPORE or PACBIO_SMRT, Sequencer in the metadata"}
+      ]
+    },
+    "save_preprocessed_reads": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the reads after adapter clipping, pair merging and length filtering.",
+      "change_when": [
+        {"value": true, "when": "The user wants the cleaned reads back.", "evidence": "the question"}
+      ]
+    },
+    "save_analysis_ready_fastqs": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves only the final reads sent to classification (after QC, host removal and run merging), for reuse in other analyses.",
+      "change_when": [
+        {"value": true, "when": "The user wants the reads that were actually profiled (for example host-depleted reads to share or assemble).", "evidence": "the question"}
+      ]
+    },
+    "perform_shortread_qc": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "silent",
+      "does": "Adapter clipping, quality trimming, optional pair merging and length filtering of short reads (fastp or AdapterRemoval) before classification. nf-core highly recommends it on raw reads: adapters and artefacts cause false-positive hits and skew abundances. Unset, the release's default (off) stands.",
+      "change_when": [
+        {"value": true, "when": "Raw short reads, which is what a D.SEQ record holds unless it says the reads were trimmed.", "evidence": "short-read instrument platform (ILLUMINA, BGISEQ, DNBSEQ, ION_TORRENT) and nothing in the metadata or protocol saying the reads were trimmed"}
+      ],
+      "keep_default_when": "The reads were already adapter-trimmed and filtered (the protocol or user says so), or there are no short reads."
+    },
+    "shortread_qc_tool": {
+      "type": "enum", "allowed": ["fastp", "adapterremoval"], "default": "fastp", "risk": "silent",
+      "does": "Tool for short-read QC.",
+      "change_when": [
+        {"value": "adapterremoval", "when": "Ancient or very short-insert DNA, where AdapterRemoval's pair collapsing is preferred, or the user asks for it.", "evidence": "ancient or degraded samples in the metadata, the question"}
+      ]
+    },
+    "shortread_qc_skipadaptertrim": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips adapter removal (keeping merging and length filtering). Meant for archive data (ENA, SRA) whose adapters were already removed.",
+      "change_when": [
+        {"value": true, "when": "The reads come from a public archive and are known to be adapter-trimmed, and the user wants only merging or length filtering.", "evidence": "archive accessions as the read source, the question"}
+      ]
+    },
+    "shortread_qc_adapter1": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Custom R1 adapter to remove; unset, the QC tool's default (TruSeq) is used.",
+      "change_when": [
+        {"value": "CTGTCTCTTATACACATCT", "when": "The libraries were built with Nextera or another Tn5 kit (Nextera XT, Illumina DNA Prep), whose adapter differs from TruSeq.", "evidence": "the library kit in the protocol"}
+      ]
+    },
+    "shortread_qc_adapter2": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Custom R2 adapter to remove; unset, the QC tool's default (TruSeq) is used.",
+      "change_when": [
+        {"value": "CTGTCTCTTATACACATCT", "when": "The libraries were built with Nextera or another Tn5 kit.", "evidence": "the library kit in the protocol"}
+      ]
+    },
+    "shortread_qc_adapterlist": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "File listing all adapters (or combinations) to trim: .fasta for fastp, a two-column .txt for AdapterRemoval. Overrides shortread_qc_adapter1/2.",
+      "change_when": [
+        {"value": "ask", "when": "The libraries carry several or unusual adapters (custom or mixed kits): ask for the adapter list on Luria in the format of the chosen QC tool.", "evidence": "the protocol"}
+      ]
+    },
+    "shortread_qc_mergepairs": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Merges overlapping read pairs into single reads. Unmerged pairs are discarded unless shortread_qc_includeunmerged. Unset, pairs are classified as pairs where the tool supports it. Merging only helps when most pairs overlap.",
+      "change_when": [
+        {"value": true, "when": "Short-insert libraries where most pairs overlap (ancient DNA), or DIAMOND or MALT are among the classifiers (they otherwise use read 1 only or each read alone).", "evidence": "ancient samples, insert size in the protocol, the classifiers named"}
+      ]
+    },
+    "shortread_qc_includeunmerged": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Keeps reads that did not merge (with shortread_qc_mergepairs). They then count as independent reads, so one molecule can be counted twice for a taxon.",
+      "change_when": [
+        {"value": true, "when": "shortread_qc_mergepairs is on and many pairs will not merge (inserts longer than the reads), and the user accepts possible double counts over losing those reads.", "evidence": "insert size in the protocol, the question"}
+      ]
+    },
+    "shortread_qc_minlength": {
+      "type": "integer", "default": 15, "risk": "silent",
+      "does": "Reads shorter than this after processing are removed; short reads classify unspecifically.",
+      "change_when": [
+        {"value": 30, "when": "Ancient DNA, where very short reads give spurious hits, or the user names a value; Nonpareil (redundancy estimation) also needs reads of at least 24 bp.", "evidence": "ancient samples, perform_shortread_redundancyestimation, the question"}
+      ]
+    },
+    "shortread_qc_dedup": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Removes identical read duplicates with fastp (amplification artefacts), which can make abundance estimates more accurate.",
+      "change_when": [
+        {"value": true, "when": "Libraries with many PCR cycles or low input (low-biomass samples, ancient DNA) where duplicates inflate abundances.", "evidence": "low-input or PCR-heavy library prep in the protocol, sample type"}
+      ]
+    },
+    "perform_shortread_complexityfilter": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "silent",
+      "does": "Removes low-complexity reads (mono- and di-nucleotide repeats) that cannot give an informative taxon and can be assigned to many taxa. nf-core calls it mainly a run-time optimisation; it also cuts unspecific hits in Kraken-style classifiers. Unset, the release's default (off) stands.",
+      "change_when": [
+        {"value": true, "when": "The question is pathogen or low-abundance taxon detection, where false positives matter most.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Nanopore reads basecalled and post-processed with ONT's own toolkit (nf-core advises against filtering them)."
+    },
+    "shortread_complexityfilter_tool": {
+      "type": "enum", "allowed": ["bbduk", "prinseqplusplus", "fastp"], "default": "bbduk", "risk": "silent",
+      "does": "Tool for complexity filtering (fastp filters within its QC step).",
+      "change_when": [
+        {"value": "fastp", "when": "Complexity filtering is on and the user wants it done inside fastp's QC step.", "evidence": "the question"}
+      ]
+    },
+    "shortread_complexityfilter_entropy": {
+      "type": "number", "default": 0.3, "risk": "silent",
+      "does": "Minimum sequence entropy for BBDuk (and PRINSEQ++ in entropy mode); higher removes more reads.",
+      "change_when": [
+        {"value": 0.5, "when": "Complexity filtering is on and the user wants it stricter.", "evidence": "the question"}
+      ]
+    },
+    "shortread_complexityfilter_bbduk_windowsize": {
+      "type": "integer", "default": 50, "risk": "silent",
+      "does": "Window in which BBDuk computes entropy.",
+      "change_when": [
+        {"value": 30, "when": "BBDuk filtering on short reads (ancient DNA) shorter than the window, or the user names a value.", "evidence": "read length, the question"}
+      ]
+    },
+    "shortread_complexityfilter_bbduk_mask": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "BBDuk masks low-complexity stretches with N instead of discarding the read.",
+      "change_when": [
+        {"value": true, "when": "The user wants low-complexity regions masked rather than reads removed.", "evidence": "the question"}
+      ]
+    },
+    "shortread_complexityfilter_fastp_threshold": {
+      "type": "integer", "default": 30, "risk": "silent",
+      "does": "fastp minimum complexity (percentage of bases different from the next base).",
+      "change_when": [
+        {"value": 40, "when": "fastp complexity filtering is on and the user wants it stricter.", "evidence": "the question"}
+      ]
+    },
+    "shortread_complexityfilter_prinseqplusplus_mode": {
+      "type": "enum", "allowed": ["entropy", "dust"], "default": "entropy", "risk": "silent",
+      "does": "PRINSEQ++ complexity measure: entropy or DUST.",
+      "change_when": [
+        {"value": "dust", "when": "PRINSEQ++ is the filter and the user asks for DUST scoring.", "evidence": "the question"}
+      ]
+    },
+    "shortread_complexityfilter_prinseqplusplus_dustscore": {
+      "type": "number", "default": 0.5, "risk": "silent",
+      "does": "Minimum DUST score for PRINSEQ++ in dust mode.",
+      "change_when": [
+        {"value": 0.7, "when": "PRINSEQ++ in dust mode and the user names a value.", "evidence": "the question"}
+      ]
+    },
+    "save_complexityfiltered_reads": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the complexity-filtered reads (ignored with fastp, whose output already holds them).",
+      "change_when": [
+        {"value": true, "when": "The user wants the complexity-filtered reads back.", "evidence": "the question"}
+      ]
+    },
+    "perform_longread_qc": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "silent",
+      "does": "Adapter trimming (Porechop) and length and quality filtering (nanoq or Filtlong) of long reads before classification. Unset, the release's default (off) stands.",
+      "change_when": [
+        {"value": true, "when": "Raw long reads.", "evidence": "instrument platform OXFORD_NANOPORE or PACBIO_SMRT, Sequencer in the metadata"}
+      ],
+      "keep_default_when": "Nanopore reads already basecalled and trimmed with ONT's own toolkit (nf-core advises no further preprocessing), or there are no long reads."
+    },
+    "longread_adapterremoval_tool": {
+      "type": "enum", "allowed": ["porechop", "porechop_abi"], "default": "porechop_abi", "risk": "silent",
+      "does": "Long-read adapter trimmer; Porechop_ABI is maintained, Porechop is not, and both remove adapters equally.",
+      "change_when": [
+        {"value": "porechop", "when": "The user asks for the original Porechop (to match an earlier analysis).", "evidence": "the question"}
+      ]
+    },
+    "longread_qc_predictadapters": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Porechop_ABI infers adapters from the reads instead of using its database.",
+      "change_when": [
+        {"value": true, "when": "Long reads with adapters not in Porechop's database (custom or new kits).", "evidence": "the library kit in the protocol"}
+      ]
+    },
+    "longread_qc_adapterlist": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Custom adapter list for Porechop (name, start sequence, end sequence per adapter).",
+      "change_when": [
+        {"value": "ask", "when": "The long-read libraries use custom adapters the user can list: ask for the file on Luria.", "evidence": "the protocol"}
+      ]
+    },
+    "longread_qc_skipadaptertrim": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips long-read adapter trimming (for archive data already trimmed).",
+      "change_when": [
+        {"value": true, "when": "The long reads were already adapter-trimmed (archive data, or trimmed during basecalling).", "evidence": "the protocol, the question"}
+      ]
+    },
+    "longread_filter_tool": {
+      "type": "enum", "allowed": ["filtlong", "nanoq"], "default": "nanoq", "risk": "silent",
+      "does": "Long-read filter: nanoq (Nanopore only, faster) or Filtlong (keeps a percentage of the best bases; also for non-Nanopore reads).",
+      "change_when": [
+        {"value": "filtlong", "when": "PacBio long reads (nanoq is for Nanopore), or the user wants a fixed percentage of bases kept.", "evidence": "instrument platform PACBIO_SMRT, the question"}
+      ]
+    },
+    "longread_qc_skipqualityfilter": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips long-read length and quality filtering.",
+      "change_when": [
+        {"value": true, "when": "The long reads were already filtered and the user wants them all profiled.", "evidence": "the question"}
+      ]
+    },
+    "longread_qc_qualityfilter_minlength": {
+      "type": "integer", "default": 1000, "risk": "silent",
+      "does": "Minimum long-read length kept.",
+      "change_when": [
+        {"value": 200, "when": "Long reads from short or degraded DNA (or amplicon-like data) where most reads are under 1 kb.", "evidence": "sample type, the protocol"}
+      ]
+    },
+    "longread_qc_qualityfilter_keeppercent": {
+      "type": "integer", "default": 90, "risk": "silent",
+      "does": "Filtlong only: percentage of the best bases kept.",
+      "change_when": [
+        {"value": 95, "when": "Filtlong is the filter and the user wants more reads kept.", "evidence": "the question"}
+      ]
+    },
+    "longread_qc_qualityfilter_targetbases": {
+      "type": "integer", "default": 500000000, "risk": "silent",
+      "does": "Filtlong only: keeps the best reads up to this many bases (500 Mb), removing the rest; no effect on smaller read sets. On deep libraries this discards data.",
+      "change_when": [
+        {"value": 5000000000, "when": "Filtlong is the filter and the libraries are much deeper than 500 Mb, where the default would throw most reads away (use the depth the user wants kept).", "evidence": "read or base counts in the metadata"}
+      ]
+    },
+    "longread_qc_qualityfilter_minquality": {
+      "type": "integer", "default": 7, "risk": "silent",
+      "does": "nanoq only: minimum mean read quality (Q).",
+      "change_when": [
+        {"value": 10, "when": "Recent high-accuracy Nanopore chemistry (R10.4.1, Q20+) and the user wants a stricter filter.", "evidence": "flow cell or chemistry in the metadata, the question"}
+      ]
+    },
+    "perform_shortread_redundancyestimation": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Nonpareil estimate of metagenome coverage (whether sequencing captured all the genomes present). Short-read FASTQ only; nf-core warns it suits shallow datasets.",
+      "change_when": [
+        {"value": true, "when": "The question asks whether the samples were sequenced deeply enough.", "evidence": "the question"}
+      ]
+    },
+    "shortread_redundancyestimation_mode": {
+      "type": "enum", "allowed": ["kmer", "alignment"], "default": "kmer", "risk": "silent",
+      "does": "Nonpareil mode: k-mer (faster, recommended for FASTQ) or alignment (more precise, recommended for FASTA).",
+      "change_when": [
+        {"value": "alignment", "when": "Redundancy estimation is on and the user wants the more precise mode.", "evidence": "the question"}
+      ]
+    },
+    "perform_shortread_hostremoval": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "silent",
+      "does": "Removes short reads that map to the host genome (Bowtie2) before classification: fewer misclassified host reads (host sequence contaminates public reference genomes) and less run time. Needs hostremoval_reference, or taxprofiler stops (configure_run refuses first). Unset, the release's default (off) stands.",
+      "change_when": [
+        {"value": true, "when": "Host-associated samples (gut, stool, skin, tissue, blood, oral) and the question is about the microbes; ask for hostremoval_reference with it.", "evidence": "Species or host and sample source in the metadata"}
+      ],
+      "keep_default_when": "Environmental samples with no host, or the question includes host reads."
+    },
+    "perform_longread_hostremoval": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "silent",
+      "does": "Host-read removal for long reads (minimap2), on the same grounds as perform_shortread_hostremoval; needs hostremoval_reference. Unset, the release's default (off) stands.",
+      "change_when": [
+        {"value": true, "when": "Host-associated long-read samples and the question is about the microbes; ask for hostremoval_reference with it.", "evidence": "Species or host and sample source in the metadata, long-read instrument platform"}
+      ]
+    },
+    "hostremoval_reference": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Host genome FASTA (optionally gzipped) on Luria whose reads are removed; several hosts or contaminants (for example host plus PhiX) can be concatenated into one FASTA. Required when either host-removal flag is set.",
+      "change_when": [
+        {"value": "ask", "when": "Host removal is wanted: ask for the host genome FASTA on Luria (for example the human or mouse reference genome FASTA).", "evidence": "Species or host in the metadata"}
+      ]
+    },
+    "save_hostremoval_index": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the host index the pipeline built, for reuse.",
+      "change_when": [
+        {"value": true, "when": "Host removal runs and the user will profile more samples from this host.", "evidence": "the question"}
+      ]
+    },
+    "save_hostremoval_bam": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the host-mapped and unmapped reads as BAM.",
+      "change_when": [
+        {"value": true, "when": "The user also wants the host reads (host-microbe questions).", "evidence": "the question"}
+      ]
+    },
+    "save_hostremoval_unmapped": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the reads that did not map to the host as FASTQ.",
+      "change_when": [
+        {"value": true, "when": "The user wants host-depleted reads (to share, or for de novo assembly).", "evidence": "the question"}
+      ]
+    },
+    "perform_runmerging": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "silent",
+      "does": "Concatenates the runs or libraries of one sample (same sample name) after preprocessing, so each sample gets one profile; otherwise each run is profiled apart. configure_run sets it when a sample can arrive as several runs (two rows share a sample, or a row downloads an experiment accession). Without pair merging, single- and paired-end runs of one sample are not merged. Unset, the release's default (off) stands.",
+      "change_when": [
+        {"value": false, "when": "The user wants each run or library of a sample profiled separately (comparing libraries or technical replicates).", "evidence": "the question"}
+      ],
+      "keep_default_when": "Otherwise: configure_run decides from the samplesheet."
+    },
+    "save_runmerged_reads": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the run-merged reads of samples that were merged.",
+      "change_when": [
+        {"value": true, "when": "The user wants one FASTQ per sample back.", "evidence": "the question"}
+      ]
+    },
+    "run_centrifuge": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "output",
+      "does": "Centrifuge classification. configure_run turns it on when the databases sheet has a centrifuge database. Does not take FASTA input.",
+      "change_when": [
+        {"value": true, "when": "The question names Centrifuge among particular classifiers (then only the classifiers set true run; the sheet must have a centrifuge database).", "evidence": "the question"},
+        {"value": false, "when": "The user asks to leave Centrifuge out although their sheet has a database for it.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The question names no classifiers: the databases sheet decides."
+    },
+    "centrifuge_save_reads": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves Centrifuge's mapped and unmapped reads.",
+      "change_when": [
+        {"value": true, "when": "Centrifuge runs and the user wants the reads assigned to taxa.", "evidence": "the question"}
+      ]
+    },
+    "run_diamond": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "output",
+      "does": "DIAMOND protein alignment against a reference protein set. Unmerged pairs use read 1 only. configure_run turns it on when the databases sheet has a diamond database.",
+      "change_when": [
+        {"value": true, "when": "The question names DIAMOND among particular classifiers (then only the classifiers set true run; the sheet must have a diamond database).", "evidence": "the question"},
+        {"value": false, "when": "The user asks to leave DIAMOND out although their sheet has a database for it.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The question names no classifiers: the databases sheet decides."
+    },
+    "diamond_output_format": {
+      "type": "enum", "allowed": ["blast", "xml", "txt", "daa", "sam", "tsv", "paf"], "default": "tsv", "risk": "output",
+      "does": "DIAMOND's single output format. daa or sam give no tabular taxon profile; NExtSEEK's reingest reads the tsv profile.",
+      "change_when": [
+        {"value": "daa", "when": "The user wants DIAMOND's DAA files (for MEGAN) and accepts losing the taxon table.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Almost always: tsv is what comes back into NExtSEEK."
+    },
+    "diamond_save_reads": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves DIAMOND-aligned reads as SAM; this overrides diamond_output_format and no taxon table is produced.",
+      "change_when": [
+        {"value": true, "when": "The user wants DIAMOND alignments and accepts that no DIAMOND profile is produced.", "evidence": "the question"}
+      ]
+    },
+    "run_kaiju": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "output",
+      "does": "Kaiju protein-level classification, for divergent or poorly referenced communities. configure_run turns it on when the databases sheet has a kaiju database.",
+      "change_when": [
+        {"value": true, "when": "The question names Kaiju among particular classifiers (then only the classifiers set true run; the sheet must have a kaiju database).", "evidence": "the question"},
+        {"value": false, "when": "The user asks to leave Kaiju out although their sheet has a database for it.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The question names no classifiers: the databases sheet decides."
+    },
+    "kaiju_expand_viruses": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Reports Kaiju virus hits per virus instead of summarised at kaiju_taxon_rank.",
+      "change_when": [
+        {"value": true, "when": "Kaiju runs and the question is about viruses.", "evidence": "the question, virome samples"}
+      ]
+    },
+    "kaiju_taxon_rank": {
+      "type": "enum", "allowed": ["phylum", "class", "order", "family", "genus", "species"], "default": "species", "risk": "output",
+      "does": "The single rank shown in the Kaiju taxon table.",
+      "change_when": [
+        {"value": "genus", "when": "Kaiju runs and the question is at genus level.", "evidence": "the question"}
+      ]
+    },
+    "run_kraken2": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "output",
+      "does": "Kraken2 k-mer classification. configure_run turns it on when the databases sheet has a kraken2 or bracken database (Bracken needs Kraken2, and Kraken2 runs on a Bracken database too).",
+      "change_when": [
+        {"value": true, "when": "The question names Kraken2 among particular classifiers (then only the classifiers set true run; the sheet must have a kraken2 or bracken database).", "evidence": "the question"},
+        {"value": false, "when": "The user asks to leave Kraken2 out although their sheet has a database for it (not possible while Bracken runs).", "evidence": "the question"}
+      ],
+      "keep_default_when": "The question names no classifiers: the databases sheet decides."
+    },
+    "kraken2_save_reads": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves Kraken2's classified and unclassified reads as FASTQ.",
+      "change_when": [
+        {"value": true, "when": "Kraken2 runs and the user wants the reads assigned to taxa (for example to pull out a pathogen's reads).", "evidence": "the question"}
+      ]
+    },
+    "kraken2_save_readclassifications": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves Kraken2's per-read taxonomic assignments.",
+      "change_when": [
+        {"value": true, "when": "Kraken2 runs and the user wants per-read assignments.", "evidence": "the question"}
+      ]
+    },
+    "kraken2_save_minimizers": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Adds minimizer counts to the Kraken2 report (eight columns), which helps judge whether a low-abundance hit is real.",
+      "change_when": [
+        {"value": true, "when": "Kraken2 runs and the question is pathogen or low-abundance detection, where distinct-minimizer counts help separate true hits from false ones.", "evidence": "the question"}
+      ]
+    },
+    "run_krakenuniq": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "output",
+      "does": "KrakenUniq, which adds unique k-mer counts to tell real hits from false positives (pathogen screening). configure_run turns it on when the databases sheet has a krakenuniq database.",
+      "change_when": [
+        {"value": true, "when": "The question names KrakenUniq among particular classifiers (then only the classifiers set true run; the sheet must have a krakenuniq database).", "evidence": "the question"},
+        {"value": false, "when": "The user asks to leave KrakenUniq out although their sheet has a database for it.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The question names no classifiers: the databases sheet decides."
+    },
+    "krakenuniq_save_reads": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves KrakenUniq's classified and unclassified reads as FASTA (pairs merged).",
+      "change_when": [
+        {"value": true, "when": "KrakenUniq runs and the user wants the reads assigned to taxa.", "evidence": "the question"}
+      ]
+    },
+    "krakenuniq_save_readclassifications": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves KrakenUniq's per-read taxonomic assignments.",
+      "change_when": [
+        {"value": true, "when": "KrakenUniq runs and the user wants per-read assignments.", "evidence": "the question"}
+      ]
+    },
+    "run_bracken": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "output",
+      "does": "Bracken re-estimates species abundance from Kraken2's classification, for a question about relative abundance. Needs Kraken2 (configure_run adds run_kraken2). configure_run turns it on when the databases sheet has a bracken database. Short reads only: not run on Nanopore rows.",
+      "change_when": [
+        {"value": true, "when": "The question names Bracken (or Kraken2 with abundance re-estimation) among particular classifiers (then only the classifiers set true run; the sheet must have a bracken database).", "evidence": "the question"},
+        {"value": false, "when": "The user asks to leave Bracken out although their sheet has a database for it.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The question names no classifiers: the databases sheet decides."
+    },
+    "bracken_save_intermediatekraken2": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the intermediate Kraken2 files Bracken was run on into the Kraken2 results.",
+      "change_when": [
+        {"value": true, "when": "Bracken runs and the user also wants the Kraken2 reports behind it.", "evidence": "the question"}
+      ]
+    },
+    "run_malt": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "output",
+      "does": "MALT alignment, used for ancient or low-abundance pathogen screening. Does not align pairs (each read alone unless merged). configure_run turns it on when the databases sheet has a malt database.",
+      "change_when": [
+        {"value": true, "when": "The question names MALT among particular classifiers (then only the classifiers set true run; the sheet must have a malt database).", "evidence": "the question"},
+        {"value": false, "when": "The user asks to leave MALT out although their sheet has a database for it.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The question names no classifiers: the databases sheet decides."
+    },
+    "malt_mode": {
+      "type": "enum", "allowed": ["Unknown", "BlastN", "BlastP", "BlastX", "Classifier"], "default": "BlastN", "risk": "fails",
+      "does": "MALT alignment mode; must match how the MALT database was built. BlastN (nucleotide) is recommended, especially for very short reads such as ancient DNA; BlastX translates reads, like DIAMOND.",
+      "change_when": [
+        {"value": "BlastX", "when": "MALT runs against a protein database the user built for BlastX mode.", "evidence": "the user's database"}
+      ]
+    },
+    "malt_save_reads": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves MALT-aligned reads (SAM; not fully valid for downstream tools).",
+      "change_when": [
+        {"value": true, "when": "MALT runs and the user wants the alignments (for example for damage authentication of ancient pathogens).", "evidence": "the question"}
+      ]
+    },
+    "malt_generate_megansummary": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Writes a MEGAN summary file (.megan) from MALT's results, for exploring in MEGAN.",
+      "change_when": [
+        {"value": true, "when": "MALT runs and the user works in MEGAN.", "evidence": "the question"}
+      ]
+    },
+    "run_metaphlan": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "output",
+      "does": "MetaPhlAn marker-gene profiles (bacteria, archaea, eukaryotes, species level, relative abundance). configure_run turns it on when the databases sheet has a metaphlan database.",
+      "change_when": [
+        {"value": true, "when": "The question names MetaPhlAn among particular classifiers (then only the classifiers set true run; the sheet must have a metaphlan database).", "evidence": "the question"},
+        {"value": false, "when": "The user asks to leave MetaPhlAn out although their sheet has a database for it.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The question names no classifiers: the databases sheet decides."
+    },
+    "metaphlan_save_samfiles": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves MetaPhlAn's marker-gene alignments (SAM), which StrainPhlAn needs.",
+      "change_when": [
+        {"value": true, "when": "MetaPhlAn runs and the question is about strains (StrainPhlAn afterwards).", "evidence": "the question"}
+      ]
+    },
+    "run_motus": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "output",
+      "does": "mOTUs marker-gene profiles, including species without a reference genome. Does not take FASTA input; long reads are split first. configure_run turns it on when the databases sheet has a motus database.",
+      "change_when": [
+        {"value": true, "when": "The question names mOTUs among particular classifiers (then only the classifiers set true run; the sheet must have a motus database).", "evidence": "the question"},
+        {"value": false, "when": "The user asks to leave mOTUs out although their sheet has a database for it.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The question names no classifiers: the databases sheet decides."
+    },
+    "motus_use_relative_abundance": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "mOTUs reports relative abundances instead of read counts (taxprofiler uses counts by default for consistency with other tools).",
+      "change_when": [
+        {"value": true, "when": "mOTUs runs and the user wants relative abundances from it directly.", "evidence": "the question"}
+      ]
+    },
+    "motus_remove_ncbi_ids": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "mOTUs reports species names only, without NCBI taxon IDs (which taxprofiler keeps for comparability with other tools).",
+      "change_when": [
+        {"value": true, "when": "mOTUs runs and the user wants names only.", "evidence": "the question"}
+      ]
+    },
+    "motus_save_mgc_read_counts": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves read counts per mOTU marker-gene cluster.",
+      "change_when": [
+        {"value": true, "when": "mOTUs runs and the user wants marker-gene-cluster counts.", "evidence": "the question"}
+      ]
+    },
+    "motus_longprep_splittinglength": {
+      "type": "integer", "default": 300, "risk": "silent",
+      "does": "Length long reads are split into for mOTUs profiling.",
+      "change_when": [
+        {"value": 150, "when": "mOTUs on long reads and the user names a different split length.", "evidence": "the question"}
+      ]
+    },
+    "motus_longprep_minlen": {
+      "type": "integer", "default": 50, "risk": "silent",
+      "does": "Minimum length of the split pieces kept for mOTUs.",
+      "change_when": [
+        {"value": 100, "when": "mOTUs on long reads and the user names a value.", "evidence": "the question"}
+      ]
+    },
+    "motus_save_split_longreads": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves the split long reads mOTUs profiled.",
+      "change_when": [
+        {"value": true, "when": "mOTUs on long reads and the user wants the split reads.", "evidence": "the question"}
+      ]
+    },
+    "run_kmcp": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "output",
+      "does": "KMCP profiling, including viruses; short reads only (not run on Nanopore rows). configure_run turns it on when the databases sheet has a kmcp database.",
+      "change_when": [
+        {"value": true, "when": "The question names KMCP among particular classifiers (then only the classifiers set true run; the sheet must have a kmcp database).", "evidence": "the question"},
+        {"value": false, "when": "The user asks to leave KMCP out although their sheet has a database for it.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The question names no classifiers: the databases sheet decides."
+    },
+    "kmcp_save_search": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves KMCP's search output (genome chunks sharing k-mers with each read).",
+      "change_when": [
+        {"value": true, "when": "KMCP runs and the user wants its search results.", "evidence": "the question"}
+      ]
+    },
+    "run_ganon": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "output",
+      "does": "ganon classification and abundance; not run on Nanopore rows. configure_run turns it on when the databases sheet has a ganon database.",
+      "change_when": [
+        {"value": true, "when": "The question names ganon among particular classifiers (then only the classifiers set true run; the sheet must have a ganon database).", "evidence": "the question"},
+        {"value": false, "when": "The user asks to leave ganon out although their sheet has a database for it.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The question names no classifiers: the databases sheet decides."
+    },
+    "ganon_save_readclassifications": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Saves ganon's per-read assignments.",
+      "change_when": [
+        {"value": true, "when": "ganon runs and the user wants per-read assignments.", "evidence": "the question"}
+      ]
+    },
+    "ganon_report_type": {
+      "type": "enum", "allowed": ["abundance", "reads", "matches", "dist", "corr"], "default": "reads", "risk": "silent",
+      "does": "Value in ganon's report: read counts (reads), abundance estimates (abundance, genome-size corrected), matches, dist or corr.",
+      "change_when": [
+        {"value": "abundance", "when": "ganon runs and the question is about relative abundance of taxa rather than read counts.", "evidence": "the question"}
+      ]
+    },
+    "ganon_report_rank": {
+      "type": "string", "default": "default", "risk": "output",
+      "does": "Rank(s) at which ganon reports hits: default (ganon's preset), all, or one rank from superkingdom to assembly.",
+      "change_when": [
+        {"value": "species", "when": "ganon runs and the question is at species level only.", "evidence": "the question"}
+      ]
+    },
+    "ganon_report_toppercentile": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "ganon reports only hits within this top percentile; 0 means all. Cuts the long tail of low-confidence hits.",
+      "change_when": [
+        {"value": 99, "when": "ganon runs and the user wants the low-abundance tail removed.", "evidence": "the question"}
+      ]
+    },
+    "ganon_report_mincount": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Minimum reads a ganon hit needs to be reported; 0 means no minimum.",
+      "change_when": [
+        {"value": 10, "when": "ganon runs and the user wants hits with very few reads dropped.", "evidence": "the question"}
+      ]
+    },
+    "ganon_report_maxcount": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Maximum reads a ganon hit may have to be reported; 0 means no maximum.",
+      "change_when": [
+        {"value": 10000, "when": "ganon runs and the user wants only rarer hits reported.", "evidence": "the question"}
+      ]
+    },
+    "run_sylph": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "output",
+      "does": "sylph genome-level abundance (not standardised by TAXPASTA). configure_run turns it on when the databases sheet has a sylph database.",
+      "change_when": [
+        {"value": true, "when": "The question names sylph among particular classifiers (then only the classifiers set true run; the sheet must have a sylph database).", "evidence": "the question"},
+        {"value": false, "when": "The user asks to leave sylph out although their sheet has a database for it.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The question names no classifiers: the databases sheet decides."
+    },
+    "sylph_taxonomy": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "sylph-tax taxonomy file that adds a taxonomic path to each sylph hit; without it sylph reports genome files, not a taxonomic profile.",
+      "change_when": [
+        {"value": "ask", "when": "sylph runs and the question needs taxon names: ask for the sylph taxonomy file matching the user's sylph database.", "evidence": "the question"}
+      ]
+    },
+    "sylph_data_type": {
+      "type": "enum", "allowed": ["relative_abundance", "sequence_abundance", "ANI"], "default": "relative_abundance", "risk": "output",
+      "does": "Abundance metric merged from sylph: relative (taxonomic) abundance, sequence abundance or ANI.",
+      "change_when": [
+        {"value": "sequence_abundance", "when": "sylph runs and the user wants the share of reads rather than of cells.", "evidence": "the question"}
+      ]
+    },
+    "run_melon": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "output",
+      "does": "Melon, for long-read prokaryotic profiles (not standardised by TAXPASTA); not run on short-read rows. configure_run turns it on when the databases sheet has a melon database.",
+      "change_when": [
+        {"value": true, "when": "The question names Melon among particular classifiers on long reads (then only the classifiers set true run; the sheet must have a melon database).", "evidence": "the question"},
+        {"value": false, "when": "The user asks to leave Melon out although their sheet has a database for it.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The question names no classifiers: the databases sheet decides."
+    },
+    "melon_k2_db": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Kraken2 database Melon uses to pre-filter non-prokaryotic reads.",
+      "change_when": [
+        {"value": "ask", "when": "Melon runs on host-associated or eukaryote-rich long reads: ask whether the user has a Kraken2 database for Melon's pre-filter.", "evidence": "sample source, the question"}
+      ]
+    },
+    "run_metacache": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "output",
+      "does": "MetaCache classification (not standardised by TAXPASTA). configure_run turns it on when the databases sheet has a metacache database.",
+      "change_when": [
+        {"value": true, "when": "The question names MetaCache among particular classifiers (then only the classifiers set true run; the sheet must have a metacache database).", "evidence": "the question"},
+        {"value": false, "when": "The user asks to leave MetaCache out although their sheet has a database for it.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The question names no classifiers: the databases sheet decides."
+    },
+    "metacache_abundances": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "MetaCache prints all mapping information in separate columns (rank, taxon name, taxon ID).",
+      "change_when": [
+        {"value": true, "when": "MetaCache runs and the user wants the expanded columns.", "evidence": "the question"}
+      ]
+    },
+    "run_profile_standardisation": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "output",
+      "does": "TAXPASTA plus each tool's native merge: one standardised table per classifier and database with a column per sample. Those TAXPASTA tables come back into NExtSEEK as run-level Taxonomic Profile rows. Unset, the release's default (off) leaves only each tool's own per-sample reports.",
+      "change_when": [
+        {"value": true, "when": "The question compares samples, or compares classifiers or databases, in one table.", "evidence": "the question, more than one sample in the cohort"}
+      ]
+    },
+    "standardisation_motus_generatebiom": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Writes the merged mOTUs table as BIOM instead of TSV.",
+      "change_when": [
+        {"value": true, "when": "mOTUs runs, profiles are standardised and the user wants BIOM.", "evidence": "the question"}
+      ]
+    },
+    "run_krona": {
+      "type": "boolean", "default": null, "upstream_default": false, "risk": "output",
+      "does": "Krona interactive pie charts per classifier and database (Kraken2, Centrifuge, Kaiju; MALT only with krona_taxonomy_directory). Unset, the release's default (off) stands.",
+      "change_when": [
+        {"value": true, "when": "The question wants to browse each sample's composition interactively.", "evidence": "the question"}
+      ]
+    },
+    "krona_taxonomy_directory": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "Krona taxonomy directory (built with Krona's updateTaxonomy.sh), needed only for Krona plots of MALT output.",
+      "change_when": [
+        {"value": "ask", "when": "run_krona is on and MALT runs: ask for a Krona taxonomy directory on Luria, or say MALT will have no Krona plot.", "evidence": "the question"}
+      ]
+    },
+    "taxpasta_ignore_errors": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "taxpasta merge skips individual profiles that cause errors instead of failing the merge (at least two good profiles are needed).",
+      "change_when": [
+        {"value": true, "when": "run_profile_standardisation is on and the cohort includes samples likely to give empty or broken profiles (negative controls, blanks, very low-depth libraries), so one bad profile does not lose the whole table.", "evidence": "sample names or types such as NTC, blank, negative control"}
+      ]
+    },
+    "standardisation_taxpasta_format": {
+      "type": "enum", "allowed": ["tsv", "csv", "arrow", "parquet", "biom"], "default": "tsv", "risk": "output",
+      "does": "File format of the TAXPASTA tables. NExtSEEK's reingest reads the tsv tables back.",
+      "change_when": [
+        {"value": "biom", "when": "The user explicitly wants BIOM tables and accepts that they will not come back into NExtSEEK.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Almost always: tsv is what comes back into NExtSEEK."
+    }
+  }
+}

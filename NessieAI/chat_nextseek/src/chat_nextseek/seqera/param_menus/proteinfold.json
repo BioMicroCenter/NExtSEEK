@@ -1,0 +1,311 @@
+{
+  "pipeline": "proteinfold",
+  "revision": "2.0.0",
+  "source": "nf-core/proteinfold 2.0.0 nextflow_schema.json, nextflow.config, conf/dbs.config, docs/usage.md and docs/usage/<mode>.md (esmfold, colabfold, alphafold2, boltz, helixfold3); defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them.",
+    "Decide the mode first (one per run), from the question: speed or many sequences favour esmfold, accuracy favours colabfold or alphafold2. Then set ONLY the preset and options of that mode; the other modes' settings do nothing in this run.",
+    "Each row is one D.PSEQ protein FASTA. Whether a FASTA holds ONE complex (several chains folded together) or several independent proteins decides the model preset and split_fasta. The evidence is the D.PSEQ ChainCount (2 or more is a complex), the sample name and the question (an interface, a dimer, an antibody heavy plus light chain, an assembly). Every preset default is a single-chain one, and upstream's docs warn that a single-chain preset folds a multi-entry FASTA as separate monomers, silently: when ChainCount is missing, or the samples disagree, and the question does not settle it, ask whether each FASTA is one complex or single chains.",
+    "Every mode but esmfold needs its database folder (hundreds of GB to about 2 TB), and none is staged on Luria: configure_run asks the user for that mode's path (required_user_params). Choosing such a mode is fine when the question needs its accuracy; tell the user it needs their staged databases. boltz also reads colabfold_db for its MSAs, which configure_run does not ask for: if boltz is chosen, ask the user for a ColabFold database path too, or the pipeline downloads about 1 TB.",
+    "Runs are CPU-only (use_gpu is not offered: Luria GPU partitions are not confirmed) and MSAs come from local databases (use_msa_server is not offered). Never pick a cheaper mode or setting to save time: the run is on the HPC.",
+    "Ligands, cofactors, nucleic acids or modified residues need an all-atom mode AND a YAML or JSON input describing those molecules, which a D.PSEQ FASTA does not hold: say the question cannot be run from NExtSEEK today rather than folding the protein alone."
+  ],
+  "excluded": {
+    "database folders asked of the user by configure_run (required_user_params) when their mode is chosen": [
+      "colabfold_db", "alphafold2_db", "boltz_db", "rosettafold_all_atom_db", "alphafold3_db",
+      "alphafold3_params_path", "helixfold3_db", "rosettafold2na_db"
+    ],
+    "shared database root (each mode's own folder, asked by configure_run, is what the launch sets; with neither, the pipeline downloads the databases into the run folder)": [
+      "db"
+    ],
+    "per-file database and weight paths the pipeline derives from the mode's database folder (set the folder, never these)": [
+      "alphafold2_bfd_path", "alphafold2_small_bfd_path", "alphafold2_params_path", "alphafold2_mgnify_path",
+      "alphafold2_pdb70_path", "alphafold2_pdb_mmcif_path", "alphafold2_pdb_obsolete_path", "alphafold2_uniref30_path",
+      "alphafold2_uniref90_path", "alphafold2_pdb_seqres_path", "alphafold2_uniprot_path",
+      "alphafold3_small_bfd_path", "alphafold3_mgnify_path", "alphafold3_pdb_mmcif_path", "alphafold3_uniref90_path",
+      "alphafold3_pdb_seqres_path", "alphafold3_uniprot_path", "alphafold3_rnacentral_path", "alphafold3_nt_rna_path",
+      "alphafold3_rfam_path",
+      "colabfold_envdb_path", "colabfold_uniref30_path", "colabfold_alphafold2_params_path", "colabfold_alphafold2_params_tags",
+      "esmfold_params_path",
+      "boltz_ccd_path", "boltz_model_path", "boltz2_aff_path", "boltz2_conf_path", "boltz2_mols_path",
+      "rosettafold2na_uniref30_path", "rosettafold2na_bfd_path", "rosettafold2na_pdb100_path", "rosettafold2na_weights_path",
+      "rosettafold2na_rna_path",
+      "rosettafold_all_atom_uniref30_path", "rosettafold_all_atom_bfd_path", "rosettafold_all_atom_pdb100_path",
+      "rosettafold_all_atom_paper_weights_path",
+      "helixfold3_init_models_path", "helixfold3_uniclust30_path", "helixfold3_ccd_preprocessed_path", "helixfold3_rfam_path",
+      "helixfold3_bfd_path", "helixfold3_small_bfd_path", "helixfold3_uniprot_path", "helixfold3_pdb_seqres_path",
+      "helixfold3_uniref90_path", "helixfold3_mgnify_path", "helixfold3_pdb_mmcif_path", "helixfold3_maxit_src_path",
+      "helixfold3_obsolete_path"
+    ],
+    "download links the pipeline uses only when a database or weight file is not staged (upstream's URLs stand)": [
+      "alphafold2_bfd_link", "alphafold2_small_bfd_link", "alphafold2_params_link", "alphafold2_mgnify_link",
+      "alphafold2_pdb70_link", "alphafold2_pdb_mmcif_link", "alphafold2_pdb_obsolete_link", "alphafold2_uniref30_link",
+      "alphafold2_uniref90_link", "alphafold2_pdb_seqres_link", "alphafold2_uniprot_sprot_link", "alphafold2_uniprot_trembl_link",
+      "alphafold3_small_bfd_link", "alphafold3_mgnify_link", "alphafold3_pdb_mmcif_link", "alphafold3_uniref90_link",
+      "alphafold3_pdb_seqres_link", "alphafold3_uniprot_link", "alphafold3_rnacentral_link", "alphafold3_nt_rna_link",
+      "alphafold3_rfam_link",
+      "colabfold_db_link", "colabfold_uniref30_link", "colabfold_alphafold2_params_link",
+      "esmfold_3B_v1", "esm2_t36_3B_UR50D", "esm2_t36_3B_UR50D_contact_regression",
+      "boltz_ccd_link", "boltz_model_link", "boltz2_aff_link", "boltz2_conf_link", "boltz2_mols_link",
+      "rosettafold2na_uniref30_link", "rosettafold2na_bfd_link", "rosettafold2na_pdb100_link", "rosettafold2na_weights_link",
+      "rfam_full_region_link", "rfam_cm_link", "rnacentral_rfam_annotations_link", "rnacentral_id_mapping_link",
+      "rnacentral_sequences_link",
+      "rosettafold_all_atom_uniref30_link", "rosettafold_all_atom_bfd_link", "rosettafold_all_atom_pdb100_link",
+      "rosettafold_all_atom_paper_weights_link",
+      "helixfold3_init_models_link", "helixfold3_uniclust30_link", "helixfold3_ccd_preprocessed_link", "helixfold3_rfam_link",
+      "helixfold3_bfd_link", "helixfold3_small_bfd_link", "helixfold3_pdb_seqres_link", "helixfold3_uniref90_link",
+      "helixfold3_mgnify_link", "helixfold3_pdb_mmcif_link", "helixfold3_uniprot_sprot_link", "helixfold3_uniprot_trembl_link",
+      "helixfold3_obsolete_link", "helixfold3_maxit_src_link"
+    ],
+    "public MSA server endpoint (use_msa_server is not offered: sending sequences to a server outside MIT needs the owner's ruling)": [
+      "msa_server_url"
+    ],
+    "compute and GPU settings that do not change the predictions (Luria runs are CPU-only)": [
+      "alphafold2_mode", "colabfold_use_gpu_relax", "colabfold_db_load_mode", "colabfold_create_index", "boltz_use_kernels"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "hook_url", "version", "publish_dir_mode", "validate_params",
+      "pipelines_testdata_base_path", "multiqc_config", "multiqc_logo", "multiqc_methods_description",
+      "custom_config_version", "custom_config_base", "config_profile_name", "config_profile_description",
+      "config_profile_contact", "config_profile_url", "trace_report_suffix", "help", "help_full", "show_hidden"
+    ]
+  },
+  "params": {
+    "mode": {
+      "type": "enum",
+      "allowed": ["esmfold", "colabfold", "alphafold2", "boltz", "rosettafold_all_atom", "alphafold3", "helixfold3", "rosettafold2na"],
+      "default": "esmfold", "upstream_default": "alphafold2", "risk": "silent",
+      "does": "Prediction method, one per run (upstream accepts a comma list; the launcher takes one). esmfold: a protein language model, no MSA and no database; fast, least accurate, worst on orphan or designed proteins with few relatives. colabfold: AlphaFold2 weights with a fast local MMseqs2 MSA; near-AlphaFold2 accuracy. alphafold2: the reference method (HHblits/JackHMMER MSAs, ~2 TB databases), slowest. boltz, rosettafold_all_atom, alphafold3, helixfold3 (all-atom) and rosettafold2na (protein-nucleic acid) model other molecules only from a YAML or JSON input a D.PSEQ FASTA does not hold. Every mode but esmfold needs its database folder from the user. The fallback is esmfold, not upstream's alphafold2, because alphafold2 with no staged database downloads about 2 TB into the run folder; esmfold downloads about 8 GB of weights.",
+      "change_when": [
+        {"value": "colabfold", "when": "The question needs an accurate model of a single chain or a complex (a publication figure, interface residues, a mutation's structural effect, docking) rather than a quick look. Tell the user it needs their staged ColabFold databases (about 1 TB), which configure_run asks for.", "evidence": "the question"},
+        {"value": "alphafold2", "when": "The user asks for AlphaFold2 itself, or for results comparable with AlphaFold DB or a published AlphaFold2 model, or wants pTM/PAE from the reference implementation. Needs their staged AlphaFold2 databases (about 2 TB).", "evidence": "the question"},
+        {"value": "alphafold3", "when": "The user asks for AlphaFold3 for a protein-only FASTA and has Google's AlphaFold3 weights under its licence (configure_run asks for the weights and the databases).", "evidence": "the question"},
+        {"value": "boltz", "when": "The user asks for Boltz on protein chains. Needs their Boltz weights and, for MSAs, a ColabFold database path: ask for both.", "evidence": "the question"}
+      ],
+      "keep_default_when": "A quick structure, many sequences, a first look at fold or domain boundaries, or no stated need for MSA-level accuracy: esmfold needs no database. When the question asks for accuracy but the user has no staged databases for an MSA mode, say so and ask whether to run esmfold instead."
+    },
+    "esmfold_model_preset": {
+      "type": "enum", "allowed": ["monomer", "multimer"], "default": "monomer", "risk": "silent",
+      "does": "esmfold mode only. multimer folds all chains of a FASTA together as one complex; monomer folds each sequence as its own chain. Upstream warns that monomer processes a multi-entry FASTA as a series of monomers, not as one complex, with no error.",
+      "change_when": [
+        {"value": "multimer", "when": "mode is esmfold and each FASTA is one complex: ChainCount 2 or more on the D.PSEQ samples, or the question is about an interface, a dimer or an assembly. If ChainCount is missing or differs between samples and the question does not settle it, ask whether each FASTA is one complex or single chains.", "evidence": "D.PSEQ ChainCount, the sample name, the question"}
+      ],
+      "keep_default_when": "ChainCount 1, or the FASTA lists independent proteins to fold one by one (then split_fasta true is the cleaner way)."
+    },
+    "colabfold_model_preset": {
+      "type": "enum", "allowed": ["alphafold2_ptm", "alphafold2_multimer_v1", "alphafold2_multimer_v2", "alphafold2_multimer_v3"], "default": "alphafold2_ptm", "risk": "silent",
+      "does": "colabfold mode only. alphafold2_ptm: single-chain AlphaFold2 weights with pTM; alphafold2_multimer_v1, v2, v3: AlphaFold-Multimer weights for complexes, v3 the newest and most accurate. Upstream warns that alphafold2_ptm processes a multi-entry FASTA as a series of monomers, not as one complex, with no error.",
+      "change_when": [
+        {"value": "alphafold2_multimer_v3", "when": "mode is colabfold and each FASTA is one complex: ChainCount 2 or more, or an interface, dimer or assembly question. If ChainCount is missing or differs between samples and the question does not settle it, ask.", "evidence": "D.PSEQ ChainCount, the sample name, the question"},
+        {"value": "alphafold2_multimer_v2", "when": "A complex, and the user wants results comparable with earlier work run on Multimer v2 (use v1 the same way).", "evidence": "the question"}
+      ],
+      "keep_default_when": "ChainCount 1 or single proteins folded one by one."
+    },
+    "alphafold2_model_preset": {
+      "type": "enum", "allowed": ["monomer", "monomer_casp14", "monomer_ptm", "multimer"], "default": "monomer_ptm", "risk": "silent",
+      "does": "alphafold2 mode only. monomer_ptm: single chain, also reports pTM and PAE; monomer: the original single-chain models without pTM; monomer_casp14: single chain with 8x the ensembling used at CASP14, slowest and marginally most accurate; multimer: AlphaFold-Multimer for complexes. Upstream warns that every monomer preset processes a multi-entry FASTA as a series of monomers, not as one complex, with no error.",
+      "change_when": [
+        {"value": "multimer", "when": "mode is alphafold2 and each FASTA is one complex: ChainCount 2 or more, or an interface, dimer or assembly question. If ChainCount is missing or differs between samples and the question does not settle it, ask.", "evidence": "D.PSEQ ChainCount, the sample name, the question"},
+        {"value": "monomer_casp14", "when": "A single chain and the question asks for the most accurate model AlphaFold2 can give (the extra ensembling costs runtime only).", "evidence": "the question"},
+        {"value": "monomer", "when": "A single chain and the user wants the original non-pTM models, for example to match an earlier analysis.", "evidence": "the question"}
+      ],
+      "keep_default_when": "ChainCount 1 or single proteins folded one by one."
+    },
+    "split_fasta": {
+      "type": "boolean", "default": null, "risk": "silent",
+      "does": "Treats each sequence of a multi-sequence FASTA as its own entry, folded separately and in parallel, as if each were its own samplesheet row. Left unset (upstream's false) a multi-sequence FASTA is one entry, folded as a complex only with a multimer preset and as separate monomers otherwise.",
+      "change_when": [
+        {"value": true, "when": "A FASTA holds several independent proteins to fold one by one (a list of variants, a protein family, a proteome subset), not one complex. Never with a multimer preset.", "evidence": "the question, the sample name or description, ChainCount above 1 with no complex in the question"}
+      ],
+      "keep_default_when": "One sequence per FASTA, or one complex per FASTA folded with a multimer preset."
+    },
+    "esmfold_num_recycles": {
+      "type": "integer", "default": 4, "risk": "silent",
+      "does": "esmfold mode only: how many times the model's output is fed back for refinement. More recycles improve some hard targets.",
+      "change_when": [
+        {"value": 8, "when": "A hard target: a large or multi-domain protein, or one whose earlier model had low confidence (pLDDT). 8 to 12 is the usual range.", "evidence": "sequence length, the question, an earlier run's confidence"}
+      ]
+    },
+    "colabfold_num_recycles": {
+      "type": "integer", "default": 3, "risk": "silent",
+      "does": "colabfold mode only: how many times AlphaFold2's output is fed back for refinement. More recycles improve some hard targets and complex interfaces.",
+      "change_when": [
+        {"value": 6, "when": "A hard target or a complex whose interface came out with low confidence (ipTM, PAE) in an earlier run. 6 to 12 is the usual range.", "evidence": "the question, an earlier run's confidence"}
+      ]
+    },
+    "colabfold_use_amber": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "colabfold mode only: a short Amber force-field relaxation that removes steric clashes; non-clashing atoms stay pinned, so the fold barely changes. Docking, molecular dynamics or other physics-based use of the structure needs it.",
+      "change_when": [
+        {"value": false, "when": "The user wants the raw unrelaxed models (for example to compare with unrelaxed predictions) and will not use the structure for physics-based work.", "evidence": "the question"}
+      ]
+    },
+    "colabfold_use_templates": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "colabfold mode only: uses PDB structures of homologues as templates. The ColabFold notebooks do not use templates by default.",
+      "change_when": [
+        {"value": true, "when": "The question wants the model guided by known structures of close homologues (a protein family with solved structures, modelling a variant of a solved protein).", "evidence": "the question"}
+      ],
+      "keep_default_when": "A de novo prediction, or a benchmark where solved structures must not leak in."
+    },
+    "alphafold2_max_template_date": {
+      "type": "string", "default": "2038-01-19", "risk": "silent",
+      "does": "alphafold2 mode only: no PDB template released after this date (YYYY-MM-DD) is used. Molecules already solved in the PDB are trivially predicted from their own structure.",
+      "change_when": [
+        {"value": "2021-05-14", "when": "Benchmarking: the user wants templates deposited before a date (for example before the target's structure was released, or the CASP14 cut-off used here). Use the user's date.", "evidence": "the question"}
+      ]
+    },
+    "alphafold2_full_dbs": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "alphafold2 mode only: searches the full BFD instead of small BFD (redundancy reduced). Full BFD can give deeper MSAs for some targets; the user's staged folder must hold bfd/, or the run fails. When unset it follows full_dbs.",
+      "change_when": [
+        {"value": true, "when": "The user's AlphaFold2 databases include the full BFD and the question asks for maximum accuracy, or for a target with few homologues where MSA depth matters.", "evidence": "the question, the user's answer about their databases"}
+      ]
+    },
+    "full_dbs": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Global switch for the full databases (at this revision it sets alphafold2_full_dbs when that is unset). The staged folder must hold the full BFD.",
+      "change_when": [
+        {"value": true, "when": "Same reasons as alphafold2_full_dbs; prefer setting alphafold2_full_dbs directly.", "evidence": "the question, the user's answer about their databases"}
+      ]
+    },
+    "uniref30_prefix": {
+      "type": "enum", "allowed": ["UniRef30_2023_02", "UniRef30_2022_02", "UniRef30_2021_03"], "default": "UniRef30_2023_02", "risk": "fails",
+      "does": "Which UniRef30 release the HHblits search reads from the database folder's uniref30/ (file names start with this prefix). It must match the release the user staged.",
+      "change_when": [
+        {"value": "UniRef30_2022_02", "when": "The user's staged database holds an older UniRef30 release; use the one they name.", "evidence": "the user's answer about their databases"}
+      ]
+    },
+    "alphafold2_params_prefix": {
+      "type": "enum", "allowed": ["alphafold_params_2022-12-06", "alphafold_params_2022-03-02", "alphafold_params_2022-01-19", "alphafold_params_2021-07-14"], "default": "alphafold_params_2022-12-06", "risk": "fails",
+      "does": "alphafold2 mode only: which AlphaFold2 weight release is read from params/ in the database folder. The newest (2022-12-06) carries Multimer v3; older ones carry older Multimer weights.",
+      "change_when": [
+        {"value": "alphafold_params_2022-03-02", "when": "The user's staged folder holds only an older weight release, or they want results comparable with earlier work on a named release.", "evidence": "the user's answer, the question"}
+      ]
+    },
+    "alphafold2_random_seed": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "alphafold2 mode only: fixes AlphaFold2's random seed so a rerun reproduces the same models. Unset, inference is stochastic.",
+      "change_when": [
+        {"value": 42, "when": "The user wants reproducible models, or to repeat an earlier run's seed (use theirs).", "evidence": "the question"}
+      ]
+    },
+    "boltz_model": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "boltz mode only: boltz2 (the pipeline's behaviour when unset) or boltz1.",
+      "change_when": [
+        {"value": "boltz1", "when": "The user asks for Boltz-1, for example to match earlier results.", "evidence": "the question"}
+      ]
+    },
+    "boltz_use_potentials": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "boltz mode only: inference-time steering potentials that improve physical validity (fewer clashes, correct chirality), at much higher runtime and memory.",
+      "change_when": [
+        {"value": true, "when": "mode is boltz and the structure will be used where physical validity matters (docking, simulation, a figure of an interface). Runtime is not a reason to leave it off.", "evidence": "the question"}
+      ]
+    },
+    "helixfold3_infer_times": {
+      "type": "integer", "default": 4, "risk": "silent",
+      "does": "helixfold3 mode only: number of independent seeds HelixFold3 predicts from; more seeds sample more alternatives for the ranking.",
+      "change_when": [
+        {"value": 8, "when": "A hard target, or the user wants more sampled models to rank.", "evidence": "the question"}
+      ]
+    },
+    "helixfold3_max_template_date": {
+      "type": "string", "default": "2038-01-19", "risk": "silent",
+      "does": "helixfold3 mode only: no PDB template released after this date (YYYY-MM-DD) is used.",
+      "change_when": [
+        {"value": "2021-09-30", "when": "Benchmarking against structures released after a date; use the user's date.", "evidence": "the question"}
+      ]
+    },
+    "helixfold3_precision": {
+      "type": "enum", "allowed": ["bf16", "fp32"], "default": "bf16", "risk": "fails",
+      "does": "helixfold3 mode only: numerical precision of inference. Upstream: bf16 runs on A100, H100 or newer accelerators; other hardware needs fp32.",
+      "change_when": [
+        {"value": "fp32", "when": "mode is helixfold3: Luria runs are CPU-only, not on a bf16-capable accelerator. Whether HelixFold3 runs on CPU at all at this revision is not verified: tell the user.", "evidence": "the launch's CPU-only setup"}
+      ]
+    },
+    "skip_foldseek": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "Foldseek easy-search of each top-ranked structure against a structure database (results as HTML in foldseek_easysearch/). Off by default; it needs foldseek_db and foldseek_db_path.",
+      "change_when": [
+        {"value": false, "when": "The question asks which known structures the predicted one resembles (fold or function annotation of an uncharacterised protein, remote homologues). Set foldseek_db and ask for foldseek_db_path with it.", "evidence": "the question"}
+      ]
+    },
+    "foldseek_db": {
+      "type": "string", "default": null, "risk": "fails",
+      "does": "Name of the Foldseek database inside foldseek_db_path (the search reads <foldseek_db_path>/<foldseek_db>), for example pdb100, afdb50 or afdb_swissprot.",
+      "change_when": [
+        {"value": "pdb100", "when": "skip_foldseek is false and the question is about experimentally solved homologues; use the name of what the user staged.", "evidence": "the question, the user's answer about their databases"},
+        {"value": "afdb50", "when": "skip_foldseek is false and the question wants the widest coverage (predicted structures of most of UniProt).", "evidence": "the question, the user's answer about their databases"}
+      ]
+    },
+    "foldseek_db_path": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Folder on the cluster holding the Foldseek databases. Not staged on Luria.",
+      "change_when": [
+        {"value": "ask", "when": "skip_foldseek is set false: ask where the Foldseek databases are, as a path on the cluster.", "evidence": "the question"}
+      ]
+    },
+    "foldseek_easysearch_arg": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Arguments for foldseek easy-search, overriding the pipeline's own (which write HTML with --format-mode 3).",
+      "change_when": [
+        {"value": "--format-mode 3 -e 0.001", "when": "The user asks for a stricter or different search (an e-value, exhaustive search); keep --format-mode 3 for the HTML report.", "evidence": "the question"}
+      ]
+    },
+    "esmfold_db": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Folder on the cluster holding staged ESMFold weights (<path>/params/ with esmfold_3B_v1.pt and the two esm2_t36_3B_UR50D files). Not staged on Luria yet; left unset, each run downloads them (about 8 GB) into its own folder, which works.",
+      "change_when": [
+        {"value": "ask", "when": "The user says they keep a copy of the ESMFold weights on the cluster and want it used: ask for its path.", "evidence": "the question"}
+      ]
+    },
+    "use_gpu": {
+      "type": "boolean", "default": null, "risk": "fails",
+      "does": "Runs the predictors on a GPU. Not offered: Luria GPU partitions are not confirmed and the submit requests no GPU, so every run uses upstream's CPU default. ESMFold on CPU takes minutes per sequence; the MSA modes take far longer.",
+      "change_when": [],
+      "keep_default_when": "Always."
+    },
+    "use_msa_server": {
+      "type": "boolean", "default": null, "risk": "fails",
+      "does": "Builds MSAs on the public ColabFold MMseqs2 server instead of local databases. Not offered: it sends the sequences to a server outside MIT, which needs the owner's ruling.",
+      "change_when": [],
+      "keep_default_when": "Always. If the user has no local databases and asks for this, say it needs the owner's approval."
+    },
+    "save_intermediates": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the raw intermediate files of each predictor (MSAs, feature pickles, all models) in the results.",
+      "change_when": [
+        {"value": true, "when": "The user wants the MSAs or all raw model outputs, for example to rerun or analyse them elsewhere.", "evidence": "the question"}
+      ]
+    },
+    "skip_visualisation": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the per-structure visual reports (pLDDT, PAE and coverage plots, structure views).",
+      "change_when": [
+        {"value": true, "when": "The user asks for structures only, without the HTML reports.", "evidence": "the question"}
+      ]
+    },
+    "skip_multiqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the MultiQC summary report.",
+      "change_when": [
+        {"value": true, "when": "The user asks for no MultiQC report.", "evidence": "the question"}
+      ]
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 261101ABC structure prediction", "when": "Name the report after the study or project the sequences belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

@@ -1,0 +1,938 @@
+{
+  "pipeline": "eager",
+  "revision": "2.5.3",
+  "source": "nf-core/eager 2.5.3 nextflow_schema.json, nextflow.config, main.nf (its parameter checks), docs/usage.md (TSV input and the human population-genetics and pathogen tutorials) and docs/output.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them.",
+    "Colour_Chemistry (2 or 4), Strandedness (single or double) and UDG_Treatment (none, half or full) are columns of the TSV samplesheet, set per library row from its Sequencer, LibraryType and Protocol (the param atlas rules), not parameters here. eager ignores udg_type, single_stranded and colour_chemistry for TSV input, so they are excluded. Read each row's values first: poly-G trimming, BAM trimming, PMDtools, deduplication and genotyping choices follow from them.",
+    "Decide what the question needs before switching modules on: authentication only (damage, preseq, endogenous content), human population genetics (sex, contamination, genotypes on trimmed BAMs), a pathogen or mitochondrial genome (genotyping, consensus, SNP table), or capture efficiency. Most run_* modules are off by default and cost nothing to leave off when the question does not need them; Luria runs whatever is switched on.",
+    "The reference is the species FASTA Nessie resolves from the samples (GENCODE GRCh38 for human, whose contigs are chr-named: chrX, chrY, chrM). When the question is about another organism than the sample's species (an ancient pathogen in human remains, an animal's mtDNA), the reference is not set here: ask the user.",
+    "Not offered on this launch: the metagenomic screen (MALT or Kraken2, and MaltExtract authentication: no classifier database is staged on Luria), pileupCaller and ANGSD genotyping (no SNP panel is staged; ANGSD writes likelihoods, not a VCF), BAM input and genotyping from mapDamage-rescaled BAMs. Say so when the question asks for one.",
+    "configure_run refuses run_genotyping without genotyping_tool, genotyping_source trimmed without run_trim_bam, genotyping_source pmd without run_pmdtools, and bam_mapping_quality_threshold above 0 without run_bam_filtering. eager itself exits on run_bedtools_coverage without anno_file, run_vcf2genome or run_multivcfanalyzer without run_genotyping and genotyping_tool ug, run_multivcfanalyzer with gatk_ploidy other than 2, and skip_collapse together with skip_trim. Set the partners together."
+  ],
+  "excluded": {
+    "set per row by the TSV samplesheet (Colour_Chemistry, SeqType, Strandedness, UDG_Treatment and BAM columns, decided per library by the param atlas); eager ignores these for TSV input": [
+      "udg_type", "single_stranded", "single_end", "colour_chemistry", "bam"
+    ],
+    "BAM input (not offered: the TSV's BAM column is always NA, every library starts from FASTQ)": [
+      "run_convertinputbam"
+    ],
+    "reference genome and index files (Nessie sets the FASTA from the samples' species; eager builds the indices on every run unless save_reference keeps them)": [
+      "fasta", "genome", "igenomes_base", "igenomes_ignore", "bwa_index", "bt2_index", "fasta_index", "seq_dict"
+    ],
+    "metagenomic screening and authentication (not offered: no MALT or Kraken2 database is staged on Luria; template ruling)": [
+      "metagenomic_complexity_filter", "metagenomic_complexity_entropy", "run_metagenomic_screening", "metagenomic_tool",
+      "database", "metagenomic_min_support_reads", "percent_identity", "malt_mode", "malt_alignment_mode",
+      "malt_top_percent", "malt_min_support_mode", "malt_min_support_percent", "malt_max_queries", "malt_memory_mode",
+      "malt_sam_output", "run_maltextract", "maltextract_taxon_list", "maltextract_ncbifiles", "maltextract_filter",
+      "maltextract_toppercent", "maltextract_destackingoff", "maltextract_downsamplingoff",
+      "maltextract_duplicateremovaloff", "maltextract_matches", "maltextract_megansummary",
+      "maltextract_percentidentity", "maltextract_topalignment"
+    ],
+    "pileupCaller and ANGSD settings (not offered: the template allows genotyping_tool ug, hc or freebayes only; pileupCaller needs a SNP panel not staged on Luria, and ANGSD writes genotype likelihoods, not a VCF reingest can register)": [
+      "pileupcaller_bedfile", "pileupcaller_snpfile", "pileupcaller_method", "pileupcaller_transitions_mode",
+      "pileupcaller_min_map_quality", "pileupcaller_min_base_quality", "angsd_glmodel", "angsd_glformat",
+      "angsd_createfasta", "angsd_fastamethod"
+    ],
+    "job resource caps the Luria run configuration sets": [
+      "max_cpus", "max_memory", "max_time"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "publish_dir_mode", "help", "validate_params", "email", "email_on_fail", "plaintext_email",
+      "max_multiqc_email_size", "monochrome_logs", "multiqc_config", "tracedir", "show_hidden_params", "enable_conda",
+      "schema_ignore_params", "custom_config_version", "custom_config_base", "hostnames", "config_profile_name",
+      "config_profile_description", "config_profile_contact", "config_profile_url", "awsqueue", "awsregion", "awscli"
+    ]
+  },
+  "params": {
+    "snpcapture_bed": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "BED (3 or 6 columns) of the SNP positions targeted by an array or in-solution SNP capture (1240K, 390K and similar), in the reference's coordinates and contig names. Qualimap then reports on-target coverage of those SNPs (in its results folder, not MultiQC).",
+      "change_when": [
+        {"value": "ask", "when": "The libraries are SNP-capture libraries (1240K or another panel): ask for the panel's BED on Luria, matching the reference's chr-named contigs.", "evidence": "LibraryStrategy or LibrarySelection capture, the capture panel in the protocol"}
+      ]
+    },
+    "large_ref": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Makes samtools write CSI instead of BAI indices. Upstream: required for references larger than 3.5 GB (BAI also cannot index a contig longer than 512 Mb); not needed for human GRCh37 or GRCh38.",
+      "change_when": [
+        {"value": true, "when": "The reference is larger than 3.5 GB or has a chromosome over 512 Mb (many plant, amphibian and conifer genomes).", "evidence": "Species and its reference size"}
+      ]
+    },
+    "save_reference": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the BWA (or Bowtie 2) index, FASTA index and sequence dictionary this run builds, in reference_genome/, so later runs on the same reference can reuse them.",
+      "change_when": [
+        {"value": true, "when": "Later runs on the same reference are planned.", "evidence": "the question"}
+      ]
+    },
+    "skip_fastqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips FastQC before and after adapter removal.",
+      "change_when": [
+        {"value": true, "when": "The user does not want FastQC reports.", "evidence": "the question"}
+      ]
+    },
+    "skip_adapterremoval": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips AdapterRemoval entirely: no adapter or quality trimming and no merging of overlapping pairs (equivalent to skip_collapse plus skip_trim). Short ancient molecules then keep adapter sequence and map poorly.",
+      "change_when": [
+        {"value": true, "when": "The FASTQs were already adapter-clipped and merged before registration and the user wants them mapped as they are.", "evidence": "the protocol or the question says reads were preprocessed"}
+      ]
+    },
+    "skip_preseq": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips Preseq library complexity estimation.",
+      "change_when": [
+        {"value": true, "when": "The user does not want complexity curves.", "evidence": "the question"}
+      ]
+    },
+    "skip_deduplication": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips duplicate removal: PCR duplicates stay in, inflating coverage and genotype confidence.",
+      "change_when": [
+        {"value": true, "when": "Only when the user explicitly wants duplicates kept (for example reads were deduplicated before registration).", "evidence": "the question"}
+      ]
+    },
+    "skip_damage_calculation": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the DNA damage profile (DamageProfiler or mapDamage), the first authentication evidence for ancient DNA.",
+      "change_when": [
+        {"value": true, "when": "Only when the user does not want damage profiles, for example modern control libraries.", "evidence": "the question"}
+      ]
+    },
+    "skip_qualimap": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips Qualimap coverage and mapping statistics (including SNP-capture on-target metrics).",
+      "change_when": [
+        {"value": true, "when": "The user does not want coverage statistics.", "evidence": "the question"}
+      ]
+    },
+    "complexity_filter_poly_g": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "fastp trims the poly-G tails 2-colour instruments (NextSeq, NovaSeq) write when a molecule is shorter than the read; they otherwise inflate GC content and hurt mapping. It acts only on rows whose Colour_Chemistry is 2.",
+      "change_when": [
+        {"value": true, "when": "Any library was sequenced on a 2-colour instrument (NextSeq, NovaSeq, iSeq, MiniSeq), so some TSV rows carry Colour_Chemistry 2.", "evidence": "Sequencer, the Colour_Chemistry column"}
+      ],
+      "keep_default_when": "Every library was sequenced on a 4-colour instrument (HiSeq, MiSeq)."
+    },
+    "complexity_filter_poly_g_min": {
+      "type": "integer", "default": 10, "risk": "silent",
+      "does": "Minimum length of a poly-G tail before fastp trims it.",
+      "change_when": [
+        {"value": 5, "when": "The user wants shorter poly-G runs trimmed too.", "evidence": "the question"}
+      ]
+    },
+    "clip_forward_adaptor": {
+      "type": "string", "default": "AGATCGGAAGAGCACACGTCTGAACTCCAGTCAC", "risk": "silent",
+      "does": "Adapter sequence AdapterRemoval clips from read 1 (Illumina TruSeq by default). A wrong adapter leaves adapter in the reads of short molecules, which then fail to map or map wrongly.",
+      "change_when": [
+        {"value": "CTGTCTCTTATACACATCTCCGAGCCCACGAGAC", "when": "The libraries were built with Nextera or another non-TruSeq adapter (use the read-1 adapter the protocol names; this is Nextera's).", "evidence": "ExpressionKit or library kit in the protocol"}
+      ]
+    },
+    "clip_reverse_adaptor": {
+      "type": "string", "default": "AGATCGGAAGAGCGTCGTGTAGGGAAAGAGTGTA", "risk": "silent",
+      "does": "Adapter sequence AdapterRemoval clips from read 2 of paired-end libraries.",
+      "change_when": [
+        {"value": "CTGTCTCTTATACACATCTGACGCTGCCGACGA", "when": "The libraries were built with Nextera or another non-TruSeq adapter (use the read-2 adapter the protocol names; this is Nextera's).", "evidence": "library kit in the protocol"}
+      ]
+    },
+    "clip_adapters_list": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "File listing every adapter combination (forward and reverse columns) to remove from all files; overrides the two clip_*_adaptor settings.",
+      "change_when": [
+        {"value": "ask", "when": "The cohort mixes libraries built with different adapters: ask for an AdapterRemoval adapter list covering all of them.", "evidence": "different library kits across the samples' protocols"}
+      ]
+    },
+    "clip_readlength": {
+      "type": "integer", "default": 30, "risk": "silent",
+      "does": "Minimum read length kept after adapter removal and merging. Upstream warns that for libraries with many very short reads (single-stranded protocols) filtering here distorts endogenous DNA estimates; filtering after mapping (bam_filter_minreadlength) is then more realistic.",
+      "change_when": [
+        {"value": 25, "when": "Very short molecules are expected (single-stranded libraries, very old or poorly preserved material) and the user wants them kept for mapping, with length filtering moved to bam_filter_minreadlength.", "evidence": "Strandedness single, the sample's age or preservation in the metadata"},
+        {"value": 35, "when": "The question needs only reads long enough to place uniquely (population genetics on a large genome).", "evidence": "the question"}
+      ]
+    },
+    "clip_min_read_quality": {
+      "type": "integer", "default": 20, "risk": "silent",
+      "does": "Bases at read ends below this quality are clipped by AdapterRemoval.",
+      "change_when": [
+        {"value": 30, "when": "The user wants stricter quality trimming.", "evidence": "the question"}
+      ]
+    },
+    "min_adap_overlap": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "Minimum overlap with the adapter before AdapterRemoval trims it.",
+      "change_when": [
+        {"value": 3, "when": "The user wants fewer chance 1-2 base adapter matches trimmed from read ends.", "evidence": "the question"}
+      ]
+    },
+    "skip_collapse": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Turns off merging of overlapping read pairs; pairs are then mapped as pairs. Paired-end libraries only, and never with skip_trim (eager exits; use skip_adapterremoval instead).",
+      "change_when": [
+        {"value": true, "when": "Paired-end libraries of long-insert DNA (modern or well-preserved samples) whose reads rarely overlap, and the user wants paired mapping.", "evidence": "SeqType PE, modern or well-preserved samples in the metadata, insert size in the protocol"}
+      ],
+      "keep_default_when": "Ancient DNA: most molecules are shorter than the reads, so merging recovers whole molecules."
+    },
+    "skip_trim": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Turns off adapter and quality trimming while still merging pairs. Never with skip_collapse.",
+      "change_when": [
+        {"value": true, "when": "Reads were already adapter-trimmed before registration but pairs still need merging.", "evidence": "the protocol or the question"}
+      ]
+    },
+    "preserve5p": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Turns off quality trimming at the 5' end of reads, and all quality trimming of merged reads, whose ends both mark the molecule's position for duplicate removal. The human pop-gen tutorial sets it with dedupper dedup and mergedonly.",
+      "change_when": [
+        {"value": true, "when": "dedupper is dedup: DeDup needs the true start and end of each merged molecule.", "evidence": "dedupper dedup"}
+      ]
+    },
+    "mergedonly": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Only merged reads go downstream; unmerged pairs and singletons are discarded after AdapterRemoval. Upstream recommends it with DeDup (which warns it will likely fail otherwise).",
+      "change_when": [
+        {"value": true, "when": "dedupper is dedup.", "evidence": "dedupper dedup"},
+        {"value": true, "when": "The question needs only reads whose mates overlapped (short, authentically ancient molecules) and the user accepts losing the rest.", "evidence": "the question"}
+      ]
+    },
+    "qualitymax": {
+      "type": "integer", "default": 41, "risk": "fails",
+      "does": "Highest Phred score AdapterRemoval accepts in the FASTQs; reads with higher scores stop it with an error.",
+      "change_when": [
+        {"value": 42, "when": "The instrument or basecaller writes quality scores above 41 (use the highest it writes; some newer instruments reach the mid-40s), or an earlier run failed on a quality-score error.", "evidence": "Sequencer, an earlier failed run"}
+      ]
+    },
+    "run_post_ar_trimming": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Trims a fixed number of bases from read ends after adapter removal (fastp), by the four post_ar_trim_* counts, which all default to 7: for inline (internal) barcodes ligated onto the molecules, or to cut known damage before mapping.",
+      "change_when": [
+        {"value": true, "when": "The libraries carry inline barcodes ligated to the molecules (set the post_ar_trim_* counts to the barcode length), or the user wants damaged ends removed before mapping instead of BAM trimming.", "evidence": "inline or internal barcodes in the protocol, the question"}
+      ]
+    },
+    "post_ar_trim_front": {
+      "type": "integer", "default": 7, "risk": "silent",
+      "does": "Bases trimmed from the start of merged reads or read 1 when run_post_ar_trimming is on.",
+      "change_when": [
+        {"value": 5, "when": "run_post_ar_trimming is on: set it to the inline barcode length or the damage length to remove.", "evidence": "barcode length in the protocol"}
+      ]
+    },
+    "post_ar_trim_tail": {
+      "type": "integer", "default": 7, "risk": "silent",
+      "does": "Bases trimmed from the end of merged reads or read 1 when run_post_ar_trimming is on.",
+      "change_when": [
+        {"value": 5, "when": "run_post_ar_trimming is on: set it to the inline barcode length or the damage length to remove.", "evidence": "barcode length in the protocol"}
+      ]
+    },
+    "post_ar_trim_front2": {
+      "type": "integer", "default": 7, "risk": "silent",
+      "does": "Bases trimmed from the start of unmerged read 2 when run_post_ar_trimming is on.",
+      "change_when": [
+        {"value": 5, "when": "run_post_ar_trimming is on: set it to the inline barcode length or the damage length to remove.", "evidence": "barcode length in the protocol"}
+      ]
+    },
+    "post_ar_trim_tail2": {
+      "type": "integer", "default": 7, "risk": "silent",
+      "does": "Bases trimmed from the end of unmerged read 2 when run_post_ar_trimming is on.",
+      "change_when": [
+        {"value": 5, "when": "run_post_ar_trimming is on: set it to the inline barcode length or the damage length to remove.", "evidence": "barcode length in the protocol"}
+      ]
+    },
+    "mapper": {
+      "type": "enum", "allowed": ["bwaaln", "bwamem", "circularmapper", "bowtie2"], "default": "bwaaln", "risk": "silent",
+      "does": "Read mapper. bwaaln (upstream's default) is eager's recommended mapper for short, damaged ancient reads. bwamem suits longer reads (well-preserved or modern controls) but is rarely used for aDNA. circularmapper extends a circular contig (circulartarget) so reads spanning its origin map. bowtie2 runs in local mode by default, soft-clipping damaged ends.",
+      "change_when": [
+        {"value": "circularmapper", "when": "The question is about a circular genome (mitochondrial DNA, a bacterial chromosome or plasmid) and reads across its origin must map; set circulartarget to that contig's name.", "evidence": "the question (mtDNA, a pathogen's chromosome)"},
+        {"value": "bwamem", "when": "The libraries hold mostly long reads: modern or very well-preserved DNA, or modern controls.", "evidence": "modern samples or read lengths in the metadata"},
+        {"value": "bowtie2", "when": "The study's protocol names Bowtie 2, or the user wants local alignment that soft-clips damaged ends instead of BAM trimming (as in some ancient pathogen work).", "evidence": "the protocol, the question"}
+      ]
+    },
+    "bwaalnn": {
+      "type": "number", "default": 0.01, "risk": "silent",
+      "does": "bwa aln -n: how many mismatches a read may carry, as the fraction of alignments missed under a 2% uniform error rate. Lower allows more mismatches. 0.01 (Oliva et al. 2021) is permissive enough for damage and divergence from the reference; 0.04 (Schubert et al. 2012, the older default) is stricter.",
+      "change_when": [
+        {"value": 0.04, "when": "The user wants stricter mapping (fewer mismatched reads from contaminants or diverged relatives) or to match an analysis that used 0.04.", "evidence": "the question"},
+        {"value": 0.001, "when": "The ancient genome is expected to be quite diverged from the reference (an extinct relative or a distant strain) and the user wants more mismatches allowed, accepting more spurious hits.", "evidence": "the sample's species versus the reference, the question"}
+      ]
+    },
+    "bwaalnk": {
+      "type": "integer", "default": 2, "risk": "silent",
+      "does": "bwa aln -k: maximum edit distance in the seed (only matters when seeding is on, bwaalnl below read length).",
+      "change_when": [
+        {"value": 1, "when": "The user wants a stricter seed, for example to match an earlier analysis.", "evidence": "the question"}
+      ]
+    },
+    "bwaalnl": {
+      "type": "integer", "default": 1024, "risk": "silent",
+      "does": "bwa aln -l seed length. 1024 turns seeding off, as Schubert et al. 2012 recommend for ancient DNA, because a seed at the read start would sit on damaged bases. The pathogen tutorial uses 16 to speed up seeding.",
+      "change_when": [
+        {"value": 32, "when": "All libraries are full-UDG treated (damage removed), or the user wants to match an analysis that used a seed; never only to save time.", "evidence": "UDG_Treatment full on every row, the question"}
+      ]
+    },
+    "bwaalno": {
+      "type": "integer", "default": 2, "risk": "silent",
+      "does": "bwa aln -o: number of gap openings allowed.",
+      "change_when": [
+        {"value": 1, "when": "The user wants fewer gaps allowed, for example to match an earlier analysis.", "evidence": "the question"}
+      ]
+    },
+    "circularextension": {
+      "type": "integer", "default": 500, "risk": "silent",
+      "does": "circularmapper only: bases by which the circular contig is extended so reads over its origin map.",
+      "change_when": [
+        {"value": 1000, "when": "circularmapper with reads longer than the extension (rare for aDNA), or the user names another value.", "evidence": "read lengths, the question"}
+      ]
+    },
+    "circulartarget": {
+      "type": "string", "default": "MT", "risk": "silent",
+      "does": "circularmapper only: the FASTA header of the contig treated as circular. A name absent from the reference means nothing is circularised.",
+      "change_when": [
+        {"value": "chrM", "when": "circularmapper on Luria's GENCODE human or mouse reference (GRCh38, GRCm39), whose mitochondrial contig is chrM.", "evidence": "Species (the reference Nessie resolves)"},
+        {"value": "NC_003143.1", "when": "circularmapper on a bacterial reference: use that chromosome's FASTA header as the user or the reference gives it.", "evidence": "the reference, the question"}
+      ],
+      "keep_default_when": "Ensembl-named references (macaque Mfas6.0, Mmul_10), whose mitochondrial contig is MT."
+    },
+    "circularfilter": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "circularmapper only: removes reads that did not map to the circular contig (and other contigs) from the BAM.",
+      "change_when": [
+        {"value": true, "when": "circularmapper and the question is only about the circular genome (for example mtDNA alone).", "evidence": "the question"}
+      ]
+    },
+    "bt2_alignmode": {
+      "type": "enum", "allowed": ["local", "end-to-end"], "default": "local", "risk": "silent",
+      "does": "Bowtie 2 only: local (default, following Cahill et al. 2018 and Poullet and Orlando 2020) soft-clips read ends that do not fit, such as damaged bases; end-to-end aligns every base.",
+      "change_when": [
+        {"value": "end-to-end", "when": "mapper bowtie2 and the reads were damage-trimmed beforehand or are UDG-full, and the user wants whole-read alignment (stricter against diverged contaminants).", "evidence": "UDG_Treatment full, the question"}
+      ]
+    },
+    "bt2_sensitivity": {
+      "type": "enum", "allowed": ["no-preset", "very-fast", "fast", "sensitive", "very-sensitive"], "default": "sensitive", "risk": "silent",
+      "does": "Bowtie 2 only: preset of seed and effort settings.",
+      "change_when": [
+        {"value": "very-sensitive", "when": "mapper bowtie2 with short or divergent reads where the user wants maximum sensitivity.", "evidence": "the question"}
+      ]
+    },
+    "bt2n": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bowtie 2 only: -N, mismatches allowed in the seed (0 or 1); 0 keeps the preset's value.",
+      "change_when": [
+        {"value": 1, "when": "mapper bowtie2 and the user wants a mismatch allowed in the seed (damaged or diverged reads).", "evidence": "the question"}
+      ]
+    },
+    "bt2l": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bowtie 2 only: -L, seed length; 0 keeps the preset's value (20 local, 22 end-to-end).",
+      "change_when": [
+        {"value": 16, "when": "mapper bowtie2 with very short reads where the user wants a shorter seed.", "evidence": "the question"}
+      ]
+    },
+    "bt2_trim5": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bowtie 2 only: bases trimmed from the 5' end before alignment (left-over in-line barcodes or artefacts).",
+      "change_when": [
+        {"value": 2, "when": "mapper bowtie2 and the reads keep a known 5' artefact or barcode of that length.", "evidence": "the protocol"}
+      ]
+    },
+    "bt2_trim3": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bowtie 2 only: bases trimmed from the 3' end before alignment.",
+      "change_when": [
+        {"value": 2, "when": "mapper bowtie2 and the reads keep a known 3' artefact of that length.", "evidence": "the protocol"}
+      ]
+    },
+    "bt2_maxins": {
+      "type": "integer", "default": 500, "risk": "silent",
+      "does": "Bowtie 2 only: maximum fragment length of a valid paired alignment (unmerged pairs only, so mostly modern data).",
+      "change_when": [
+        {"value": 1000, "when": "mapper bowtie2 with skip_collapse on long-insert libraries.", "evidence": "insert size in the protocol"}
+      ]
+    },
+    "hostremoval_input_fastq": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Writes per-library copies of the input FASTQs with every read that mapped to the reference removed (or masked, by hostremoval_mode), for example to publish non-host (microbial) data without human reads.",
+      "change_when": [
+        {"value": true, "when": "The question is about non-host DNA (microbiome, pathogens, environmental DNA) and the reads must be shared or uploaded without host (human) reads.", "evidence": "the question, privacy constraints in the metadata"}
+      ]
+    },
+    "hostremoval_mode": {
+      "type": "enum", "allowed": ["strip", "replace", "remove"], "default": "remove", "risk": "output",
+      "does": "With hostremoval_input_fastq: remove drops mapped reads, replace masks their sequence with N (keeping pairs and read counts), strip removes them from the files.",
+      "change_when": [
+        {"value": "replace", "when": "Downstream tools need the original read count and pairing kept, with host sequence masked.", "evidence": "the question"}
+      ]
+    },
+    "run_bam_filtering": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Turns on BAM filtering after mapping: mapping-quality (bam_mapping_quality_threshold) and read-length (bam_filter_minreadlength) filters, and what happens to unmapped reads (bam_unmapped_type). Needed for either filter.",
+      "change_when": [
+        {"value": true, "when": "The question needs confidently placed reads (genotyping, population genetics: set bam_mapping_quality_threshold to 25 to 30 with it, as the human pop-gen tutorial does with 25) or only reads long enough to be informative (set bam_filter_minreadlength with it).", "evidence": "the question"},
+        {"value": true, "when": "Unmapped reads must be kept as FASTQ or BAM for other analyses (set bam_unmapped_type with it).", "evidence": "the question"}
+      ],
+      "keep_default_when": "A gene presence/absence question on a pathogen (the pathogen tutorial keeps quality 0 so duplicated genes keep their reads)."
+    },
+    "bam_mapping_quality_threshold": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Minimum mapping quality kept after mapping (samtools view -q); 0 keeps every mapped read. Above 0 it needs run_bam_filtering true: configure_run refuses it otherwise, and eager exits. 25 to 30 is common for human population genetics (25 in the tutorial keeps reads made slightly ambiguous by damage); 0 for gene presence/absence in pathogens, where duplicated genes map equally to two places.",
+      "change_when": []
+    },
+    "bam_filter_minreadlength": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Minimum length of mapped reads kept (with run_bam_filtering); 0 keeps every length. Upstream: used instead of clip_readlength it gives more realistic endogenous DNA percentages when most reads are very short (single-stranded libraries).",
+      "change_when": [
+        {"value": 30, "when": "run_bam_filtering is on and very short spurious hits must go (often 30 to 35 for aDNA), especially when clip_readlength was lowered for short single-stranded libraries.", "evidence": "the question, Strandedness single"}
+      ]
+    },
+    "bam_unmapped_type": {
+      "type": "enum", "allowed": ["discard", "keep", "bam", "fastq", "both"], "default": "discard", "risk": "output",
+      "does": "With run_bam_filtering: discard unmapped reads, keep them in the same BAM, or write them out as a separate BAM, FASTQ or both. keep is what happens without filtering.",
+      "change_when": [
+        {"value": "fastq", "when": "The unmapped reads are wanted for another analysis (metagenomic screening elsewhere, a second reference).", "evidence": "the question"}
+      ]
+    },
+    "dedupper": {
+      "type": "enum", "allowed": ["markduplicates", "dedup"], "default": "markduplicates", "risk": "silent",
+      "does": "Duplicate removal tool. markduplicates (Picard, the default) looks at the read start only, so it is conservative and correct for single-end data. dedup (aDNA-specific) uses both ends of merged reads, removing only true duplicates; it needs merged paired-end reads (set mergedonly, and preserve5p) and is not recommended when a library mixes single- and paired-end data, where it under-deduplicates and inflates coverage.",
+      "change_when": [
+        {"value": "dedup", "when": "Every library is paired-end and its reads will be merged, and the question cares about accurate coverage or complexity of short ancient molecules (the human pop-gen tutorial setup). Set mergedonly and preserve5p with it.", "evidence": "SeqType PE on every row, the question"}
+      ],
+      "keep_default_when": "Any library is single-end, or the cohort mixes single- and paired-end data (eager's usage docs advise markduplicates then)."
+    },
+    "dedup_all_merged": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Makes DeDup treat every read as merged (for reads not prefixed M_). Upstream offers it as a workaround for mixed single- and paired-end data but does not recommend it.",
+      "change_when": [
+        {"value": true, "when": "Only when the user asks for it with dedup.", "evidence": "the question"}
+      ]
+    },
+    "preseq_mode": {
+      "type": "enum", "allowed": ["c_curve", "lc_extrap"], "default": "c_curve", "risk": "output",
+      "does": "Preseq mode: c_curve computes the observed complexity curve; lc_extrap extrapolates the yield of deeper sequencing, with confidence intervals.",
+      "change_when": [
+        {"value": "lc_extrap", "when": "The question is whether libraries are worth sequencing deeper (screening runs deciding which libraries go to deep sequencing or capture).", "evidence": "the question, a screening run in the metadata"}
+      ]
+    },
+    "preseq_step_size": {
+      "type": "integer", "default": 1000, "risk": "output",
+      "does": "Step size of Preseq's curve. Upstream: smaller steps help when libraries are shallowly sequenced.",
+      "change_when": [
+        {"value": 100, "when": "Shallow screening libraries (few thousand to tens of thousands of reads).", "evidence": "read counts in the metadata"}
+      ]
+    },
+    "preseq_maxextrap": {
+      "type": "integer", "default": 10000000000, "risk": "output",
+      "does": "lc_extrap only: maximum extrapolation.",
+      "change_when": [
+        {"value": 1000000000, "when": "Only when the user asks for a different extrapolation range.", "evidence": "the question"}
+      ]
+    },
+    "preseq_terms": {
+      "type": "integer", "default": 100, "risk": "output",
+      "does": "lc_extrap only: maximum number of terms for extrapolation.",
+      "change_when": [
+        {"value": 50, "when": "Only when the user asks for it, for example after lc_extrap failed to converge.", "evidence": "the question"}
+      ]
+    },
+    "preseq_bootstrap": {
+      "type": "integer", "default": 100, "risk": "output",
+      "does": "lc_extrap only: bootstraps for the confidence intervals.",
+      "change_when": [
+        {"value": 1000, "when": "The user wants tighter confidence intervals on the extrapolation.", "evidence": "the question"}
+      ]
+    },
+    "preseq_cval": {
+      "type": "number", "default": 0.95, "risk": "output",
+      "does": "lc_extrap only: confidence level of the intervals.",
+      "change_when": [
+        {"value": 0.99, "when": "The user wants a different confidence level.", "evidence": "the question"}
+      ]
+    },
+    "damage_calculation_tool": {
+      "type": "enum", "allowed": ["damageprofiler", "mapdamage"], "default": "damageprofiler", "risk": "output",
+      "does": "Tool measuring C-to-T (and G-to-A) misincorporation at read ends, the first authentication evidence for ancient DNA. DamageProfiler is the default; mapDamage2 can downsample reads.",
+      "change_when": [
+        {"value": "mapdamage", "when": "The study compares with earlier mapDamage results, or the user asks for mapDamage.", "evidence": "the question"}
+      ]
+    },
+    "damageprofiler_length": {
+      "type": "integer", "default": 100, "risk": "output",
+      "does": "DamageProfiler length filter (-l).",
+      "change_when": [
+        {"value": 150, "when": "Longer reads (merged reads of long inserts) the user wants profiled in full.", "evidence": "read lengths, the question"}
+      ]
+    },
+    "damageprofiler_threshold": {
+      "type": "integer", "default": 15, "risk": "output",
+      "does": "Bases from each read end DamageProfiler profiles (-t).",
+      "change_when": [
+        {"value": 25, "when": "The user wants the damage profile over more positions.", "evidence": "the question"}
+      ]
+    },
+    "damageprofiler_yaxis": {
+      "type": "number", "default": 0.3, "risk": "output",
+      "does": "Maximum misincorporation frequency shown on the DamageProfiler plot (0.3 matches mapDamage); 0 autoscales, zooming in on low damage.",
+      "change_when": [
+        {"value": 0, "when": "UDG-treated or young samples with little damage, where a 30% axis hides it.", "evidence": "UDG_Treatment full or half, the sample's age"}
+      ]
+    },
+    "mapdamage_downsample": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "mapDamage only: maximum reads used for damage estimation (0 uses all). Upstream warns too low a value gives wrong estimates.",
+      "change_when": [
+        {"value": 100000, "when": "Only when the user asks for downsampled damage estimates; never just to save time.", "evidence": "the question"}
+      ]
+    },
+    "mapdamage_yaxis": {
+      "type": "number", "default": 0.3, "risk": "output",
+      "does": "mapDamage only: maximum misincorporation frequency shown on its plot.",
+      "change_when": [
+        {"value": 0.1, "when": "UDG-treated or young samples with little damage.", "evidence": "UDG_Treatment, the sample's age"}
+      ]
+    },
+    "run_pmdtools": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Runs PMDtools: scores every read's post-mortem damage and writes a BAM of only reads at or above pmdtools_threshold, i.e. reads authenticated as ancient one by one. Needed for genotyping_source pmd. PMD-filtered libraries are not merged before genotyping.",
+      "change_when": [
+        {"value": true, "when": "The question needs authentically ancient reads separated from modern contamination (contaminated samples, human remains handled by many people), or genotyping from damage-filtered reads (set genotyping_source pmd with it).", "evidence": "the question, contamination concerns in the metadata"}
+      ],
+      "keep_default_when": "Full-UDG libraries: their damage was removed, so PMD scores cannot separate ancient from modern reads."
+    },
+    "pmdtools_range": {
+      "type": "integer", "default": 10, "risk": "silent",
+      "does": "Bases from each read end PMDtools scans for damage.",
+      "change_when": [
+        {"value": 5, "when": "Half-UDG libraries (damage left only in the terminal bases) and the user wants the scan limited to the ends.", "evidence": "UDG_Treatment half"}
+      ]
+    },
+    "pmdtools_threshold": {
+      "type": "integer", "default": 3, "risk": "silent",
+      "does": "PMD score a read needs to pass the PMDtools filter; higher is stricter authentication at the cost of reads.",
+      "change_when": [
+        {"value": 5, "when": "The question needs stricter authentication (heavy modern contamination) and the user accepts losing reads.", "evidence": "the question, contamination estimates"}
+      ]
+    },
+    "pmdtools_reference_mask": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "BED of positions masked (set to N) in the reference before PMDtools, so a transition SNP's alternative allele is not counted as damage. Upstream suggests it for capture data.",
+      "change_when": [
+        {"value": "ask", "when": "run_pmdtools on SNP-capture libraries: ask for the capture panel's BED to mask.", "evidence": "capture in the metadata, run_pmdtools"}
+      ]
+    },
+    "pmdtools_max_reads": {
+      "type": "integer", "default": 10000, "risk": "output",
+      "does": "Reads PMDtools uses for its damage metrics (not the filtering). Upstream warns too low a value gives wrong metrics.",
+      "change_when": [
+        {"value": 100000, "when": "The user wants PMD metrics from more reads.", "evidence": "the question"}
+      ]
+    },
+    "pmdtools_platypus": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Adds the wider base-frequency list used by platypus to the PMDtools output.",
+      "change_when": [
+        {"value": true, "when": "The user wants the platypus base frequencies.", "evidence": "the question"}
+      ]
+    },
+    "run_mapdamage_rescaling": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "mapDamage2 rescaling: lowers the base quality of likely-damage T (and A) mismatches in a rescaled BAM, single-stranded mode for single-stranded libraries. Rescaled libraries are not merged with others and have no MultiQC output. Genotyping from the rescaled BAM (genotyping_source rescaled) is not offered on this launch.",
+      "change_when": [
+        {"value": true, "when": "The user wants damage-rescaled BAMs for their own downstream genotyping of non-UDG libraries.", "evidence": "the question, UDG_Treatment none"}
+      ]
+    },
+    "rescale_seqlength": {
+      "type": "integer", "default": 12, "risk": "silent",
+      "does": "Bases from each read end mapDamage rescales, unless the per-end lengths below are set.",
+      "change_when": [
+        {"value": 5, "when": "run_mapdamage_rescaling on libraries whose damage profile is confined to a few terminal bases (half-UDG).", "evidence": "UDG_Treatment half, the question"}
+      ]
+    },
+    "rescale_length_5p": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases from the 5' end mapDamage rescales; overrides rescale_seqlength when above 0.",
+      "change_when": [
+        {"value": 10, "when": "The user wants different rescaling lengths at the two ends.", "evidence": "the question"}
+      ]
+    },
+    "rescale_length_3p": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases from the 3' end mapDamage rescales; overrides rescale_seqlength when above 0.",
+      "change_when": [
+        {"value": 10, "when": "The user wants different rescaling lengths at the two ends.", "evidence": "the question"}
+      ]
+    },
+    "run_bedtools_coverage": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "bedtools reports read count, depth and breadth of coverage for each feature of anno_file (eager exits without one), for example gene presence or absence in an ancient pathogen.",
+      "change_when": [
+        {"value": true, "when": "The question is about coverage of particular genes or regions (virulence factors present or absent, coverage of target loci). Ask for anno_file with it.", "evidence": "the question"}
+      ]
+    },
+    "anno_file": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "GFF or BED of features in the reference's coordinates for run_bedtools_coverage. The pathogen tutorial notes a full GFF is redundant and a BED of the genes of interest is often better.",
+      "change_when": [
+        {"value": "ask", "when": "run_bedtools_coverage is wanted: ask for the BED or GFF of the features on Luria.", "evidence": "run_bedtools_coverage"}
+      ]
+    },
+    "anno_file_is_unsorted": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Says anno_file is not sorted in the reference's order (bedtools then runs without -sorted, using much more memory).",
+      "change_when": [
+        {"value": true, "when": "The user says the annotation file is not sorted like the reference FASTA.", "evidence": "the question"}
+      ]
+    },
+    "run_trim_bam": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Clips bases from read ends in the deduplicated BAM (bamUtil trimBam) by the bamutils_clip_* lengths for each library's strandedness and UDG treatment, so damage does not become false SNPs in genotyping. Applies only to rows with UDG_Treatment none or half; damage assessment still uses the untrimmed reads. Trimmed BAMs of one sample are merged. Needed for genotyping_source trimmed. With every clip length at 0 it changes nothing.",
+      "change_when": [
+        {"value": true, "when": "Genotyping is wanted and some libraries are non-UDG or half-UDG: set the matching bamutils_clip_* lengths and genotyping_source trimmed with it (the human pop-gen and pathogen tutorials both do).", "evidence": "UDG_Treatment none or half on the rows, run_genotyping, the question"}
+      ],
+      "keep_default_when": "No genotyping, or every library is full-UDG."
+    },
+    "bamutils_clip_double_stranded_half_udg_left": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases clipped from the 5' end of double-stranded half-UDG reads by run_trim_bam (bamUtil mirrors left and right for reverse reads). Half-UDG leaves damage in the first one or two bases.",
+      "change_when": [
+        {"value": 2, "when": "run_trim_bam with double-stranded half-UDG rows: the tutorials clip 2 bp, as half-UDG confines damage to the terminal bases. Use the protocol's or user's number when it differs.", "evidence": "Strandedness double and UDG_Treatment half on the rows"}
+      ]
+    },
+    "bamutils_clip_double_stranded_half_udg_right": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases clipped from the 3' end of double-stranded half-UDG reads by run_trim_bam.",
+      "change_when": [
+        {"value": 2, "when": "run_trim_bam with double-stranded half-UDG rows (the tutorials clip 2 bp).", "evidence": "Strandedness double and UDG_Treatment half on the rows"}
+      ]
+    },
+    "bamutils_clip_double_stranded_none_udg_left": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases clipped from the 5' end of double-stranded non-UDG reads by run_trim_bam: as far as the damage profile shows elevated C-to-T.",
+      "change_when": [
+        {"value": 3, "when": "run_trim_bam with double-stranded non-UDG rows: use the length the protocol or the user gives (from an earlier damage profile); the pathogen tutorial clips 3. When nothing says how far damage reaches, ask.", "evidence": "Strandedness double and UDG_Treatment none on the rows, an earlier damage profile"}
+      ]
+    },
+    "bamutils_clip_double_stranded_none_udg_right": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases clipped from the 3' end of double-stranded non-UDG reads by run_trim_bam: as far as the damage profile shows elevated G-to-A.",
+      "change_when": [
+        {"value": 3, "when": "run_trim_bam with double-stranded non-UDG rows: as for the left end (the pathogen tutorial clips 3); ask when nothing says.", "evidence": "Strandedness double and UDG_Treatment none on the rows"}
+      ]
+    },
+    "bamutils_clip_single_stranded_half_udg_left": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases clipped from the 5' end of single-stranded half-UDG reads by run_trim_bam. Single-stranded libraries show C-to-T at both ends.",
+      "change_when": [
+        {"value": 2, "when": "run_trim_bam with single-stranded half-UDG rows: use the protocol's or user's length; ask when nothing says.", "evidence": "Strandedness single and UDG_Treatment half on the rows"}
+      ]
+    },
+    "bamutils_clip_single_stranded_half_udg_right": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases clipped from the 3' end of single-stranded half-UDG reads by run_trim_bam.",
+      "change_when": [
+        {"value": 2, "when": "run_trim_bam with single-stranded half-UDG rows: use the protocol's or user's length; ask when nothing says.", "evidence": "Strandedness single and UDG_Treatment half on the rows"}
+      ]
+    },
+    "bamutils_clip_single_stranded_none_udg_left": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases clipped from the 5' end of single-stranded non-UDG reads by run_trim_bam.",
+      "change_when": [
+        {"value": 5, "when": "run_trim_bam with single-stranded non-UDG rows: use the length the protocol, an earlier damage profile or the user gives; ask when nothing says.", "evidence": "Strandedness single and UDG_Treatment none on the rows"}
+      ]
+    },
+    "bamutils_clip_single_stranded_none_udg_right": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "Bases clipped from the 3' end of single-stranded non-UDG reads by run_trim_bam.",
+      "change_when": [
+        {"value": 5, "when": "run_trim_bam with single-stranded non-UDG rows: use the length the protocol, an earlier damage profile or the user gives; ask when nothing says.", "evidence": "Strandedness single and UDG_Treatment none on the rows"}
+      ]
+    },
+    "bamutils_softclip": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "run_trim_bam soft-clips (CIGAR) instead of the default hard masking (clipped bases set to N with quality !).",
+      "change_when": [
+        {"value": true, "when": "Downstream tools need the original bases kept (soft-clipped) rather than masked.", "evidence": "the question"}
+      ]
+    },
+    "run_genotyping": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Genotypes the BAMs chosen by genotyping_source with genotyping_tool. configure_run refuses it without genotyping_tool.",
+      "change_when": [
+        {"value": true, "when": "The question asks for genotypes or variants: population genetics, a pathogen's SNPs, a mitochondrial haplogroup, a consensus genome or a SNP table. Set genotyping_tool with it, and for non- or half-UDG libraries run_trim_bam with genotyping_source trimmed.", "evidence": "the question"}
+      ]
+    },
+    "genotyping_tool": {
+      "type": "enum", "allowed": ["ug", "hc", "freebayes", "pileupcaller", "angsd", null], "default": null, "risk": "silent",
+      "does": "Genotyper for run_genotyping: ug (GATK 3.5 UnifiedGenotyper, eager's advice for low-coverage aDNA; required by run_vcf2genome and run_multivcfanalyzer), hc (GATK4 HaplotypeCaller, local de novo assembly, for higher coverage) or freebayes (haploid or pooled data). pileupcaller and angsd are in the schema but not offered: the launcher refuses them (no SNP panel staged; ANGSD writes likelihoods, not a VCF).",
+      "change_when": [
+        {"value": "ug", "when": "run_genotyping on low-coverage ancient genomes, or a consensus sequence (run_vcf2genome) or SNP table (run_multivcfanalyzer) is wanted.", "evidence": "the question, coverage expectations (shotgun screening, low endogenous content)"},
+        {"value": "hc", "when": "run_genotyping on high-coverage genomes (well-preserved samples, capture to high depth) where the user wants HaplotypeCaller's indel-aware calls or GVCFs for joint genotyping.", "evidence": "the question, high coverage"},
+        {"value": "freebayes", "when": "run_genotyping on a haploid organism (a bacterial pathogen) or pooled samples, with freebayes_p set to the ploidy.", "evidence": "the organism, the question"}
+      ]
+    },
+    "genotyping_source": {
+      "type": "enum", "allowed": ["raw", "pmd", "trimmed", "rescaled"], "default": "raw", "risk": "silent",
+      "does": "Which BAM is genotyped: raw (deduplicated, after any filtering), trimmed (needs run_trim_bam: for non- or half-UDG libraries, so damage does not become false transitions), pmd (needs run_pmdtools: only damage-authenticated reads) or rescaled (not offered here). configure_run refuses trimmed without run_trim_bam and pmd without run_pmdtools, and the launcher refuses rescaled. raw on non-UDG libraries silently calls damage as C-to-T and G-to-A SNPs. Set trimmed together with run_trim_bam, or pmd together with run_pmdtools.",
+      "change_when": [],
+      "keep_default_when": "Full-UDG libraries, or no genotyping."
+    },
+    "gatk_call_conf": {
+      "type": "integer", "default": 30, "risk": "silent",
+      "does": "Phred-scaled confidence a GATK call needs.",
+      "change_when": [
+        {"value": 20, "when": "Low coverage and the question accepts more false calls for more sites.", "evidence": "the question"}
+      ]
+    },
+    "gatk_ploidy": {
+      "type": "integer", "default": 2, "risk": "silent",
+      "does": "Ploidy GATK genotypes with. run_multivcfanalyzer requires 2 (eager exits otherwise), and the pathogen tutorial keeps 2 for a haploid pathogen so heterozygous positions reveal cross-mapping.",
+      "change_when": [
+        {"value": 1, "when": "A haploid organism (bacterial pathogen) or a mitochondrial genome, and run_multivcfanalyzer is off.", "evidence": "the organism or the question"}
+      ]
+    },
+    "gatk_downsample": {
+      "type": "integer", "default": 250, "risk": "silent",
+      "does": "UnifiedGenotyper downsamples positions covered deeper than this.",
+      "change_when": [
+        {"value": 1000, "when": "Very deep data (capture of a small genome) where the user wants more reads used per position.", "evidence": "the question"}
+      ]
+    },
+    "gatk_dbsnp": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "Uncompressed VCF of known SNPs used to annotate the output VCFs with rs IDs (no dbSNP is staged on Luria).",
+      "change_when": [
+        {"value": "ask", "when": "The user wants rs IDs in the VCFs: ask for an uncompressed dbSNP VCF matching the reference.", "evidence": "the question"}
+      ]
+    },
+    "gatk_hc_out_mode": {
+      "type": "enum", "allowed": ["EMIT_ALL_ACTIVE_SITES", "EMIT_ALL_CONFIDENT_SITES", "EMIT_VARIANTS_ONLY"], "default": "EMIT_VARIANTS_ONLY", "risk": "output",
+      "does": "HaplotypeCaller only: which sites go into the VCF.",
+      "change_when": [
+        {"value": "EMIT_ALL_CONFIDENT_SITES", "when": "genotyping_tool hc and the question needs confident reference calls too (to tell missing from reference).", "evidence": "the question"}
+      ]
+    },
+    "gatk_hc_emitrefconf": {
+      "type": "enum", "allowed": ["NONE", "GVCF", "BP_RESOLUTION"], "default": "GVCF", "risk": "output",
+      "does": "HaplotypeCaller only: reference-confidence output (GVCF by default, for later joint genotyping).",
+      "change_when": [
+        {"value": "NONE", "when": "genotyping_tool hc and the user wants a plain VCF, not a GVCF.", "evidence": "the question"}
+      ]
+    },
+    "gatk_ug_out_mode": {
+      "type": "enum", "allowed": ["EMIT_ALL_SITES", "EMIT_ALL_CONFIDENT_SITES", "EMIT_VARIANTS_ONLY"], "default": "EMIT_VARIANTS_ONLY", "risk": "silent",
+      "does": "UnifiedGenotyper only: which sites go into the VCF. run_vcf2genome needs EMIT_ALL_SITES; a SNP table across samples needs every site to tell reference from missing.",
+      "change_when": [
+        {"value": "EMIT_ALL_SITES", "when": "run_vcf2genome or run_multivcfanalyzer is on (the pathogen tutorial sets it for its SNP table).", "evidence": "run_vcf2genome or run_multivcfanalyzer"}
+      ]
+    },
+    "gatk_ug_genotype_model": {
+      "type": "enum", "allowed": ["SNP", "INDEL", "BOTH", "GENERALPLOIDYSNP", "GENERALPLOIDYINDEL"], "default": "SNP", "risk": "silent",
+      "does": "UnifiedGenotyper only: likelihood model (SNPs, indels or both). run_vcf2genome considers only SNP-model VCFs.",
+      "change_when": [
+        {"value": "BOTH", "when": "genotyping_tool ug and the question needs indels too, with no consensus (run_vcf2genome off).", "evidence": "the question"}
+      ]
+    },
+    "gatk_ug_keep_realign_bam": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps the BAMs realigned around candidate indels by GATK 3 IndelRealigner, next to the VCFs.",
+      "change_when": [
+        {"value": true, "when": "The user wants the realigned BAMs.", "evidence": "the question"}
+      ]
+    },
+    "gatk_ug_defaultbasequalities": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "UnifiedGenotyper only: base quality given to reads that lack one (-1, the effective default, sets none). For synthetic reads without qualities.",
+      "change_when": [
+        {"value": "30", "when": "Some input reads have no base qualities (synthetic or converted data).", "evidence": "the question"}
+      ]
+    },
+    "freebayes_C": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "FreeBayes only: minimum reads supporting an alternate allele.",
+      "change_when": [
+        {"value": 3, "when": "genotyping_tool freebayes and the user wants calls supported by several reads (fewer damage or error calls).", "evidence": "the question"}
+      ]
+    },
+    "freebayes_g": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "FreeBayes only: skips regions deeper than this (0 off).",
+      "change_when": [
+        {"value": 1000, "when": "genotyping_tool freebayes and collapsed repeats produce extreme-depth regions the user wants skipped.", "evidence": "the question"}
+      ]
+    },
+    "freebayes_p": {
+      "type": "integer", "default": 2, "risk": "silent",
+      "does": "FreeBayes only: ploidy (2 for diploid nuclear DNA, 1 for a haploid pathogen or mtDNA).",
+      "change_when": [
+        {"value": 1, "when": "genotyping_tool freebayes on a haploid organism or a mitochondrial genome.", "evidence": "the organism or the question"}
+      ]
+    },
+    "run_bcftools_stats": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "bcftools stats on the GATK and FreeBayes VCFs, for variant statistics in MultiQC.",
+      "change_when": [
+        {"value": false, "when": "The user does not want variant statistics.", "evidence": "the question"}
+      ]
+    },
+    "run_vcf2genome": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Builds a consensus FASTA per sample from a UnifiedGenotyper VCF and the reference (SNPs only); typical for small genomes such as mitochondria or a pathogen. Needs run_genotyping with genotyping_tool ug (eager exits otherwise), gatk_ug_out_mode EMIT_ALL_SITES and gatk_ug_genotype_model SNP.",
+      "change_when": [
+        {"value": true, "when": "The question asks for a consensus genome sequence (mitochondrial haplogroup, a pathogen genome for phylogenetics). Set run_genotyping, genotyping_tool ug and gatk_ug_out_mode EMIT_ALL_SITES with it.", "evidence": "the question"}
+      ]
+    },
+    "vcf2genome_outfile": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Suffix of the consensus FASTA file name (sample_suffix.fasta).",
+      "change_when": [
+        {"value": "mtDNA_consensus", "when": "run_vcf2genome and the user wants the files named for their content.", "evidence": "the question"}
+      ]
+    },
+    "vcf2genome_header": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "FASTA header of the consensus sequence.",
+      "change_when": [
+        {"value": "mtDNA_consensus", "when": "run_vcf2genome and the user wants a particular header.", "evidence": "the question"}
+      ]
+    },
+    "vcf2genome_minc": {
+      "type": "integer", "default": 5, "risk": "silent",
+      "does": "Minimum depth for a consensus call; below it N is written.",
+      "change_when": [
+        {"value": 3, "when": "Low-coverage genomes where the user accepts calls from fewer reads for a more complete consensus.", "evidence": "the question"}
+      ]
+    },
+    "vcf2genome_minq": {
+      "type": "integer", "default": 30, "risk": "silent",
+      "does": "Minimum genotype quality for a consensus call; below it N is written.",
+      "change_when": [
+        {"value": 20, "when": "The user accepts lower-quality calls for a more complete consensus.", "evidence": "the question"}
+      ]
+    },
+    "vcf2genome_minfreq": {
+      "type": "number", "default": 0.8, "risk": "silent",
+      "does": "Fraction of reads the majority allele needs for a consensus call; below it N is written.",
+      "change_when": [
+        {"value": 0.9, "when": "The user wants stricter calls (mixed samples or contamination).", "evidence": "the question"}
+      ]
+    },
+    "run_multivcfanalyzer": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "MultiVCFAnalyzer builds a SNP table and alignment across samples from UnifiedGenotyper VCFs, for phylogenetics of a pathogen or mtDNA and for checking multi-allelic positions that reveal cross-mapping. Needs run_genotyping, genotyping_tool ug and gatk_ploidy 2 (eager exits otherwise).",
+      "change_when": [
+        {"value": true, "when": "The question asks for a SNP table or alignment across samples (pathogen phylogeny, strain comparison). Set run_genotyping, genotyping_tool ug, gatk_ploidy 2 and gatk_ug_out_mode EMIT_ALL_SITES with it.", "evidence": "the question"}
+      ]
+    },
+    "write_allele_frequencies": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Writes each called allele's frequency into the MultiVCFAnalyzer SNP table, to assess cross-mapping.",
+      "change_when": [
+        {"value": true, "when": "run_multivcfanalyzer and the question is about mixed strains or contamination (the pathogen tutorial sets it).", "evidence": "the question"}
+      ]
+    },
+    "min_genotype_quality": {
+      "type": "integer", "default": 30, "risk": "silent",
+      "does": "MultiVCFAnalyzer: minimum genotype quality for a SNP to be considered.",
+      "change_when": [
+        {"value": 20, "when": "run_multivcfanalyzer on low-coverage genomes where the user accepts lower-quality calls.", "evidence": "the question"}
+      ]
+    },
+    "min_base_coverage": {
+      "type": "integer", "default": 5, "risk": "silent",
+      "does": "MultiVCFAnalyzer: minimum reads covering a position for a call; else N.",
+      "change_when": [
+        {"value": 3, "when": "run_multivcfanalyzer on low-coverage genomes where the user accepts calls from fewer reads.", "evidence": "the question"}
+      ]
+    },
+    "min_allele_freq_hom": {
+      "type": "number", "default": 0.9, "risk": "silent",
+      "does": "MultiVCFAnalyzer: allele frequency for a homozygous SNP call. The pathogen tutorial: for a phylogeny SNP table set it and min_allele_freq_het to the same value (for example 0.8), so no ambiguous IUPAC codes appear.",
+      "change_when": [
+        {"value": 0.8, "when": "run_multivcfanalyzer for a phylogeny SNP table: set min_allele_freq_het to the same value.", "evidence": "the question"}
+      ]
+    },
+    "min_allele_freq_het": {
+      "type": "number", "default": 0.9, "risk": "silent",
+      "does": "MultiVCFAnalyzer: allele frequency for a heterozygous call. Equal to min_allele_freq_hom, only homozygous calls are made; lower, frequencies in between are reported as ambiguous calls, which the pathogen tutorial uses (0.1) to inspect multi-allelic positions.",
+      "change_when": [
+        {"value": 0.1, "when": "run_multivcfanalyzer to inspect multi-allelic positions for cross-mapping or mixed strains, not for phylogeny.", "evidence": "the question"},
+        {"value": 0.8, "when": "run_multivcfanalyzer for a phylogeny SNP table, matching min_allele_freq_hom.", "evidence": "the question"}
+      ]
+    },
+    "additional_vcf_files": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "Earlier VCFs (made with the same UnifiedGenotyper settings and reference) added to the MultiVCFAnalyzer SNP table, for example published genomes.",
+      "change_when": [
+        {"value": "ask", "when": "run_multivcfanalyzer and the user wants published or earlier genomes in the SNP table: ask for their VCFs on Luria.", "evidence": "the question"}
+      ]
+    },
+    "reference_gff_annotations": {
+      "type": "path", "ask_only": true, "default": "NA", "risk": "output",
+      "does": "GFF of the reference's annotations, so the MultiVCFAnalyzer SNP table reports which feature each SNP falls in. NA leaves it out.",
+      "change_when": [
+        {"value": "ask", "when": "run_multivcfanalyzer and the user wants SNPs annotated with genes: ask for the reference GFF.", "evidence": "the question"}
+      ]
+    },
+    "reference_gff_exclude": {
+      "type": "path", "ask_only": true, "default": "NA", "risk": "silent",
+      "does": "GFF of regions excluded from the MultiVCFAnalyzer SNP table (problematic regions such as repeats or recombining genes). NA excludes nothing.",
+      "change_when": [
+        {"value": "ask", "when": "run_multivcfanalyzer for a phylogeny where known problematic regions (repeats, mobile elements, recombination) should be masked: ask for the exclusion GFF.", "evidence": "the question"}
+      ]
+    },
+    "snp_eff_results": {
+      "type": "path", "ask_only": true, "default": "NA", "risk": "output",
+      "does": "SnpEff output (txt) whose effects are added to the MultiVCFAnalyzer SNP table. NA leaves it out.",
+      "change_when": [
+        {"value": "ask", "when": "run_multivcfanalyzer and the user has SnpEff results to merge into the table.", "evidence": "the question"}
+      ]
+    },
+    "run_mtnucratio": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Ratio of mitochondrial to nuclear reads per library: preservation, or whether a library is mostly mtDNA. The human tutorial notes mtDNA contamination estimates are only a reliable proxy for nuclear contamination when this ratio is low.",
+      "change_when": [
+        {"value": true, "when": "The question compares mitochondrial with nuclear DNA content, or contamination in females (where only mtDNA estimates exist) must be judged. Set mtnucratio_header to the reference's mitochondrial contig.", "evidence": "the question"}
+      ]
+    },
+    "mtnucratio_header": {
+      "type": "string", "default": "MT", "risk": "silent",
+      "does": "Name of the mitochondrial contig in the reference (up to the first space) for run_mtnucratio. A name absent from the reference gives a meaningless ratio.",
+      "change_when": [
+        {"value": "chrM", "when": "run_mtnucratio on Luria's GENCODE human or mouse reference (GRCh38, GRCm39), whose mitochondrial contig is chrM.", "evidence": "Species (the reference Nessie resolves)"}
+      ],
+      "keep_default_when": "Ensembl-named references (macaque Mfas6.0, Mmul_10) or hs37d5, whose mitochondrial contig is MT."
+    },
+    "run_sexdeterrmine": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Sex.DetERRmine: relative X and Y coverage per library, giving genetic sex. Human reference only; runs separately on single- and double-stranded libraries.",
+      "change_when": [
+        {"value": true, "when": "The question asks the genetic sex of human individuals, and the reference is human. Ask for sexdeterrmine_bedfile with it.", "evidence": "the question, Species human"}
+      ]
+    },
+    "sexdeterrmine_bedfile": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "BED of SNPs (such as the 1240K panel, in the reference's coordinates) for the X and Y rates. Upstream: without it the error bars on the sex call are untrustworthy (and runtime rises considerably). None is staged on Luria.",
+      "change_when": [
+        {"value": "ask", "when": "run_sexdeterrmine is on: ask whether the user has a SNP panel BED matching the chr-named GRCh38 reference; without one, say the sex calls will lack trustworthy error bars.", "evidence": "run_sexdeterrmine"}
+      ]
+    },
+    "run_nuclear_contamination": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Estimates nuclear contamination of human male libraries from X-chromosome heterozygosity (ANGSD). Human reference only; set contamination_chrom_name to the reference's X.",
+      "change_when": [
+        {"value": true, "when": "The question asks how contaminated human (male) samples are. Set contamination_chrom_name with it (chrX on Luria's GRCh38).", "evidence": "the question, Species human"}
+      ]
+    },
+    "contamination_chrom_name": {
+      "type": "string", "default": "X", "risk": "silent",
+      "does": "Name of the X chromosome in the reference for run_nuclear_contamination. A name absent from the reference gives no estimate.",
+      "change_when": [
+        {"value": "chrX", "when": "run_nuclear_contamination on Luria's GENCODE GRCh38 FASTA, whose contigs are chr-prefixed.", "evidence": "Species human (the reference Nessie resolves)"}
+      ],
+      "keep_default_when": "An Ensembl or hs37d5 reference, which names it X."
+    }
+  }
+}

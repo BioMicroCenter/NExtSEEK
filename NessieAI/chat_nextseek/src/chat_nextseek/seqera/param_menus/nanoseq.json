@@ -1,0 +1,245 @@
+{
+  "pipeline": "nanoseq",
+  "revision": "3.1.0",
+  "source": "nf-core/nanoseq 3.1.0 nextflow_schema.json, docs/usage.md, docs/output.md and the release's workflows/nanoseq.nf, nextflow.config, conf/modules.config and modules; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's). This launch takes one already-demultiplexed, basecalled FASTQ per sample (skip_demultiplexing true, skip_alignment false) with the reference written into each samplesheet row, and configure_run refuses the combinations 3.1.0 exits on or runs on nothing (_nanoseq_run_errors).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them.",
+    "The protocol (DNA, cDNA or directRNA) is asked of the user by configure_run, not chosen here, and most choices below follow from it. If the user has not given it yet, read it from the evidence to anticipate: LibrarySource GENOMIC, LibraryStrategy WGS or an ONT ligation or rapid kit (SQK-LSK, SQK-RAD, SQK-NBD, SQK-RBK) is DNA; LibrarySource TRANSCRIPTOMIC with a PCR-cDNA or direct cDNA kit (SQK-PCS, SQK-PCB, SQK-DCS) is cDNA; a direct RNA kit (SQK-RNA002, SQK-RNA004) is directRNA. When the user's answer and the evidence disagree, ask.",
+    "configure_run refuses these, so set them from the protocol and species up front: protocol DNA needs skip_quantification true; call_variants only with protocol DNA; directRNA needs skip_modification_analysis true (xPore and m6anet need FAST5 signal files that NExtSEEK rows do not carry); cDNA or directRNA on any genome but GRCh38 needs skip_fusion_analysis true (JAFFAL's reference is human hg38 only); quantification needs a GTF on every row; differential analysis needs at least two groups, one with two or more replicates, and group names of letters, digits and _ starting with a letter.",
+    "Demultiplexing and alignment are fixed by the launch: every NExtSEEK row is already one sample's FASTQ, so qcat demultiplexing never runs, and with skip_demultiplexing 3.1.0 reaches QC and every later step only through alignment. Starting from BAM files or from a pooled barcoded FASTQ is not offered: say so rather than changing a parameter to fit it.",
+    "The reference is not a parameter: nanoseq 3.1.0 declares no genome, fasta or gtf param, so Nessie writes the species' staged FASTA and GTF (GRCh38, GRCm39, Mfas6.0, Mmul_10 on Luria) into each samplesheet row, or the user gives a path per row.",
+    "Only route actual Oxford Nanopore libraries here (instrument MinION, GridION, PromethION or Flongle, or an SQK- kit in the protocol). Illumina or PacBio reads run without error and give nonsense.",
+    "The 3.1.0 small-variant models date from the R9.4.1 flow cell: medaka 1.4.4 runs its default R9.4.1 Guppy 5 high-accuracy models, pepper_margin_deepvariant runs --ont_r9_guppy5_sup, and deepvariant runs its Illumina WGS model. R10.4.1 (Kit 14: SQK-LSK114, SQK-NBD114, SQK-RBK114, or a flow cell FLO-MIN114 or FLO-PRO114) has no matching small-variant model in this release: when the question needs small variants from such data, tell the user and ask before turning call_variants on. Structural-variant calling (sniffles, cutesv) uses no chemistry model.",
+    "Two steps download at run time from the compute node: JAFFAL's reference (figshare, for fusion analysis on cDNA and directRNA) and, when run_nanolyse is on without nanolyse_fasta, the lambda FASTA (GitHub). nanoseq has not yet been run on Luria; if an earlier run failed at GET_JAFFAL_REF or GET_NANOLYSE_FASTA, that is why.",
+    "Variant calls (VCFs) are produced in the run's output but are not yet registered back into NExtSEEK by reingest; say so when the question is about variants."
+  ],
+  "excluded": {
+    "asked of the user by configure_run (required_user_params)": [
+      "protocol"
+    ],
+    "qcat demultiplexing settings (the launch fixes skip_demultiplexing true: each row is already one sample's FASTQ, and no NExtSEEK record holds a pooled FASTQ or its barcode kit; barcode_both_ends, trim_barcodes, gpu_device and gpu_cluster_options are read nowhere in 3.1.0 even when demultiplexing)": [
+      "input_path", "barcode_kit", "barcode_both_ends", "trim_barcodes", "gpu_device", "gpu_cluster_options",
+      "qcat_min_score", "qcat_detect_middle"
+    ],
+    "RNA modification tools (xPore and m6anet read each sample's FAST5 signal folder, which NExtSEEK rows do not carry; configure_run requires skip_modification_analysis for directRNA, so neither ever runs)": [
+      "skip_xpore", "skip_m6anet"
+    ],
+    "JAFFAL reference folder (nextflow.config sets it null, so JAFFAL downloads its own human hg38 reference; the schema's 'for_jaffal' is not what runs, and a folder would be read relative to the launch directory)": [
+      "jaffal_ref_dir"
+    ],
+    "declared in 3.1.0 but read nowhere in its code (setting it changes nothing)": [
+      "save_align_intermeds"
+    ],
+    "GPU mode for pepper_margin_deepvariant (same calls, different container and runtime; the Luria launch runs CPU containers)": [
+      "deepvariant_gpu"
+    ],
+    "reference genome (the reference goes in each samplesheet row, filled from the samples' species; 3.1.0 has no genome param)": [
+      "igenomes_base", "igenomes_ignore"
+    ],
+    "job resource caps the Luria run configuration sets": [
+      "max_cpus", "max_memory", "max_time"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "hook_url", "help", "version", "validate_params", "show_hidden_params", "tracedir",
+      "multiqc_config", "custom_config_version", "custom_config_base", "config_profile_name",
+      "config_profile_description", "config_profile_contact", "config_profile_url"
+    ]
+  },
+  "params": {
+    "skip_demultiplexing": {
+      "type": "boolean", "default": true, "upstream_default": false, "risk": "fails",
+      "does": "Skips qcat demultiplexing. True here, not upstream's false: every NExtSEEK row is already one sample's basecalled FASTQ, while demultiplexing reads one pooled FASTQ (input_path) with a barcode kit, which no record holds; 3.1.0 exits without them. configure_run refuses false.",
+      "change_when": [],
+      "keep_default_when": "Always. A cohort registered as one pooled, still-barcoded FASTQ cannot be launched from here: tell the user."
+    },
+    "skip_alignment": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Skips alignment and everything after it (upstream's route for samples given as BAM files). With skip_demultiplexing, 3.1.0 sends FASTQ rows into QC and every later step only through alignment, so true would process nothing; configure_run refuses it.",
+      "change_when": [],
+      "keep_default_when": "Always: the launch starts from FASTQ."
+    },
+    "aligner": {
+      "type": "enum", "allowed": ["minimap2", "graphmap2"], "default": "minimap2", "risk": "output",
+      "does": "Long-read aligner. minimap2 2.17 uses -ax map-ont for DNA and spliced -ax splice for cDNA and directRNA (directRNA also -k14 and forward-strand -uf). graphmap2 aligns DNA with no preset and RNA with -x rnaseq plus the row's GTF; it is much slower and needs far more memory, and ignores stranded.",
+      "change_when": [
+        {"value": "graphmap2", "when": "The user asks for GraphMap2, or the results must match an earlier GraphMap2-aligned dataset.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Almost always: minimap2 is upstream's default and the standard Nanopore aligner for DNA and RNA."
+    },
+    "stranded": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Tells minimap2 the reads are in transcript (sense) orientation: adds -uf, so splice sites are matched only on the read's own strand. protocol directRNA turns it on by itself, and it has no effect on DNA or with graphmap2. Standard Nanopore cDNA reads come in both orientations; on such reads true mis-splices roughly half of them, while false lets minimap2 try both strands.",
+      "change_when": [
+        {"value": true, "when": "protocol cDNA and the FASTQ reads were all oriented to the transcript strand before upload (for example with pychopper or restrander), or the protocol describes a strand-preserving cDNA method and says reads are sense-oriented.", "evidence": "the protocol text, or the user saying the reads are oriented"}
+      ],
+      "keep_default_when": "cDNA from the standard ONT kits (SQK-PCS, SQK-PCB, SQK-DCS) whose reads were not reoriented, DNA, and directRNA (already stranded). When the protocol is unclear whether cDNA reads were oriented, keep false: it only loses strand-specific splicing, never mis-splices."
+    },
+    "run_nanolyse": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Removes reads matching a contaminant FASTA with NanoLyse before QC and alignment; without nanolyse_fasta it downloads the lambda phage genome from GitHub at run time, which filters the lambda DNA control strand (DCS) ONT supplies with its ligation kits. Lambda reads do not align to the sample genome anyway, so the main visible change is cleaner read QC (NanoPlot, FastQC). Side effect in 3.1.0's code: with skip_demultiplexing, the junction BED built from the row's GTF is passed to minimap2 (--junc-bed) only when NanoLyse runs, because its re-join restores the GTF in the read channel; without it, spliced alignment of cDNA and directRNA runs without annotated junctions (quantification still gets the GTF).",
+      "change_when": [
+        {"value": true, "when": "The protocol says the DNA control strand (DCS, lambda) was added during a ligation library prep and the user wants it out of the read statistics.", "evidence": "DCS, DNA CS or lambda control in the protocol, with an SQK-LSK or SQK-NBD kit"},
+        {"value": true, "when": "The user wants reads from a known contaminant or spike-in removed before QC: also ask for that FASTA (nanolyse_fasta).", "evidence": "the question"},
+        {"value": true, "when": "cDNA or directRNA and the question depends on exact splice junctions (isoform structure, novel junctions): it makes minimap2 use the annotation's junctions, at the cost of the lambda download. Say this is why.", "evidence": "the question, with protocol cDNA or directRNA"}
+      ],
+      "keep_default_when": "No control strand or contaminant is mentioned and the question is not about exact splice junctions."
+    },
+    "nanolyse_fasta": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "FASTA that NanoLyse filters reads against when run_nanolyse is on. Unset, the lambda phage genome is downloaded. Reads matching anything in it are removed from every later step, so a FASTA containing sample sequence silently removes real reads.",
+      "change_when": [
+        {"value": "ask", "when": "run_nanolyse is turned on to remove something other than the lambda control (a spike-in, a vector, a host or a known contaminant): ask the user for that FASTA on Luria.", "evidence": "the question, or a spike-in or contaminant named in the protocol"}
+      ]
+    },
+    "call_variants": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Runs small-variant (variant_caller) and structural-variant (structural_variant_caller) calling on the alignments; minimap2 then also writes MD tags. protocol DNA only: 3.1.0 exits for cDNA and directRNA, and configure_run refuses it. The VCFs are not yet registered back into NExtSEEK by reingest.",
+      "change_when": [
+        {"value": true, "when": "protocol DNA and the question is about the samples' small variants (SNVs, indels) or structural variants (deletions, insertions, inversions, translocations, repeat expansions).", "evidence": "the question, with LibrarySource GENOMIC or an ONT ligation or rapid DNA kit"}
+      ],
+      "keep_default_when": "cDNA or directRNA (not allowed), or a DNA question about coverage or alignment only. For R10.4.1 (Kit 14) data and a small-variant question, ask first: this release's small-variant models are for R9.4.1."
+    },
+    "variant_caller": {
+      "type": "enum", "allowed": ["medaka", "deepvariant", "pepper_margin_deepvariant"], "default": "medaka", "risk": "silent",
+      "does": "Small-variant caller when call_variants is true. medaka 1.4.4 (medaka_variant with its default models, r941_prom_hac_snp_g507 and r941_prom_hac_variant_g507: R9.4.1 reads basecalled with Guppy 5.0.7 in high-accuracy mode). pepper_margin_deepvariant r0.8 runs with --ont_r9_guppy5_sup, its model for R9.4.1 reads basecalled with Guppy 5 or later in super-accuracy mode. deepvariant 1.4.0 runs with --model_type WGS, the Illumina whole-genome model, on Nanopore reads, which no ONT error model backs.",
+      "change_when": [
+        {"value": "pepper_margin_deepvariant", "when": "Germline SNV and indel calling on R9.4.1 DNA basecalled with Guppy 5 or later in super-accuracy (sup) mode, where PEPPER-Margin-DeepVariant was built and evaluated for Nanopore reads; or the user asks for it. It runs far longer on CPU, which is fine on Luria.", "evidence": "flow cell FLO-MIN106 or FLO-PRO002 or R9.4.1, and Guppy sup basecalling, in the metadata or protocol"},
+        {"value": "deepvariant", "when": "Only when the user explicitly asks for plain DeepVariant: warn that 3.1.0 runs its Illumina WGS model on these reads.", "evidence": "the question"}
+      ],
+      "keep_default_when": "R9.4.1 data basecalled in fast or high-accuracy mode, or the basecaller is not recorded: medaka is upstream's default. When the flow cell or chemistry is not recorded and the question hinges on small-variant accuracy, ask."
+    },
+    "structural_variant_caller": {
+      "type": "enum", "allowed": ["sniffles", "cutesv"], "default": "sniffles", "risk": "output",
+      "does": "Structural-variant caller when call_variants is true: sniffles (upstream's default) or cuteSV. Both call from the long-read alignments with their own defaults and need no chemistry model.",
+      "change_when": [
+        {"value": "cutesv", "when": "The user asks for cuteSV, or the calls must match an earlier cuteSV-called dataset.", "evidence": "the question"}
+      ]
+    },
+    "skip_vc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips small-variant calling when call_variants is true, leaving structural-variant calling.",
+      "change_when": [
+        {"value": true, "when": "call_variants is on and the question is only about structural variants (for example on R10.4.1 data, where this release has no matching small-variant model and the user agreed to skip small variants).", "evidence": "the question"}
+      ]
+    },
+    "skip_sv": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips structural-variant calling when call_variants is true, leaving small-variant calling.",
+      "change_when": [
+        {"value": true, "when": "call_variants is on and the user says they want only small variants (SNVs, indels).", "evidence": "the question"}
+      ]
+    },
+    "split_mnps": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "medaka only (variant_caller medaka with call_variants): splits multi-nucleotide polymorphisms into separate SNP records (medaka_variant -l).",
+      "change_when": [
+        {"value": true, "when": "The calls will be compared with or annotated by tools that expect one base per record (SNP arrays, dbSNP matching), or the user asks for split MNPs.", "evidence": "the question"}
+      ]
+    },
+    "phase_vcf": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "medaka only (variant_caller medaka with call_variants): writes a phased VCF (medaka_variant -p), so nearby heterozygous variants are assigned to haplotypes using the long reads.",
+      "change_when": [
+        {"value": true, "when": "The question needs haplotypes: compound heterozygosity, allele-specific effects, cis or trans arrangement of variants, or phasing for imprinting.", "evidence": "the question"}
+      ]
+    },
+    "skip_quantification": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Skips transcript discovery and gene and transcript counting (bambu or StringTie2), and with it differential analysis. Quantification runs only for cDNA and directRNA and needs a GTF on every row (a staged genome supplies one); 3.1.0 exits at start when it is on for protocol DNA, and configure_run refuses both.",
+      "change_when": [
+        {"value": true, "when": "protocol DNA (required: 3.1.0 exits otherwise).", "evidence": "the protocol the user gave, LibrarySource GENOMIC, or an ONT ligation or rapid DNA kit"},
+        {"value": true, "when": "protocol cDNA or directRNA, but the user gave FASTA paths without a GTF and has no annotation to add: counting cannot run. Otherwise ask for a GTF.", "evidence": "rows with a fasta path and no gtf"},
+        {"value": true, "when": "The user says they want only alignments, coverage or fusions from RNA, not counts.", "evidence": "the question"}
+      ],
+      "keep_default_when": "cDNA or directRNA with a staged genome or a GTF on every row: counts and novel isoforms are the main output."
+    },
+    "quantification_method": {
+      "type": "enum", "allowed": ["bambu", "stringtie2"], "default": "bambu", "risk": "output",
+      "does": "How transcripts are found and counted (cDNA and directRNA). bambu discovers novel isoforms and quantifies genes and transcripts in one step across all samples, writing an extended annotation GTF. stringtie2 assembles transcripts per sample in long-read mode guided by the GTF, merges them, and counts genes and transcripts with featureCounts (whose summaries also go into MultiQC).",
+      "change_when": [
+        {"value": "stringtie2", "when": "The user asks for StringTie2 or featureCounts counts, or the counts must match an earlier StringTie-based analysis.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Almost always: bambu is upstream's default and built for long-read isoform discovery."
+    },
+    "skip_differential_analysis": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Skips DESeq2 (genes) and DEXSeq (transcript usage) between groups after quantification. It reads each row's group as the condition, so it needs at least two groups, at least one with two or more replicates, and group names of letters, digits and _ starting with a letter; configure_run refuses a sheet it cannot run on. When the question compares conditions, put each sample's condition in its row's group (replicates numbered from 1 within it) instead of skipping.",
+      "change_when": [
+        {"value": true, "when": "There is only one condition, no condition is replicated, or the question does not compare conditions (one sample, a catalogue of isoforms, a single cell line).", "evidence": "the conditions in the metadata (treatment, genotype, tissue) and the question"},
+        {"value": true, "when": "protocol DNA (quantification is skipped, so it would not run anyway).", "evidence": "the protocol"}
+      ],
+      "keep_default_when": "cDNA or directRNA comparing two or more conditions with replicates."
+    },
+    "skip_modification_analysis": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Skips RNA modification analysis (xPore differential modification and m6anet m6A detection), which runs only for directRNA and reads each sample's FAST5 signal folder. NExtSEEK rows give FASTQ only, so for directRNA it must be true; configure_run refuses false there. It has no effect for DNA or cDNA.",
+      "change_when": [
+        {"value": true, "when": "protocol directRNA (required here: no FAST5 signal files). If the question is about m6A or other modifications, tell the user this launch cannot call them.", "evidence": "the protocol the user gave, or a direct RNA kit (SQK-RNA002, SQK-RNA004)"}
+      ],
+      "keep_default_when": "DNA or cDNA: the step never runs, so the value does not matter."
+    },
+    "skip_fusion_analysis": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Skips fusion-transcript detection with JAFFAL, which runs only for cDNA and directRNA, on the reads, against a human hg38 reference it downloads at run time. On another species it cannot work, and configure_run refuses it unless the genome is GRCh38.",
+      "change_when": [
+        {"value": true, "when": "protocol cDNA or directRNA and the samples are not human (genome is not GRCh38): required.", "evidence": "Species in the metadata"},
+        {"value": true, "when": "A human cohort whose user says they do not want fusion calls, or an earlier run failed downloading JAFFAL's reference (GET_JAFFAL_REF).", "evidence": "the question, or an earlier run's error"}
+      ],
+      "keep_default_when": "Human cDNA or directRNA: the fusion table comes with the run (most informative for cancer samples and cell lines)."
+    },
+    "skip_bigwig": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the per-sample coverage bigWig tracks for genome browsers.",
+      "change_when": [
+        {"value": true, "when": "The user says they do not want coverage tracks.", "evidence": "the question"}
+      ]
+    },
+    "skip_bigbed": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the per-sample bigBed tracks of the spliced alignments (made only for cDNA and directRNA).",
+      "change_when": [
+        {"value": true, "when": "The user says they do not want alignment tracks.", "evidence": "the question"}
+      ]
+    },
+    "skip_qc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips every read QC step (NanoPlot and FastQC) except MultiQC.",
+      "change_when": [
+        {"value": true, "when": "The user explicitly wants results without read QC.", "evidence": "the question"}
+      ]
+    },
+    "skip_nanoplot": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips NanoPlot, the Nanopore read-length and quality report (read length N50, quality distributions).",
+      "change_when": [
+        {"value": true, "when": "The user explicitly does not want NanoPlot reports.", "evidence": "the question"}
+      ]
+    },
+    "skip_fastqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips FastQC on the reads. FastQC's per-position plots are binned and less informative on long reads than NanoPlot, but it still feeds MultiQC.",
+      "change_when": [
+        {"value": true, "when": "The user explicitly does not want FastQC reports.", "evidence": "the question"}
+      ]
+    },
+    "skip_multiqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the MultiQC summary report. Reingest links the MultiQC report as each sample's QC, so it stays on.",
+      "change_when": [],
+      "keep_default_when": "Always: reingest needs the report."
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 261202BMC Nanopore", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

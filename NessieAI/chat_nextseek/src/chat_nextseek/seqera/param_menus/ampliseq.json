@@ -1,0 +1,761 @@
+{
+  "pipeline": "ampliseq",
+  "revision": "2.10.0",
+  "source": "nf-core/ampliseq 2.10.0 nextflow_schema.json, docs/usage.md and nextflow.config; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's). Nessie always writes a samplesheet (--input: sampleID, forwardReads, reverseReads, run) and asks the user for the primers (required_user_params).",
+  "guidance": [
+    "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
+    "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
+    "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
+    "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
+    "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them. Comma lists take bare names separated by commas, no spaces.",
+    "Decide first which marker gene was amplified: the reference database (dada_ref_taxonomy), illumina_pe_its, cut_its, exclude_taxa, skip_barrnap and filter_codons follow from it. Read it from the assay (16S, ITS, 18S, COI), the amplified region the protocol names (V4, V3-V4, ITS1, ITS2) or its primer names (515F/806R: 16S V4; 341F/785R or 341F/805R: 16S V3-V4; 27F/1492R: full-length 16S; ITS1F/ITS2: fungal ITS1; fITS7/ITS4 or ITS3/ITS4: fungal ITS2; TAReuk454FWD1/TAReukREV3 or 1391F/EukBr: 18S; mlCOIintF/jgHCO2198: COI). An assay that says only amplicon or microbiome does not settle it: ask.",
+    "The primers are not menu parameters: configure_run asks the user for FW_primer and RV_primer (required_user_params) before these choices apply, and a skip_cutadapt set here does not stop that question. If the protocol names the primers, say so in the summary so the user can confirm them.",
+    "single_end, pacbio, iontorrent and illumina_novaseq come from the RUN read layout and the Sequencer field. One ampliseq run takes one amplicon and one sequencing method (usage.md): if the cohort mixes markers or instruments, say it should be split into separate runs instead of tuning a parameter.",
+    "DADA2 learns one error model per sequencing run. Samples from several runs are separated by the samplesheet's run column, set per row, not by a parameter here.",
+    "Group comparisons (diversity tests, group barplots, ANCOM, ANCOM-BC, ADONIS) need the metadata sheet, which Nessie does not write: when the question compares groups, ask for it (metadata).",
+    "Reference databases are downloaded by the pipeline on first use. Runs are on Luria: never skip a step or pick a less sensitive mode only to save time."
+  ],
+  "excluded": {
+    "asked of the user by configure_run (required_user_params): the primers are a bench fact NExtSEEK does not record": [
+      "FW_primer", "RV_primer"
+    ],
+    "other input modes (Nessie always writes the --input samplesheet; several runs go in its run column)": [
+      "input_fasta", "input_folder", "extension", "multiple_sequencing_runs"
+    ],
+    "job resource caps the launcher owns": [
+      "max_cpus", "max_memory", "max_time"
+    ],
+    "report styling and labels that do not change results": [
+      "report_template", "report_css", "report_logo", "report_abstract", "pplace_name"
+    ],
+    "run plumbing the launcher owns": [
+      "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
+      "monochrome_logs", "hook_url", "version", "publish_dir_mode", "validate_params",
+      "validationShowHiddenParams", "validationFailUnrecognisedParams", "validationLenientMode",
+      "pipelines_testdata_base_path", "multiqc_config", "multiqc_logo", "multiqc_methods_description",
+      "custom_config_version", "custom_config_base", "config_profile_name", "config_profile_description",
+      "config_profile_contact", "config_profile_url", "help"
+    ]
+  },
+  "params": {
+    "metadata": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "QIIME2-style metadata sheet (tab-separated, first column ID matching the sample IDs, then grouping columns). Without it most downstream analysis is skipped: group barplots, alpha and beta diversity tests, ANCOM, ANCOM-BC and ADONIS. Nessie does not write one.",
+      "change_when": [
+        {"value": "ask", "when": "The question compares groups (treatment vs control, sites, time points, diets) or asks for diversity statistics or differentially abundant taxa: ask for the metadata sheet on Luria, with its grouping columns.", "evidence": "the question"}
+      ]
+    },
+    "multiregion": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Region sheet (region, region_length, FW_primer, RV_primer) for multi-region analysis with Sidle: several variable regions of one gene, sequenced with different primer pairs, are scaffolded into one abundance and taxonomy profile along a reference. Needs sidle_ref_taxonomy or sidle_ref_tax_custom.",
+      "change_when": [
+        {"value": "ask", "when": "The protocol amplified several variable regions of the 16S gene from each sample (for example a multi-region kit such as the xGen 16S or Swift Amplicon 16S panel) and the user wants one unified profile: ask for the region sheet with each region's primers and minimum length.", "evidence": "several primer pairs or a multi-region kit in the protocol"}
+      ]
+    },
+    "save_intermediates": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps intermediate results such as QIIME2's .qza and .qzv files.",
+      "change_when": [
+        {"value": true, "when": "The user wants the QIIME2 artifacts to continue the analysis in QIIME2 themselves.", "evidence": "the question"}
+      ]
+    },
+    "illumina_novaseq": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Tells DADA2 the quality scores are binned (as on NovaSeq), so it fits its error model in a way that suits binned scores. DADA2's default error model fits binned scores poorly and mis-estimates error rates, which changes which ASVs are called.",
+      "change_when": [
+        {"value": true, "when": "The reads come from a NovaSeq (6000 or X) or another Illumina instrument that writes binned quality scores (NextSeq 1000/2000).", "evidence": "Sequencer or instrument model in the metadata or protocol"}
+      ],
+      "keep_default_when": "MiSeq or MiniSeq (the usual amplicon instruments) or the instrument is not recorded. When it is not recorded and the question depends on rare ASVs, ask."
+    },
+    "pacbio": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Treats the reads as single-ended PacBio (typically full-length 16S, circular consensus) instead of Illumina, which changes DADA2's error model and filtering.",
+      "change_when": [
+        {"value": true, "when": "The reads come off a PacBio instrument (Sequel, Sequel II, Revio), for example full-length 16S with 27F/1492R.", "evidence": "Sequencer or instrument platform in the metadata, a PacBio library kit or full-length 16S in the protocol"}
+      ],
+      "keep_default_when": "Illumina or Ion Torrent reads. Never set together with iontorrent."
+    },
+    "iontorrent": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Treats the reads as single-ended Ion Torrent instead of Illumina, which changes DADA2's error model and filtering.",
+      "change_when": [
+        {"value": true, "when": "The reads come off an Ion Torrent instrument (PGM, Proton, S5, GeneStudio).", "evidence": "Sequencer or instrument platform in the metadata or protocol"}
+      ],
+      "keep_default_when": "Illumina or PacBio reads. Never set together with pacbio."
+    },
+    "single_end": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Treats Illumina reads as single-end (forward reads only). ampliseq errors on single-end input without it; on paired input it would use only the forward reads.",
+      "change_when": [
+        {"value": true, "when": "The Illumina libraries have no read 2.", "evidence": "the RUN read layout (single-end rows), LibraryLayout SINGLE"},
+        {"value": true, "when": "The amplicon is too long for the read pairs to overlap and the user prefers to analyse forward reads only rather than concatenating them (see concatenate_reads).", "evidence": "amplicon length in the protocol against the read length, the question"}
+      ],
+      "keep_default_when": "Paired-end Illumina reads. Not needed for pacbio or iontorrent, which are single-ended by definition."
+    },
+    "illumina_pe_its": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "For ITS amplicons or any region whose length varies a lot, sequenced as Illumina paired-end: the reads are not truncated to one length (unless trunclenf/trunclenr are set), and reverse-complement primers are removed from read ends that run past a short amplicon. Leaving it off on ITS truncates and then drops the longer ITS sequences, biasing the community toward short-ITS taxa.",
+      "change_when": [
+        {"value": true, "when": "Paired-end Illumina reads of an ITS amplicon (ITS1 or ITS2), or of another marker whose length varies strongly between taxa.", "evidence": "ITS in the assay or protocol, ITS primer names (ITS1F, ITS2, ITS3, ITS4, fITS7, gITS7)"}
+      ],
+      "keep_default_when": "16S, 18S, COI or other markers of nearly fixed length."
+    },
+    "min_read_counts": {
+      "type": "integer", "default": 1, "risk": "fails",
+      "does": "Samples with fewer reads than this at input, after primer trimming or after quality filtering stop the pipeline, unless the matching ignore_* flag lets the run continue without them.",
+      "change_when": [
+        {"value": 1000, "when": "The user wants samples with very few reads dropped (use their threshold), together with the ignore_* flags so they are dropped rather than stopping the run.", "evidence": "the question"}
+      ]
+    },
+    "ignore_empty_input_files": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Continues without input files that have fewer reads than min_read_counts, instead of stopping the run.",
+      "change_when": [
+        {"value": true, "when": "The cohort includes negative or extraction controls, blanks or failed libraries that may hold almost no reads.", "evidence": "sample names or types such as NTC, blank, negative control, extraction control, mock-free water"}
+      ]
+    },
+    "retain_untrimmed": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Keeps read pairs in which cutadapt found no primer. By default they are discarded, which removes off-target and primer-dimer reads. Only right for protocols whose reads do not start with the PCR primer.",
+      "change_when": [
+        {"value": true, "when": "The protocol uses custom sequencing primers that sit on the PCR primers, so reads start after the primer (as in the Earth Microbiome Project 16S protocol), and the user still wants cutadapt run. Ask if unsure: usually skip_cutadapt is the cleaner choice there.", "evidence": "the protocol's library design"}
+      ],
+      "keep_default_when": "Reads begin with the PCR primer (most two-step PCR protocols). Never set with double_primer."
+    },
+    "cutadapt_min_overlap": {
+      "type": "integer", "default": 3, "risk": "silent",
+      "does": "cutadapt -O: minimum overlap between primer and read for a match.",
+      "change_when": [
+        {"value": 10, "when": "The user asks for stricter primer matching (use their value).", "evidence": "the question"}
+      ]
+    },
+    "cutadapt_max_error_rate": {
+      "type": "number", "default": 0.1, "risk": "silent",
+      "does": "cutadapt -e: maximum error rate for a primer match. Too low discards reads whose primer site carries the degenerate positions or mismatches; too high trims off-target reads.",
+      "change_when": [
+        {"value": 0.2, "when": "Many reads were discarded at primer trimming in an earlier run of these data because the primer sites are variable (highly degenerate primers), and the user wants a looser match.", "evidence": "the question, a cutadapt summary the user mentions"}
+      ]
+    },
+    "double_primer": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Runs cutadapt twice: first to drop reads without primers, then to remove reads that erroneously carry a second set of primers (concatemers). Not with retain_untrimmed.",
+      "change_when": [
+        {"value": true, "when": "The user reports primer sequences remaining after trimming, or double primer artefacts, in these data.", "evidence": "the question"}
+      ]
+    },
+    "ignore_failed_trimming": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Continues without samples that have fewer than min_read_counts reads after primer trimming, instead of stopping the run.",
+      "change_when": [
+        {"value": true, "when": "The cohort includes negative or extraction controls or blanks, which may lose all reads at trimming.", "evidence": "sample names or types such as NTC, blank, negative control, extraction control"}
+      ]
+    },
+    "trunclenf": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Length forward reads are truncated to before DADA2 denoising; shorter reads are dropped; 0 means no truncation. Unset, ampliseq picks it from where the median quality drops below trunc_qmin (keeping trunc_rmin of the reads), which cannot take amplicon length or the 20 bp overlap needed for merging into account. Truncating too hard leaves pairs that do not overlap and are lost; too little lowers the number of denoised reads.",
+      "change_when": [
+        {"value": 230, "when": "The user gives a value from their own quality profiles, or a previous run of this study used one that should be kept for comparability (use their value).", "evidence": "the question"}
+      ],
+      "keep_default_when": "No value from the user. Never guess one from the read length alone. Leave unset for ITS (illumina_pe_its), where reads are not truncated."
+    },
+    "trunclenr": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Length reverse reads are truncated to; as trunclenf. Forward plus reverse after truncation must still cover the amplicon (after primer removal) with at least 20 bp overlap, or the pairs fail to merge and are lost.",
+      "change_when": [
+        {"value": 160, "when": "The user gives a value from their own quality profiles, or the study's earlier runs used one (use their value).", "evidence": "the question"}
+      ],
+      "keep_default_when": "No value from the user. Leave unset for ITS (illumina_pe_its)."
+    },
+    "trunc_qmin": {
+      "type": "integer", "default": 25, "risk": "silent",
+      "does": "Median quality score below which the automatic truncation cuts the reads (only when trunclenf/trunclenr are unset). 25 is the recommended minimum.",
+      "change_when": [
+        {"value": 35, "when": "High-quality data with a large overlap between the pairs (a short amplicon such as 16S V4 on 2x250 or 2x300 reads) and the user wants cleaner reads.", "evidence": "amplicon region and read length in the protocol, the question"},
+        {"value": 20, "when": "Very low-quality data where the default cut would leave pairs too short to merge.", "evidence": "the question, quality reports the user mentions"}
+      ]
+    },
+    "trunc_rmin": {
+      "type": "number", "default": 0.75, "risk": "silent",
+      "does": "Fraction of reads (0-1) the automatic truncation must keep; when the trunc_qmin cut would keep fewer, a cut that keeps this fraction wins.",
+      "change_when": [
+        {"value": 0.9, "when": "The user wants the automatic truncation to keep more reads at the cost of quality.", "evidence": "the question"}
+      ]
+    },
+    "max_ee": {
+      "type": "integer", "default": 2, "risk": "silent",
+      "does": "DADA2 filter: after truncation, reads with more expected errors than this are discarded. nf-core suggests about 1 expected error per 100-200 bp of read.",
+      "change_when": [
+        {"value": 3, "when": "Long reads (2x300 MiSeq kept long for a long amplicon) where 2 expected errors discards too many reads.", "evidence": "read length and amplicon region in the protocol"},
+        {"value": 4, "when": "The user asks for a looser filter (use their value).", "evidence": "the question"}
+      ]
+    },
+    "min_len": {
+      "type": "integer", "default": 50, "risk": "silent",
+      "does": "DADA2 filter: reads shorter than this after trimming and truncation are removed.",
+      "change_when": [
+        {"value": 100, "when": "The user wants short off-target fragments removed earlier (use their value).", "evidence": "the question"}
+      ]
+    },
+    "max_len": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "DADA2 filter: reads longer than this after trimming and truncation are removed. Unset, no upper limit.",
+      "change_when": [
+        {"value": 1600, "when": "PacBio full-length 16S and the user wants overlong reads (chimeras, concatemers) removed.", "evidence": "pacbio and full-length 16S in the protocol, the question"}
+      ]
+    },
+    "ignore_failed_filtering": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Continues without samples that have fewer than min_read_counts reads after quality filtering, instead of stopping the run. nf-core warns to review the trimming and filtering settings before using it: a sample with shorter reads can lose everything to truncation.",
+      "change_when": [
+        {"value": true, "when": "The cohort includes negative or extraction controls or blanks, which may lose all reads at filtering.", "evidence": "sample names or types such as NTC, blank, negative control, extraction control"}
+      ]
+    },
+    "sample_inference": {
+      "type": "enum", "allowed": ["independent", "pooled", "pseudo"], "default": "independent", "risk": "silent",
+      "does": "How DADA2 infers ASVs: independent (each sample alone; lowest sensitivity for variants that are rare within a sample), pooled (all samples together; highest sensitivity, most compute) or pseudo (pseudo-pooling; a balance). Compute is not a reason to prefer independent on Luria.",
+      "change_when": [
+        {"value": "pooled", "when": "The question is about rare or low-abundance taxa, or about which taxa are shared across samples, where variants seen at low abundance in many samples matter.", "evidence": "the question"},
+        {"value": "pseudo", "when": "The question cares about rare taxa but the cohort is very large (hundreds of samples), where pseudo-pooling gives most of pooling's sensitivity.", "evidence": "the question, number of samples"}
+      ],
+      "keep_default_when": "The question is about dominant community composition, or the user wants results comparable with an earlier independent run."
+    },
+    "concatenate_reads": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Concatenates paired reads (with 10 Ns between) instead of merging them after denoising, for amplicons too long for the pairs to overlap. nf-core marks it not recommended, only if all other options fail; the alternative is analysing forward reads only (single_end).",
+      "change_when": [
+        {"value": true, "when": "The amplicon (after primers) is longer than both reads together minus 20 bp, so pairs cannot merge (for example V1-V3 or V3-V5 16S on 2x250 reads), and the user agrees to concatenation over forward reads only. Ask which they want.", "evidence": "amplicon region or length in the protocol against the read length"}
+      ],
+      "keep_default_when": "The pairs overlap, which they do for 16S V4 and V3-V4 on 2x250 or 2x300."
+    },
+    "vsearch_cluster": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Clusters ASVs into OTUs with VSEARCH at vsearch_cluster_id identity, after denoising.",
+      "change_when": [
+        {"value": true, "when": "The user wants OTUs (for example 97% OTUs) to compare with an earlier OTU-based study.", "evidence": "the question"}
+      ]
+    },
+    "vsearch_cluster_id": {
+      "type": "number", "default": 0.97, "risk": "silent",
+      "does": "Pairwise identity used when vsearch_cluster is on.",
+      "change_when": [
+        {"value": 0.99, "when": "vsearch_cluster is on and the user names a different identity (use their value).", "evidence": "the question"}
+      ]
+    },
+    "filter_ssu": {
+      "type": "enum",
+      "allowed": [null, "bac,arc,mito,euk", "bac", "arc", "mito", "euk", "bac,arc", "bac,mito", "bac,euk", "arc,mito", "arc,euk", "mito,euk", "bac,arc,mito", "bac,mito,euk", "arc,mito,euk"],
+      "default": null, "risk": "silent",
+      "does": "Keeps only ASVs whose best Barrnap rRNA match is in the listed kingdoms (bac, arc, mito, euk), removing off-target non-rRNA sequences. Unset, no SSU filtering. Needs Barrnap (skip_barrnap false).",
+      "change_when": [
+        {"value": "bac,arc", "when": "A 16S rRNA amplicon where the question is about bacteria and archaea, and off-target host or organelle amplification is a concern (low-biomass or host tissue samples).", "evidence": "16S in the assay, host-associated or low-biomass sample types, the question"},
+        {"value": "euk", "when": "An 18S rRNA amplicon and the user wants non-eukaryotic off-target sequences removed.", "evidence": "18S in the assay or protocol"}
+      ],
+      "keep_default_when": "ITS, COI or other non-SSU markers (Barrnap does not recognise them), or no off-target concern."
+    },
+    "min_len_asv": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Removes ASVs shorter than this. Unset, the filter is off. A threshold just under the expected amplicon length removes PCR off-targets.",
+      "change_when": [
+        {"value": 250, "when": "16S V4 (515F/806R), whose ASVs are about 253 bp, and the user wants off-target lengths removed.", "evidence": "the amplified region or primers in the protocol, the question"}
+      ],
+      "keep_default_when": "ITS or other length-variable markers, or the expected amplicon length is not known."
+    },
+    "max_len_asv": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Removes ASVs longer than this. Unset, the filter is off.",
+      "change_when": [
+        {"value": 256, "when": "16S V4 (515F/806R) and the user wants off-target lengths removed (goes with min_len_asv).", "evidence": "the amplified region or primers in the protocol, the question"}
+      ],
+      "keep_default_when": "ITS or other length-variable markers, or the expected amplicon length is not known."
+    },
+    "filter_codons": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Keeps only ASVs whose length is a multiple of 3 and that have no stop codon (stop_codons) in frame from orf_start: removes pseudogenes (NUMTs) and erroneous sequences of protein-coding markers.",
+      "change_when": [
+        {"value": true, "when": "The marker is protein-coding (COI, nifH).", "evidence": "COI, nifH or a COI primer pair (mlCOIintF/jgHCO2198) in the assay or protocol"}
+      ],
+      "keep_default_when": "rRNA markers (16S, 18S, ITS), which are not coding."
+    },
+    "orf_start": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "Position in the ASV where codon triplets start, when filter_codons is on.",
+      "change_when": [
+        {"value": 2, "when": "filter_codons is on and the user gives the reading frame of their amplicon (use their value).", "evidence": "the question, the protocol"}
+      ]
+    },
+    "orf_end": {
+      "type": "integer", "default": null, "risk": "silent",
+      "does": "Position up to which codons are checked, when filter_codons is on. Unset, to the end of the ASV. The length from orf_start to this position must be a multiple of 3.",
+      "change_when": [
+        {"value": 313, "when": "filter_codons is on and the user gives the coding stretch of their amplicon (use their value).", "evidence": "the question, the protocol"}
+      ]
+    },
+    "stop_codons": {
+      "type": "string", "default": "TAA,TAG", "risk": "silent",
+      "does": "Stop codons used by filter_codons (TAA,TAG: the invertebrate mitochondrial code).",
+      "change_when": [
+        {"value": "TAA,TAG,AGA,AGG", "when": "filter_codons is on for vertebrate mitochondrial COI (the vertebrate mitochondrial code adds AGA and AGG as stops).", "evidence": "vertebrate target taxa in the question or protocol"},
+        {"value": "TAA,TAG,TGA", "when": "filter_codons is on for a nuclear or bacterial coding gene (standard code), such as nifH.", "evidence": "the marker in the protocol"}
+      ]
+    },
+    "dada_ref_taxonomy": {
+      "type": "enum",
+      "allowed": ["coidb", "coidb=221216", "gtdb", "gtdb=R05-RS95", "gtdb=R06-RS202", "gtdb=R07-RS207", "gtdb=R08-RS214", "gtdb=R09-RS220", "midori2-co1", "midori2-co1=gb250", "pr2", "pr2=4.13.0", "pr2=4.14.0", "pr2=5.0.0", "rdp", "rdp=18", "sbdi-gtdb", "sbdi-gtdb=R06-RS202-1", "sbdi-gtdb=R06-RS202-3", "sbdi-gtdb=R07-RS207-1", "sbdi-gtdb=R08-RS214-1", "silva", "silva=132", "silva=138", "unite-alleuk", "unite-alleuk=8.2", "unite-alleuk=8.3", "unite-alleuk=9.0", "unite-fungi", "unite-fungi=8.2", "unite-fungi=8.3", "unite-fungi=9.0", "zehr-nifh", "zehr-nifh=2.5.0"],
+      "default": "silva=138", "risk": "silent",
+      "does": "Reference taxonomy DADA2 classifies against, downloaded on first use. Set from the marker gene: silva=138 (the default, SILVA 138.1) for 16S of bacteria and archaea; gtdb, sbdi-gtdb or rdp are 16S alternatives; unite-fungi for fungal ITS; unite-alleuk for ITS of all eukaryotes; pr2 for 18S; coidb or midori2-co1 for COI; zehr-nifh for nifH. A 16S database on an ITS, 18S or COI amplicon classifies almost nothing and the run still succeeds. A bare name takes the newest version. Overridden by dada_ref_tax_custom.",
+      "change_when": [
+        {"value": "unite-fungi", "when": "Fungal ITS amplicon (ITS1 or ITS2).", "evidence": "ITS in the assay or protocol, fungal ITS primers (ITS1F, ITS2, ITS3, ITS4, fITS7)"},
+        {"value": "unite-alleuk", "when": "ITS amplicon and the question covers all eukaryotes, not only fungi.", "evidence": "ITS in the assay, the question"},
+        {"value": "pr2", "when": "18S rRNA amplicon (protists, microeukaryotes).", "evidence": "18S in the assay or protocol, 18S primers (TAReuk454FWD1/TAReukREV3, 1391F/EukBr)"},
+        {"value": "coidb", "when": "COI amplicon (animal metabarcoding).", "evidence": "COI in the assay or protocol, COI primers (mlCOIintF/jgHCO2198)"},
+        {"value": "zehr-nifh", "when": "nifH amplicon (nitrogen fixers).", "evidence": "nifH in the assay or protocol"},
+        {"value": "gtdb", "when": "16S amplicon and the user wants GTDB taxonomy (genome-based names, for example to match metagenome results); set dada_taxonomy_rc true with it.", "evidence": "the question"}
+      ],
+      "keep_default_when": "16S rRNA of bacteria and archaea (V4, V3-V4, full-length). When the assay says only amplicon or microbiome and the protocol names no region or primers, ask which gene was amplified."
+    },
+    "dada_ref_tax_custom": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "A custom DADA2 assignTaxonomy reference FASTA (id lines are the taxonomy). Overrides dada_ref_taxonomy; needs either skip_dada_addspecies or dada_ref_tax_custom_sp. Consider dada_assign_taxlevels with it.",
+      "change_when": [
+        {"value": "ask", "when": "The marker or study needs a reference none of the built-in databases covers (a lab-curated or habitat-specific database), or the user names one: ask for the file on Luria and whether a species file goes with it.", "evidence": "the question, a database named in the protocol"}
+      ]
+    },
+    "dada_ref_tax_custom_sp": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Species-assignment FASTA (DADA2 addSpecies format: id lines are genus and species) for a custom reference. Requires dada_ref_tax_custom.",
+      "change_when": [
+        {"value": "ask", "when": "dada_ref_tax_custom is given and the user wants species-level names: ask for the matching species file on Luria.", "evidence": "the question"}
+      ]
+    },
+    "dada_assign_taxlevels": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Comma-separated taxonomic levels for DADA2's assignTaxonomy, mostly for a custom reference. With species assignment on (the default), the list must end in Genus or Genus,Species.",
+      "change_when": [
+        {"value": "Kingdom,Phylum,Class,Order,Family,Genus", "when": "A custom reference whose id lines carry these ranks (use the ranks the user's database has).", "evidence": "the user's database"}
+      ]
+    },
+    "cut_dada_ref_taxonomy": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Extracts the expected amplicon from the DADA2 reference with the primers before classification (not for species assignment), which can improve classification. Needs the primers: ampliseq errors if it is set without them, even with skip_cutadapt.",
+      "change_when": [
+        {"value": true, "when": "The user wants classification against only the amplified region of the reference, and the primers are known (they are being asked for, not skipped).", "evidence": "the question"}
+      ],
+      "keep_default_when": "The primers are unknown (skip_cutadapt), or nothing asks for it."
+    },
+    "dada_addspecies_allowmultiple": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "When an ASV matches several species exactly, report all of them (concatenated) instead of leaving species unassigned.",
+      "change_when": [
+        {"value": true, "when": "The question asks which species could be present and an ambiguous list is more useful than no species name.", "evidence": "the question"}
+      ]
+    },
+    "dada_taxonomy_rc": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Also tests each ASV's reverse complement against the reference and uses it when it matches better. Recommended with gtdb (usage.md).",
+      "change_when": [
+        {"value": true, "when": "dada_ref_taxonomy is gtdb.", "evidence": "the database chosen"},
+        {"value": true, "when": "The library prep can put amplicons in either orientation (adapters ligated rather than added by PCR), so reads are mixed forward and reverse.", "evidence": "a ligation-based library prep in the protocol"}
+      ]
+    },
+    "pplace_tree": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Reference phylogenetic tree (Newick) for phylogenetic placement of the ASVs. Needs pplace_aln and pplace_model; pplace_taxonomy turns placements into a classification that takes precedence over DADA2's and QIIME2's.",
+      "change_when": [
+        {"value": "ask", "when": "The user wants ASVs placed on a reference tree (for a group the reference databases cover poorly, such as a specific clade or functional gene): ask for the tree, alignment, model and optional taxonomy.", "evidence": "the question"}
+      ]
+    },
+    "pplace_aln": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Reference alignment (or reference sequences) for phylogenetic placement. Needs pplace_tree and pplace_model.",
+      "change_when": [
+        {"value": "ask", "when": "Phylogenetic placement is wanted (pplace_tree is being asked for): ask for the alignment that built the tree.", "evidence": "the question"}
+      ]
+    },
+    "pplace_model": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Substitution model used for placement, for example LG+F (protein) or GTR+I+F (nucleotide). Must match the model the reference tree was built with.",
+      "change_when": [
+        {"value": "GTR+I+F", "when": "Phylogenetic placement is wanted and the user names the model their reference tree was built with (use their value).", "evidence": "the question"}
+      ]
+    },
+    "pplace_alnmethod": {
+      "type": "enum", "allowed": ["hmmer", "mafft"], "default": "hmmer", "risk": "silent",
+      "does": "How ASVs are aligned to the reference for placement.",
+      "change_when": [
+        {"value": "mafft", "when": "Phylogenetic placement is wanted and the user asks for MAFFT alignment.", "evidence": "the question"}
+      ]
+    },
+    "pplace_taxonomy": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Headerless two-column file (tree leaf, semicolon-separated taxonomy) that turns placements into taxonomic classifications; these take precedence over DADA2 and QIIME2 classifications downstream.",
+      "change_when": [
+        {"value": "ask", "when": "Phylogenetic placement is wanted and the user wants it to classify the ASVs: ask for the leaf taxonomy file.", "evidence": "the question"}
+      ]
+    },
+    "qiime_ref_taxonomy": {
+      "type": "enum",
+      "allowed": [null, "silva=138", "silva", "unite-fungi=8.3", "unite-fungi=8.2", "unite-fungi", "unite-alleuk=9.0", "unite-alleuk=8.3", "unite-alleuk=8.2", "unite-alleuk", "greengenes85", "greengenes2", "greengenes2=2022.10"],
+      "default": null, "risk": "fails",
+      "does": "Additionally classifies ASVs with QIIME2's naive Bayes classifier trained on this database, cut to the amplicon with the primers. Needs the primers (ampliseq errors without them). When DADA2 also classifies, DADA2's result goes downstream. greengenes85 is for testing only.",
+      "change_when": [
+        {"value": "silva=138", "when": "16S amplicon and the user wants a QIIME2 classification alongside DADA2's (for comparison with a QIIME2-based study).", "evidence": "the question"},
+        {"value": "greengenes2", "when": "16S amplicon and the user wants Greengenes2 taxonomy (for comparison with studies that used it).", "evidence": "the question"},
+        {"value": "unite-fungi", "when": "Fungal ITS amplicon and the user wants a QIIME2 classification as well.", "evidence": "ITS in the assay, the question"}
+      ]
+    },
+    "qiime_ref_tax_custom": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "A custom QIIME2 reference: a tarball holding *.fna and *.tax, or the two files comma-separated. Overrides qiime_ref_taxonomy.",
+      "change_when": [
+        {"value": "ask", "when": "The user wants QIIME2 to classify against their own reference sequences and taxonomy: ask for the files on Luria.", "evidence": "the question"}
+      ]
+    },
+    "classifier": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "A pre-trained QIIME2 naive Bayes classifier (*-classifier.qza), trained for this primer pair and the pipeline's QIIME2 version. A classifier trained for other primers or region misclassifies silently.",
+      "change_when": [
+        {"value": "ask", "when": "The user has a classifier trained for these primers and wants it used: ask for the .qza path on Luria and confirm which primers and QIIME2 version it was trained with.", "evidence": "the question"}
+      ]
+    },
+    "kraken2_ref_taxonomy": {
+      "type": "enum",
+      "allowed": [null, "silva", "silva=138", "silva=132", "rdp", "rdp=18", "greengenes", "greengenes=13.5", "standard", "standard=20230605"],
+      "default": null, "risk": "silent",
+      "does": "Additionally classifies ASVs with Kraken2 against this database (downloaded): silva, rdp or greengenes for 16S; standard (RefSeq archaea, bacteria, viruses, plasmids, human) for any amplicon, with quality that may vary. DADA2 and SINTAX results take priority downstream.",
+      "change_when": [
+        {"value": "standard", "when": "The amplicon targets a gene the rRNA databases do not cover and the user wants a genome-based classification.", "evidence": "the marker in the protocol, the question"},
+        {"value": "silva", "when": "The user asks for a Kraken2 classification of 16S ASVs alongside DADA2's.", "evidence": "the question"}
+      ]
+    },
+    "kraken2_ref_tax_custom": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "A custom Kraken2 database (folder or .tar.gz). Overrides kraken2_ref_taxonomy.",
+      "change_when": [
+        {"value": "ask", "when": "The user wants Kraken2 classification against their own database: ask for its path on Luria and its taxonomic levels (kraken2_assign_taxlevels).", "evidence": "the question"}
+      ]
+    },
+    "kraken2_assign_taxlevels": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Comma-separated taxonomic levels reported from Kraken2; overrides the database's default levels.",
+      "change_when": [
+        {"value": "D,P,C,O,F,G,S", "when": "A custom Kraken2 database is used and the user gives its rank letters (use their list).", "evidence": "the user's database"}
+      ]
+    },
+    "kraken2_confidence": {
+      "type": "number", "default": 0.0, "risk": "silent",
+      "does": "Kraken2 confidence threshold (0-1): higher requires more k-mers to support a level, so ASVs are named at less specific levels but with fewer false assignments.",
+      "change_when": [
+        {"value": 0.1, "when": "Kraken2 classification is on and false-positive assignments matter (pathogen detection), or the user names a threshold (use theirs).", "evidence": "the question"}
+      ]
+    },
+    "sintax_ref_taxonomy": {
+      "type": "enum",
+      "allowed": [null, "coidb", "coidb=221216", "unite-fungi=9.0", "unite-fungi=8.3", "unite-fungi=8.2", "unite-fungi", "unite-alleuk=9.0", "unite-alleuk=8.3", "unite-alleuk=8.2", "unite-alleuk"],
+      "default": null, "risk": "silent",
+      "does": "Additionally classifies ASVs with VSEARCH SINTAX against this database: coidb for COI, unite-fungi or unite-alleuk for ITS. SINTAX reports a bootstrap confidence per rank. DADA2's result takes priority downstream.",
+      "change_when": [
+        {"value": "coidb", "when": "COI amplicon and the user wants SINTAX classification (common in animal metabarcoding) alongside DADA2's.", "evidence": "COI in the assay, the question"},
+        {"value": "unite-fungi", "when": "Fungal ITS amplicon and the user wants SINTAX classification alongside DADA2's.", "evidence": "ITS in the assay, the question"}
+      ]
+    },
+    "addsh": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Assigns ASVs to UNITE species hypotheses (SHs). Only for ITS data classified with a UNITE database.",
+      "change_when": [
+        {"value": true, "when": "Fungal ITS with a UNITE database, and the user wants species hypotheses (for example to report UNITE SH accessions).", "evidence": "ITS in the assay, the question"}
+      ]
+    },
+    "cut_its": {
+      "type": "enum", "allowed": ["none", "full", "its1", "its2"], "default": "none", "risk": "silent",
+      "does": "Uses ITSx to cut the ASVs to the full ITS, ITS1 only or ITS2 only before taxonomy, so the flanking conserved rRNA does not drive the classification. Meant for long-read ITS sequences; also useful when the primers sit in the flanking 18S, 5.8S or 28S.",
+      "change_when": [
+        {"value": "full", "when": "PacBio full-length ITS (ITS1-5.8S-ITS2 with flanking rRNA).", "evidence": "pacbio and full-length ITS in the protocol"},
+        {"value": "its2", "when": "ITS2 amplicon whose primers sit in 5.8S and 28S (fITS7 or ITS3 with ITS4), and the user wants classification on ITS2 alone.", "evidence": "ITS2 primers in the protocol"},
+        {"value": "its1", "when": "ITS1 amplicon whose primers sit in 18S and 5.8S (ITS1F with ITS2), and the user wants classification on ITS1 alone.", "evidence": "ITS1 primers in the protocol"}
+      ],
+      "keep_default_when": "16S, 18S, COI and other non-ITS markers."
+    },
+    "its_partial": {
+      "type": "integer", "default": 0, "risk": "silent",
+      "does": "With cut_its, also keeps partial ITS sequences longer than this length; 0 keeps only complete ones.",
+      "change_when": [
+        {"value": 50, "when": "cut_its is on and many ASVs carry only a partial ITS region (short reads), and the user wants them kept.", "evidence": "the question"}
+      ]
+    },
+    "sidle_ref_taxonomy": {
+      "type": "enum", "allowed": [null, "silva", "silva=128", "greengenes", "greengenes=13_8", "greengenes88"], "default": null, "risk": "fails",
+      "does": "Reference database for multi-region Sidle analysis (multiregion). Required there unless sidle_ref_tax_custom is given.",
+      "change_when": [
+        {"value": "silva=128", "when": "Multi-region 16S analysis is on (multiregion given).", "evidence": "multiregion"}
+      ]
+    },
+    "sidle_ref_tax_custom": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Custom Sidle reference: comma-separated paths to the reference sequences, aligned sequences and taxonomy strings. Overrides sidle_ref_taxonomy.",
+      "change_when": [
+        {"value": "ask", "when": "Multi-region analysis is on and the user wants their own reference: ask for the three files on Luria (and sidle_ref_tree_custom).", "evidence": "the question"}
+      ]
+    },
+    "sidle_ref_tree_custom": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "Custom Sidle reference tree (.qza); overrides the tree chosen by sidle_ref_taxonomy.",
+      "change_when": [
+        {"value": "ask", "when": "Multi-region analysis with a custom reference (sidle_ref_tax_custom): ask for the matching tree.", "evidence": "the question"}
+      ]
+    },
+    "exclude_taxa": {
+      "type": "string", "default": "mitochondria,chloroplast", "risk": "silent",
+      "does": "Taxa removed from the tables (case-insensitive partial match on the classification, any rank). The default drops mitochondria and chloroplasts, which are host or plant organelles, not community members. none keeps everything. Names must be as in the reference database.",
+      "change_when": [
+        {"value": "mitochondria,chloroplast,archaea", "when": "16S and the question is about bacteria only.", "evidence": "the question"},
+        {"value": "mitochondria,chloroplast,eukaryota", "when": "16S of host-associated samples where host or eukaryotic off-target sequences should go.", "evidence": "host-associated sample types, the question"},
+        {"value": "none", "when": "18S, ITS or COI studies (the default would drop organelle-derived sequences that are the target, or match nothing meaningful), or the user wants nothing removed.", "evidence": "the marker in the assay or protocol, the question"}
+      ]
+    },
+    "min_frequency": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "Removes features with fewer total counts than this across all samples; 1 means off. 2 removes singletons, often regarded as artefacts.",
+      "change_when": [
+        {"value": 2, "when": "The user wants singletons removed.", "evidence": "the question"}
+      ]
+    },
+    "min_samples": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "Removes features present in fewer samples than this; 1 means off. Typically used only when every sample has replicates.",
+      "change_when": [
+        {"value": 2, "when": "Every sample has replicates and the user wants features seen in only one sample removed.", "evidence": "replicate structure in the sample names or metadata, the question"}
+      ]
+    },
+    "metadata_category": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Comma-separated metadata columns used for diversity tests and differential abundance. Unset, every suitable column (categorical, several values, not all unique) is used. Needs metadata.",
+      "change_when": [
+        {"value": "treatment", "when": "The question names the grouping to compare: use that column's name in the user's metadata sheet.", "evidence": "the question, the metadata sheet's columns"}
+      ],
+      "keep_default_when": "No grouping named: every suitable column is tested."
+    },
+    "metadata_category_barplot": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Comma-separated metadata columns for average relative-abundance barplots per group (samples with an empty field are left out). Each term must match one column exactly. Needs metadata.",
+      "change_when": [
+        {"value": "treatment", "when": "The question wants composition shown per group: use the grouping column's name in the user's metadata sheet.", "evidence": "the question, the metadata sheet's columns"}
+      ]
+    },
+    "qiime_adonis_formula": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Model formula(s) for QIIME2 ADONIS (PERMANOVA) on beta-diversity distances, comma-separated, using metadata columns (factors or continuous, interactions allowed as in R). Unset, ADONIS does not run. Needs metadata.",
+      "change_when": [
+        {"value": "treatment", "when": "The question asks how much of the community variation a factor explains, or whether communities differ by a factor: use that column in the user's metadata sheet.", "evidence": "the question"}
+      ]
+    },
+    "picrust": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Predicts the functional potential of the bacterial community from 16S ASVs with PICRUSt2 (EC, KO, MetaCyc pathway abundances). A prediction from marker genes, not a measurement.",
+      "change_when": [
+        {"value": true, "when": "16S data and the question asks about functions, pathways or metabolic potential of the community.", "evidence": "the question, 16S in the assay"}
+      ],
+      "keep_default_when": "ITS, 18S, COI or other non-16S markers."
+    },
+    "sbdiexport": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Exports data in the Swedish Biodiversity Infrastructure (SBDI) Excel format. Incompatible with skip_taxonomy and skip_dada_addspecies.",
+      "change_when": [
+        {"value": true, "when": "The user wants to submit to SBDI or the Biodiversity Atlas.", "evidence": "the question"}
+      ]
+    },
+    "diversity_rarefaction_depth": {
+      "type": "integer", "default": 500, "risk": "silent",
+      "does": "Minimum rarefaction depth for diversity analysis; samples below it are removed from the diversity results.",
+      "change_when": [
+        {"value": 5000, "when": "The user names a rarefaction depth (use theirs), for example to match an earlier analysis.", "evidence": "the question"},
+        {"value": 100, "when": "Low-biomass samples with few reads that the user wants kept in the diversity analysis.", "evidence": "sample types, the question"}
+      ]
+    },
+    "tax_agglom_min": {
+      "type": "integer", "default": 2, "risk": "output",
+      "does": "Lowest taxonomic level (by rank number in the database) at which abundance tables and barplots are produced; depends on the database (SILVA: 2 is phylum).",
+      "change_when": [
+        {"value": 3, "when": "The user does not want phylum-level tables.", "evidence": "the question"}
+      ]
+    },
+    "tax_agglom_max": {
+      "type": "integer", "default": 6, "risk": "output",
+      "does": "Highest taxonomic level for abundance tables and barplots; most default databases have genus at 6.",
+      "change_when": [
+        {"value": 7, "when": "The question asks for species-level abundance tables (species is level 7 in SILVA-style databases).", "evidence": "the question"}
+      ]
+    },
+    "ancom_sample_min_count": {
+      "type": "integer", "default": 1, "risk": "silent",
+      "does": "Samples with fewer counts than this are removed before ANCOM.",
+      "change_when": [
+        {"value": 1000, "when": "ANCOM is on and the user wants low-count samples left out of it (use their threshold).", "evidence": "the question"}
+      ]
+    },
+    "ancom": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Differential abundance with ANCOM on all suitable metadata columns. Needs metadata.",
+      "change_when": [
+        {"value": true, "when": "The question asks which taxa differ between groups and the user asks for ANCOM specifically (ANCOM-BC is usually preferred).", "evidence": "the question"}
+      ]
+    },
+    "ancombc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Differential abundance of taxa between metadata groups with ANCOM-BC, on all suitable columns; the reference level is the highest alphanumeric group of each column. Needs metadata.",
+      "change_when": [
+        {"value": true, "when": "The question asks which taxa differ between groups (treatment vs control, sites, time points).", "evidence": "the question"}
+      ]
+    },
+    "ancombc_formula": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Model formula(s) for ANCOM-BC, comma-separated, using metadata columns (independent terms; factors or continuous; interactions as in R). Runs ANCOM-BC on these models instead of every column. Needs metadata.",
+      "change_when": [
+        {"value": "treatment", "when": "The question names the factor to test, or a model with covariates: use the column names in the user's metadata sheet.", "evidence": "the question"}
+      ]
+    },
+    "ancombc_formula_reflvl": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Reference level for ancombc_formula, as column::value (several separated by spaces). Unset, the highest alphanumeric group is the reference, which may not be the control.",
+      "change_when": [
+        {"value": "treatment::control", "when": "ancombc_formula is set and the question names the baseline group (the control): use the user's column and value.", "evidence": "the question, the metadata sheet"}
+      ]
+    },
+    "ancombc_effect_size": {
+      "type": "number", "default": 1, "risk": "output",
+      "does": "Effect-size threshold for the ANCOM-BC differential abundance barplot.",
+      "change_when": [
+        {"value": 0.5, "when": "The user names a different effect-size cut-off for the plot.", "evidence": "the question"}
+      ]
+    },
+    "ancombc_significance": {
+      "type": "number", "default": 0.05, "risk": "output",
+      "does": "Significance threshold for the ANCOM-BC differential abundance barplot.",
+      "change_when": [
+        {"value": 0.01, "when": "The user names a different significance level.", "evidence": "the question"}
+      ]
+    },
+    "report_title": {
+      "type": "string", "default": "Summary of analysis results", "risk": "output",
+      "does": "Title of the pipeline's Markdown summary report.",
+      "change_when": [
+        {"value": "Study 240910LAU 16S profiling", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    },
+    "skip_fastqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips FastQC of the raw reads.",
+      "change_when": [],
+      "keep_default_when": "Always, unless the user asks: on Luria a QC step is never skipped to save time."
+    },
+    "skip_cutadapt": {
+      "type": "boolean", "default": false, "risk": "silent",
+      "does": "Skips primer trimming, and with it the primer requirement. Only correct if the reads are already primer-free; otherwise primer sequence stays in the data and inflates the diversity estimates. cut_dada_ref_taxonomy and qiime_ref_taxonomy still need primers.",
+      "change_when": [
+        {"value": true, "when": "The reads are known to contain no PCR primer: primers were removed before upload, or the protocol's sequencing primers sit on the PCR primers so reads start after them (as in the Earth Microbiome Project 16S protocol).", "evidence": "the protocol or the question says the reads are primer-trimmed or primer-free"}
+      ],
+      "keep_default_when": "Reads straight off the sequencer from a standard two-step PCR, or the evidence is unclear: then the primers are asked for, never skipped for lack of them."
+    },
+    "skip_dada_quality": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips DADA2's read quality check; only allowed when trunclenf and trunclenr are both set.",
+      "change_when": [],
+      "keep_default_when": "Always: the quality profiles are what the truncation choice is checked against."
+    },
+    "skip_barrnap": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips Barrnap's check of which ASVs look like rRNA (and filter_ssu with it).",
+      "change_when": [
+        {"value": true, "when": "A non-rRNA marker (COI, nifH), where every ASV would be flagged as not rRNA.", "evidence": "the marker in the assay or protocol"}
+      ],
+      "keep_default_when": "rRNA amplicons (16S, 18S, ITS region)."
+    },
+    "skip_qiime": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips everything QIIME2 runs: QIIME2 classification, barplots, relative abundance tables, diversity analysis and differential abundance tests.",
+      "change_when": [
+        {"value": true, "when": "The user wants only the ASV table and DADA2 taxonomy, with no QIIME2 outputs.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The question needs abundance tables, diversity or group comparisons."
+    },
+    "skip_qiime_downstream": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips QIIME2's downstream steps (barplots, abundance tables, diversity, differential abundance) but keeps its classification.",
+      "change_when": [
+        {"value": true, "when": "The user wants classification only and will do the statistics elsewhere.", "evidence": "the question"}
+      ]
+    },
+    "skip_taxonomy": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips taxonomic classification and the reference download. The run then gives ASVs without names: a plumbing test, not an analysis. Incompatible with sbdiexport.",
+      "change_when": [
+        {"value": true, "when": "The user explicitly wants ASVs only (for example to classify them elsewhere).", "evidence": "the question"}
+      ]
+    },
+    "skip_dada_taxonomy": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips DADA2's classification (another classifier, such as SINTAX, Kraken2 or QIIME2, then supplies the taxonomy).",
+      "change_when": [
+        {"value": true, "when": "The user wants only another classifier's taxonomy and one of sintax_ref_taxonomy, kraken2_ref_taxonomy or qiime_ref_taxonomy is set.", "evidence": "the question"}
+      ]
+    },
+    "skip_dada_addspecies": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips DADA2's species-level assignment, which can reduce memory greatly. Needed with dada_ref_tax_custom when no species file is given. Incompatible with sbdiexport.",
+      "change_when": [
+        {"value": true, "when": "A custom DADA2 reference is used without a species file (dada_ref_tax_custom without dada_ref_tax_custom_sp).", "evidence": "the user's database"}
+      ],
+      "keep_default_when": "Otherwise: memory is not a reason to skip on Luria."
+    },
+    "skip_barplot": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the taxonomic barplots.",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks."
+    },
+    "skip_abundance_tables": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the relative abundance tables.",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks."
+    },
+    "skip_alpha_rarefaction": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips alpha rarefaction curves.",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks."
+    },
+    "skip_diversity_indices": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips alpha and beta diversity analysis.",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks."
+    },
+    "skip_multiqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the MultiQC report.",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks."
+    },
+    "skip_report": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Skips the Markdown summary report.",
+      "change_when": [],
+      "keep_default_when": "Unless the user asks."
+    },
+    "seed": {
+      "type": "integer", "default": 100, "risk": "silent",
+      "does": "Random seed (DADA2 error learning, rarefaction and other random steps).",
+      "change_when": [
+        {"value": 42, "when": "The user wants to reproduce an earlier run that used another seed (use theirs).", "evidence": "the question"}
+      ]
+    },
+    "multiqc_title": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Title of the MultiQC report.",
+      "change_when": [
+        {"value": "Study 240910LAU 16S profiling", "when": "Name the report after the study or project the samples belong to.", "evidence": "study or project in the metadata"}
+      ]
+    }
+  }
+}

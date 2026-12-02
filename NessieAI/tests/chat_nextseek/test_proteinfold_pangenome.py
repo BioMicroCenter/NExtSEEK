@@ -15,6 +15,7 @@ import yaml
 import chat_nextseek.luria.submitter as sub
 from NessieAI.paths import CHAT_NEXTSEEK_DIR
 from chat_nextseek.seqera import emitter
+from chat_nextseek.seqera import param_menu as pm
 from chat_nextseek.seqera.catalog import NFCORE_PIPELINE_CATALOG
 from chat_nextseek.seqera.input_kinds import input_extensions, input_kind, read_samplesheet
 from chat_nextseek.seqera.nfcore_atlas import load_atlas
@@ -193,8 +194,8 @@ def test_proteinfolds_catalog_template_and_input_schema_name_the_same_required_c
 
 @pytest.mark.parametrize("key", sorted(PINS))
 def test_every_curated_default_passes_the_pinned_schema(key):
-    # pangenome's n_haplotypes is required and has no default: the param atlas sets it at
-    # configure_run from the cohort (or asks), so it is given here as that step would.
+    # pangenome's n_haplotypes is required and has no default: choose_params sets it from the
+    # cohort (must_choose, or configure_run asks), so it is given here as that step would.
     extra = {"n_haplotypes": 12} if key == "pangenome" else None
     errors, skipped = check_params(key, PINS[key], _launched(key, extra), required=True,
                                    schema_getter=_getter(key))
@@ -281,16 +282,13 @@ def test_pangenome_template_states_the_one_combined_fasta_limit():
 
 # --- the param atlas -------------------------------------------------------------------------
 
-def test_n_haplotypes_comes_from_the_assemblys_genome_count_and_is_asked_when_absent():
-    spec = load_param_atlas()["pipelines"]["pangenome"]["params"]["n_haplotypes"]
-    assert spec["target"] == "run_param" and spec["value_type"] == "integer"
-    assert spec.get("on_absent") != "use_default"
-    got = evaluate_data_driven_param(spec, {"GenomeCount": "12"})
-    assert got["value"] == "12" and got["verdict"] in ("derived_uncorroborated", "corroborated")
-    assert evaluate_data_driven_param(spec, {})["verdict"] == "absent"
-    # One haplotype is not a pangenome.
-    assert evaluate_data_driven_param(spec, {"GenomeCount": "1"})["verdict"] == "absent"
-    assert "pansn" in spec["ask"]["definition"].lower()
+def test_n_haplotypes_is_chosen_from_the_menu_and_asked_when_unknown():
+    """n_haplotypes moved from a fixed rule to pangenome's parameter menu: it must be chosen (the
+    run stops without it, and a wrong count silently changes the graph), from the GenomeCount."""
+    spec = pm.menu_params("pangenome")["n_haplotypes"]
+    assert spec["type"] == "integer" and spec["default"] is None and "must_choose" in spec
+    assert "GenomeCount" in json.dumps(spec) and "pansn" in json.dumps(spec).lower()
+    assert [n for n, _ in pm.unchosen("pangenome", {})] == ["n_haplotypes"]
 
 
 def _band_spec(**over):
@@ -340,13 +338,13 @@ def test_a_malformed_band_list_is_refused(bad, tmp_path):
     ("colabfold_model_preset", "alphafold2_ptm", "alphafold2_multimer_v3"),
     ("alphafold2_model_preset", "monomer_ptm", "multimer"),
 ])
-def test_proteinfold_reads_single_chain_or_complex_off_the_chain_count(param, single, complex_):
-    spec = load_param_atlas()["pipelines"]["proteinfold"]["params"][param]
-    assert evaluate_data_driven_param(spec, {"ChainCount": "1"})["value"] == single
-    assert evaluate_data_driven_param(spec, {"ChainCount": "2"})["value"] == complex_
-    # The fallback is upstream's own default, and every value is one the schema allows.
+def test_proteinfolds_menu_reads_single_chain_or_complex_off_the_chain_count(param, single, complex_):
+    """The presets moved from fixed rules to proteinfold's parameter menu: the single-chain default
+    is upstream's, and the menu offers the complex preset from the ChainCount."""
+    spec = pm.menu_params("proteinfold")[param]
     assert spec["default"] == _schema_property("proteinfold", param)["default"] == single
-    assert set(spec["allowed"]) <= set(_schema_property("proteinfold", param)["enum"])
+    assert complex_ in [c["value"] for c in spec["change_when"]]
+    assert "ChainCount" in json.dumps(spec)
     assert _template("proteinfold")["params"][param]["default"] == single
 
 
