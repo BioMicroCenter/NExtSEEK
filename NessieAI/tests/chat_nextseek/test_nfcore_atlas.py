@@ -208,7 +208,7 @@ def test_a_single_file_load_fails_loudly_on_a_malformed_sibling(tmp_path, monkey
 
 NEW_CHOOSABLE = ("atacseq", "chipseq", "methylseq", "cutandrun", "rnavar", "riboseq", "denovotranscript",
                  "fastquorum", "variantbenchmarking", "oncoanalyser", "createpanelrefs", "tumourevo",
-                 "variantprioritization", "rnadnavar", "stableexpression", "mag", "ampliseq")
+                 "variantprioritization", "rnadnavar", "stableexpression", "mag", "ampliseq", "hic")
 
 
 @pytest.mark.parametrize("key", NEW_CHOOSABLE)
@@ -267,6 +267,21 @@ def test_cutandrun_points_at_chipseq_and_atacseq_both_ways():
         assert pipelines["cutandrun"]["versus"][other]["ask_user"]
         assert pipelines[other]["versus"]["cutandrun"]["ask_user"]
     assert "cannot launch" not in pipelines["chipseq"]["assumes_prep"]
+
+
+def test_hic_points_at_chipseq_and_atacseq_both_ways():
+    """All three are genomic chromatin libraries, and the house files Hi-C contact maps as
+    chromatin sequencing (A.CHRM), as it does ChIP peaks: only the library tells them apart."""
+    pipelines = load_atlas()["pipelines"]
+    for other in ("chipseq", "atacseq"):
+        assert pipelines["hic"]["versus"][other]["ask_user"]
+        assert pipelines[other]["versus"]["hic"]["ask_user"]
+
+
+def test_hic_says_the_digestion_protocol_is_needed_and_paired_end_only():
+    entry = load_atlas()["pipelines"]["hic"]
+    assert "paired-end only" in entry["assumes_prep"]
+    assert "digestion protocol" in entry["input_you_must_have"]
 
 
 def test_riboseq_asks_before_taking_rna_libraries_for_footprints():

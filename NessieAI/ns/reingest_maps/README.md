@@ -287,6 +287,11 @@ What blocks each row:
 | differentialabundance | non-RNA-seq study types (`--study_type affy_array`, `geo_soft_file`, `maxquant`) are named in `Notes`; their `*.matrix.tsv` normalised matrix has no rule, maxquant's results are protein abundance filed as A.GEX, and their samplesheets name no FASTQ, so no parent resolves | A.GEX, other | type, parent |
 | fastquorum | `filtering/align_consensus_bam/<id>/<id>.mapped.bam` (+ `.bai`) with `--mode ht`: that mode's final, aligned consensus. With `--mode ht`, `consensus_filtering/filtered/<id>/<id>.cons.filtered.bam` is the unmapped consensus before alignment, under the name `--mode rd` gives its final BAM | A.ALN | choice: a map cannot pick a candidate by a param, so the map registers `--mode rd` only and the launch template does not offer `mode`; a foreign `--mode ht` run would register its unmapped BAM |
 | fastquorum | `metrics/duplex_seq/<id>/*.duplex_seq_metrics.*.txt` (duplex yield, family sizes, UMI counts) | none | type: no sample type holds duplex yield metrics; ruled out in `unmapped_files` |
+| hic | `hicpro/valid_pairs/<sample>.allValidPairs` and `hicpro/valid_pairs/pairix/<sample>_contacts.pairs.gz` (+ `.px2`): the sample's valid contacts as a list of read pairs, from which every map is built | none (proposal: a contact-list type, or a slot on the A.CHRM contact-map row) | type; ruled out in `unmapped_files` |
+| hic | `hicpro/stats/<sample>/*stat` (HiC-Pro's mapped, paired, valid-pair, cis/trans and duplicate shares) | D.SEQ | type: no D.SEQ attribute holds the valid-pair, cis/trans or long-range shares; MappedPercent and DuplicationPercent wait for a run's `multiqc_general_stats.txt` (G-7) |
+| hic | `distance_decay/<sample>_distcount.{txt,png}` (contact frequency against distance) | none | type, inventory |
+| hic | `contact_maps/txt/<sample>.<bin>_balanced.txt` (and `_raw.txt` with `--save_raw_maps`): text dumps of the cooler maps | A.CHRM | inventory, choice: a companion of the contact-map row, or ruled out as a copy of the `.cool` files |
+| hic | `contact_maps/cool/<sample>.mcool` with `--skip_mcool`, which the launch menu does not offer: the balanced `<sample>.<bin>_balanced.cool` files are then the only maps, and the contact-map rule finds no primary file | A.CHRM | choice: a map cannot pick a candidate by a param; a second candidate would need its own `DataType` |
 | createpanelrefs | `gatk4/createsomaticpanelofnormals/<mutect2_pon_name>.vcf.gz` (+ `.tbi`), the Mutect2 panel of normals | none (proposal: a panel-of-normals type) | type: a `per_run` row parented by every normal; the type would hold the tool, the reference, the target BED and the number of normals |
 | createpanelrefs | `cnvkit/<cnvkit_pon_name>.cnn`, CNVkit's pooled reference | none (the same proposal) | type |
 | createpanelrefs | `germlinecnvcaller/determinecontigploidy/<gcnv_model_name>-model/` and `germlinecnvcaller/germlinecnvcaller/*-model/` (GATK gCNV cohort models; with `--tools germlinecnvcaller`, not offered) | none | type |
@@ -384,8 +389,15 @@ fixtures cover every rule's folder.
 
 atacseq 2.1.2 and chipseq 2.1.0 began this way and have left it: each release's broad- and
 narrow-peak `-profile test` runs (`<version>-local-test` and `<version>-local-narrow`, made
-with `scripts/reingest/make_fixture.sh --local`) match every pattern of every rule, so
-`DOC_ONLY` is empty and no map is listed here.
+with `scripts/reingest/make_fixture.sh --local`) match every pattern of every rule.
+
+An output.md can name a folder differently from the `conf/modules.config` publishDir; the rule
+follows the code, and `RENAMED` in `test_doc_only_maps.py` names the documented folder the
+check reads it as, with the sentence of the docs that names it.
+
+| Pipeline | Release | Evidence | QC |
+|---|---|---|---|
+| hic | 2.1.0 | pinned docs/output.md, checked against `conf/modules.config` and the module scripts at the tag; unverified until a real run. The release has no nf-test snapshot, and nf-core's AWS `test_full` results for it (`results-fe4ac65.../`) hold only the paired BAMs and `allValidPairs`, with no maps and no MultiQC. The docs name `contact_maps/raw/` and `norm/` for what 2.1.0 publishes under `contact_maps/cool/` and `contact_maps/txt/`, `tads/hicexplorer/` for `tads/hicExplorer/` and `dist_decay/` for `distance_decay/` | none from general stats: D.SEQ gets only `Link_QC` and `Genome` until a run's `multiqc_general_stats.txt` is read |
 
 ### atacseq: every output is A.ATAC
 
@@ -487,6 +499,28 @@ and `long_reads`), so `accepts_parent_types` is D.SEQ, and both maps set `sample
 sample `sampleID` (`samplesheet_sample_column`), rewritten by the launch to fit its pattern; the launch record keeps
 that name as `nfcore_sample`. No run fixture exists for either (G-7): there is no nf-test snapshot imported, and the
 maps register no file a fixture would check.
+
+### hic
+
+The 2.1.0 map (`applies_to_versions` `>=2.1,<2.2`) is written from the docs (see "Maps written from the
+docs"). Its contact-map rule registers each sample's multi-resolution cooler file,
+`contact_maps/cool/<sample>.mcool`, as A.CHRM under Chromatin Sequencing Analysis with `DataType` MCOOL: the
+house already files Hi-C contact maps that way (in the production data, the analyses of study 250422BAC's Hi-C
+libraries are A.CHRM rows holding `.mcool` and `.hic` files, parented by their D.SEQ, some made with nf-core/hic
+2.1.0), although A.CHRM's description names accessibility and binding only. Every file made from the sample's balanced maps is a companion of that row (G-3): the balanced
+`<sample>.<bin>_balanced.cool` per resolution, the compartment eigenvectors (`compartments/<sample>.<res>_compartments.cis.vecs.tsv`
+and its bigWig `.cis.bw`), the insulation scores (`tads/insulation/<sample>.<res>_balanced_insulation.tsv`) and,
+with `--tads_caller hicexplorer`, HiCExplorer's domain and boundary BEDs. The first fills `File_SecondaryData`;
+the rest are named in `Notes`. No sample type means a compartment track or a TAD call on its own, so none gets a
+row of its own.
+
+The aln rule registers HiC-Pro's paired BAM, `hicpro/mapping/<sample>_<n>_bwt2pairs.bam`, as A.ALN under Genome
+Alignment (`Aligner` bowtie2): each mate aligned on its own in two steps (end to end, then trimmed at the
+ligation junction) and the mates combined. 2.1.0 writes one BAM per FASTQ pair of a sample, numbered `<n>`,
+and never merges them. Nessie's launch gives each D.SEQ its own sample, so a sample has one; a sample of a run
+launched elsewhere with several FASTQ pairs gets the first BAM, and the reply lists the pick as one to check.
+The valid pairs, the 4DN pairs file and HiC-Pro's statistics are ruled out (see "Outputs with no rule yet").
+Parents are D.SEQ only: the 2.1.0 input schema takes `sample`, `fastq_1` and `fastq_2`.
 
 ### fastquorum
 

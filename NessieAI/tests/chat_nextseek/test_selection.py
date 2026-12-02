@@ -200,7 +200,9 @@ def test_the_prompt_does_not_call_the_atlas_rna_only():
 def test_the_prompt_no_longer_calls_chromatin_methylation_or_metagenomics_outside_the_atlas():
     assert "chromatin, methylation or metagenomics, for now" not in SYSTEM_PROMPT
     assert "metagenomics or Hi-C, for now" not in SYSTEM_PROMPT
-    assert "(Hi-C, for now)" in SYSTEM_PROMPT
+    assert "metagenomics, for now" not in SYSTEM_PROMPT
+    assert "(Hi-C, for now)" not in SYSTEM_PROMPT
+    assert "(bacterial genome assembly, for now)" in SYSTEM_PROMPT
 
 
 # --- the atlas miss: a pipeline outside every curated atlas is flagged, not silent ---

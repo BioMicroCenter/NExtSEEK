@@ -308,11 +308,11 @@ def test_the_fixture_keeps_the_family_and_the_agent_model(tmp_path, monkeypatch)
 def test_a_run_that_builds_the_real_selection_context_replays_clean(synthetic_real_context, tmp_path, monkeypatch):
     fx = synthetic_real_context
     schemas = fx["tape"]["entries"]["schemas"]
-    # 22 rich pipelines, two documents each, every one fetched by the real context build;
+    # 23 rich pipelines, two documents each, every one fetched by the real context build;
     # stableexpression 1.1.0 ships no assets/schema_input.json, so its fetch is a 404 like sarek's
-    assert len(schemas) == len(FETCHED) == 44
+    assert len(schemas) == len(FETCHED) == 46
     kinds = [("fixture" if "fixture" in a else "bytes" if "__bytes__" in a else "error") for a in schemas.values()]
-    assert kinds.count("fixture") == 41 and kinds.count("bytes") == 1 and kinds.count("error") == 2
+    assert kinds.count("fixture") == 43 and kinds.count("bytes") == 1 and kinds.count("error") == 2
     assert "https://" not in json.dumps(fx)
     assert fx["outcome"]["selection"] == {"verdict": "chosen", "pipelines": ["rnaseq"],
                                           "reason": "bulk or single-cell is not stated"}

@@ -20,6 +20,59 @@
       "steerable": true,
       "help": "set true for DNase Hi-C (no digestion protocol)"
     },
+    "bin_size": {
+      "type": "string",
+      "default": null,
+      "steerable": true,
+      "help": "Resolutions of the contact maps in bp, comma-separated (upstream default 1000000). Add finer ones when the question looks at structure below a megabase and the libraries are deep enough: a 10-25 kb map needs hundreds of millions of valid pairs per sample. The TAD, compartment and distance-decay resolutions get maps of their own, and the .mcool zooms out from the finest map."
+    },
+    "res_tads": {
+      "type": "string",
+      "default": null,
+      "steerable": true,
+      "help": "Resolution(s) in bp for TAD calling, comma-separated (upstream default 40000). Finer (10000-25000) for deep libraries or a question about sub-TADs; coarser for shallow libraries, whose 40 kb bins are too sparse to call boundaries."
+    },
+    "tads_caller": {
+      "type": "enum",
+      "allowed": [
+        "insulation",
+        "hicexplorer",
+        "insulation,hicexplorer"
+      ],
+      "default": null,
+      "steerable": true,
+      "help": "TAD caller(s) (upstream default insulation: cooltools insulation scores, from which boundaries are read). hicexplorer adds HiCExplorer hicFindTADs domain and boundary BEDs; name both when the question wants domains to compare or to load into a browser as intervals."
+    },
+    "res_compartments": {
+      "type": "string",
+      "default": null,
+      "steerable": true,
+      "help": "Resolution(s) in bp for A/B compartment calling, comma-separated (upstream default 250000). 100000-1000000 suits compartments; go finer only for deep libraries and a question about sub-compartments."
+    },
+    "res_dist_decay": {
+      "type": "string",
+      "default": null,
+      "steerable": true,
+      "help": "Resolution(s) in bp for the contact frequency against distance curve, comma-separated (upstream default 250000)."
+    },
+    "min_cis_dist": {
+      "type": "int",
+      "default": null,
+      "steerable": true,
+      "help": "Minimum distance in bp between the two ends of a cis contact (upstream default 0: keep all). Set about 1000 in dnase mode (DNase Hi-C, Micro-C): with no restriction fragments to filter on, the shortest contacts are mostly self-ligation products, which the nf-core/hic docs advise dropping."
+    },
+    "keep_dups": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Keep duplicate valid pairs (upstream default false: PCR duplicates are removed). Set true only for a library made without PCR amplification, where identical pairs are independent ligations."
+    },
+    "min_mapq": {
+      "type": "int",
+      "default": null,
+      "steerable": true,
+      "help": "Minimum mapping quality of each mate (upstream default 10). Raise it (30) when the question is about contacts in repetitive or duplicated regions, or about alleles, where a wrongly placed mate makes a false contact."
+    },
     "save_reference": {
       "type": "bool",
       "default": true,

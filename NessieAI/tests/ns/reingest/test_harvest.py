@@ -1416,6 +1416,9 @@ _OLD_INVENTORY = {
     "**/05_consensus_peaks/*.consensus.peak_counts.bed",
     # oncoanalyser 3.0.0 writes its MultiQC report at the run root, rnadnavar 1.0.0 under reports/
     "**/multiqc_report.html", "**/reports/multiqc_report.html",
+    # hic 2.1.0: the .mcool contact map row and its companions (balanced maps, compartments, TADs)
+    "**/*.mcool", "**/*_balanced.cool", "**/*_compartments.cis.vecs.tsv", "**/*_compartments.cis.bw",
+    "**/*_insulation.tsv", "**/*_hicfindtads_domains.bed", "**/*_hicfindtads_boundaries.bed",
 }
 
 

@@ -514,7 +514,8 @@ PINS = {"atacseq": "2.1.2", "chipseq": "2.1.0", "methylseq": "4.2.0",  # Task 3 
         # latest releases on nf-co.re, 2026-11-18
         "fastquorum": "2.0.0", "variantbenchmarking": "1.6.1", "oncoanalyser": "3.0.0",
         "createpanelrefs": "1.1.0", "rnadnavar": "1.0.0",
-        "mag": "5.5.0", "ampliseq": "2.10.0"}   # made choosable 2026-12-02 at their catalog pins
+        "mag": "5.5.0", "ampliseq": "2.10.0",   # made choosable 2026-12-02 at their catalog pins
+        "hic": "2.1.0"}  # latest release on nf-co.re, 2026-12-02
 
 
 @pytest.mark.parametrize("key", sorted(PINS))
