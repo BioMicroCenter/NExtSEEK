@@ -90,6 +90,10 @@
         "raredisease": {
           "differs_by": "Both call germline variants from human genome or exome DNA. raredisease is built for families with a rare disease: it calls a family (case) together and needs each sample's sex, affected status and parents, and it adds mitochondrial variants, CNVs and a family check (its annotation and ranking need references not staged on Luria). sarek calls each sample alone with the callers you choose, germline or somatic, and needs no pedigree.",
           "ask_user": "Are these samples a family (or patients) studied for a rare inherited disease, with affected status and parents known, or do you want variant calls per sample?"
+        },
+        "nanoseq": {
+          "differs_by": "nanoseq if the DNA reads are Oxford Nanopore long reads: it calls small and structural variants with long-read callers (no tumour-normal mode). sarek is for short Illumina reads and is the only route for somatic tumour-normal calls.",
+          "ask_user": "Were these DNA libraries sequenced on Oxford Nanopore or on Illumina, and do you need tumour-versus-normal (somatic) calls?"
         }
       }
     },

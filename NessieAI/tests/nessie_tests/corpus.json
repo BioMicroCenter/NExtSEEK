@@ -16724,7 +16724,7 @@
             },
             {
               "label": "question",
-              "query": "We already have the germline VCFs for these two genomes. Rank their variants by how likely each is to cause a rare disease.",
+              "query": "We already have the germline VCFs for these two genomes. Can you rank their variants by how likely each is to be disease-causing, the way a rare-disease workup would?",
               "pass_criteria": [
                 {
                   "field": "route",

@@ -82,7 +82,8 @@ from ..seqera.param_atlas import (
     typed_value,
 )
 from ..luria.submitter import submit_luria
-from ..luria.run_script import LURIA_GENOME_RESOURCES, local_luria_ref_files, luria_run_genome
+from ..luria.run_script import (LURIA_GENOME_RESOURCES, LURIA_GENOMES, local_luria_ref_files,
+                                 luria_run_genome)
 from ..reports.protocols import gather_protocol_text
 from ..helpers.tools.neo4j import tool_neo4j_query
 from ..helpers.uid_check import expand_uid_prefixes, is_uid_prefix
@@ -1014,6 +1015,21 @@ def tool_configure_run(config: "ChatConfig", state: dict, tool_input: dict, log_
         sheet_errors = _cutandrun_sheet_errors(merged.get("use_control"), _samplesheet_rows(state))
         if sheet_errors:
             return json.dumps({"ok": False, "errors": sheet_errors})
+    if pipeline_key == "nanoseq":
+        written = _samplesheet_rows(state)
+        genome = merged.get("genome")
+        if any(not str(r.get("fasta") or "").strip() for r in written):
+            if not genome:
+                return _ask_for_genome(pipeline_key, ["fasta"], reference_status, bundle_key)
+            if not local_luria_ref_files(genome, pipeline=pipeline_key):
+                return json.dumps({"ok": False, "errors": [
+                    f"nanoseq takes its reference per samplesheet row, and genome {genome!r} has no "
+                    f"files staged on Luria (staged: {', '.join(LURIA_GENOMES)}). Ask the user for a "
+                    "staged genome, or rebuild the samplesheet with a FASTA path on Luria in each "
+                    "row's fasta column."]})
+        sheet_errors = _nanoseq_run_errors(merged, written)
+        if sheet_errors:
+            return json.dumps({"ok": False, "errors": sheet_errors})
     if pipeline_key == "fastquorum":
         sheet_errors = _fastquorum_read_structure_errors(_samplesheet_rows(state), count_fastqs=True)
         if sheet_errors:
@@ -1559,6 +1575,105 @@ def _rnadnavar_file_errors(rows: list[dict]) -> list[str]:
             errors.append(f"row {sample!r}: neither FASTQ nor BAM on the cluster for this library.")
     return list(dict.fromkeys(errors))
 
+
+
+def _is_on(value: Any) -> bool:
+    """A boolean param as nf-core reads it: True or a "true"-like string. None and blanks are off."""
+    return value is True or str(value).strip().lower() in ("true", "1", "yes")
+
+
+#: nanoseq 3.1.0 bin/check_samplesheet.py: the input extensions it takes, and the fasta ones.
+_NANOSEQ_FASTQ_EXTS = (".fastq.gz", ".fq.gz")
+_NANOSEQ_FASTA_EXTS = (".fasta", ".fa", ".fasta.gz", ".fa.gz")
+#: run_deseq2.r reads the counts table with R's check.names, cuts each column at its first '.',
+#: and takes a sample's condition as its name before the last '_' ("<group>_R<n>").
+_NANOSEQ_DESEQ2_GROUP = re.compile(r"^[A-Za-z][A-Za-z0-9_]*$")
+
+
+def _nanoseq_run_errors(params: dict, rows: list[dict]) -> list[str]:
+    """Why a nanoseq 3.1.0 launch would stop or run on nothing ([] when it would run).
+
+    Each is a check of the release itself: the run exits at start (workflows/nanoseq.nf) on
+    demultiplexing without --input_path, on DNA with quantification on, and on variant calling
+    for RNA; with skip_demultiplexing its reads reach QC only through alignment, so skipping
+    alignment runs nothing. bin/check_samplesheet.py refuses a row without a FASTQ extension, a
+    mix of .fastq.gz and .fq.gz, a group whose replicates are not 1..N, and a fasta without a
+    FASTA extension. bambu and StringTie2 need a GTF on every row; xPore and m6anet need FAST5
+    folders, which a FASTQ row has none of; JAFFAL's downloaded reference is human hg38 only; and
+    run_deseq2.r needs two conditions, a replicate, and names it can read back."""
+    errors: list[str] = []
+    protocol = str(params.get("protocol") or "")
+    rna = protocol in ("cDNA", "directRNA")
+    genome = str(params.get("genome") or "")
+    if not _is_on(params.get("skip_demultiplexing")):
+        errors.append("skip_demultiplexing must be true: each row is already one sample's FASTQ, "
+                      "and demultiplexing needs one pooled FASTQ (--input_path) and a barcode kit, "
+                      "which no NExtSEEK record holds; 3.1.0 exits without them.")
+    if _is_on(params.get("skip_alignment")):
+        errors.append("skip_alignment must stay false: with skip_demultiplexing, 3.1.0 sends FASTQ "
+                      "rows into QC and every later step only through alignment, so the run would "
+                      "process nothing.")
+    if protocol == "DNA" and not _is_on(params.get("skip_quantification")):
+        errors.append("protocol DNA needs skip_quantification=true: transcript quantification is "
+                      "for cDNA and directRNA, and 3.1.0 exits at start otherwise.")
+    if _is_on(params.get("call_variants")) and protocol != "DNA":
+        errors.append("call_variants runs only with protocol DNA; 3.1.0 exits at start otherwise.")
+    if protocol == "directRNA" and not _is_on(params.get("skip_modification_analysis")):
+        errors.append("directRNA needs skip_modification_analysis=true here: xPore and m6anet read "
+                      "each sample's FAST5 signal folder, and these rows give FASTQ only.")
+    if rna and not _is_on(params.get("skip_fusion_analysis")) and genome != "GRCh38":
+        errors.append(f"fusion analysis (JAFFAL) uses a human hg38 reference it downloads, so it "
+                      f"cannot run on genome {genome or '(none)'}: set skip_fusion_analysis=true.")
+
+    extensions = set()
+    groups: dict[str, list[int]] = {}
+    gtf_less = []
+    for row in rows:
+        group = str(row.get("group") or "")
+        name = f"{group}_R{row.get('replicate') or '?'}"
+        reads = str(row.get("input_file") or "").strip()
+        if not reads:
+            errors.append(f"row {name}: no FASTQ on Luria. nanoseq runs here only on reads already "
+                          "on Luria; it cannot fetch them from an archive.")
+        elif " " in reads or not reads.endswith(_NANOSEQ_FASTQ_EXTS):
+            errors.append(f"row {name}: input_file must be a .fastq.gz or .fq.gz path without "
+                          "spaces.")
+        else:
+            extensions.add(next(e for e in _NANOSEQ_FASTQ_EXTS if reads.endswith(e)))
+        replicate = str(row.get("replicate") or "")
+        groups.setdefault(group, []).append(int(replicate) if replicate.isdecimal() else 0)
+        fasta = str(row.get("fasta") or "").strip()
+        if fasta and fasta not in LURIA_GENOMES:
+            if "/" not in fasta:
+                errors.append(f"row {name}: fasta {fasta!r} is neither a path nor a genome staged "
+                              f"on Luria ({', '.join(LURIA_GENOMES)}).")
+            elif not fasta.endswith(_NANOSEQ_FASTA_EXTS):
+                errors.append(f"row {name}: fasta must end in .fasta, .fa, .fasta.gz or .fa.gz.")
+        ref = local_luria_ref_files(fasta or genome, pipeline="nanoseq") if (
+            not fasta or fasta in LURIA_GENOMES) else None
+        if not str(row.get("gtf") or "").strip() and not (ref or {}).get("gtf"):
+            gtf_less.append(name)
+    if len(extensions) > 1:
+        errors.append("every input_file must have the same extension (.fastq.gz or .fq.gz); "
+                      "3.1.0 refuses a mix.")
+    for group, replicates in groups.items():
+        if sorted(replicates) != list(range(1, len(replicates) + 1)):
+            errors.append(f"group {group}: replicates must be 1 to {len(replicates)}, each once.")
+    quantify = rna and not _is_on(params.get("skip_quantification"))
+    if quantify and gtf_less:
+        errors.append(f"transcript quantification needs a GTF on every row, and {', '.join(gtf_less)} "
+                      "has none: give each row a gtf path, or set skip_quantification=true.")
+    if quantify and not _is_on(params.get("skip_differential_analysis")):
+        unreadable = [g for g in groups if not _NANOSEQ_DESEQ2_GROUP.match(g)]
+        if len(groups) < 2 or len(rows) <= len(groups) or unreadable:
+            errors.append(
+                "differential analysis (DESeq2, DEXSeq) needs at least two groups, at least one "
+                "with two replicates, and group names of letters, digits and '_' starting with a "
+                f"letter (it reads conditions back from the sample names); this sheet has "
+                f"{len(groups)} group(s) over {len(rows)} row(s)"
+                + (f", and unreadable names {', '.join(unreadable)}" if unreadable else "")
+                + ". Set each row's group to its condition, or set skip_differential_analysis=true.")
+    return errors
 
 
 def _cutandrun_sheet_errors(use_control: Any, rows: list[dict]) -> list[str]:

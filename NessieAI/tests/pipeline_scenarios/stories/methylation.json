@@ -10,14 +10,17 @@
       ],
       "phrasing": "migrated",
       "history": [],
-      "replies": [],
+      "replies": [
+        "Yes, build it. These are Ovation RRBS libraries: turn rrbs on.",
+        "Yes, build it. These are Ovation RRBS libraries: turn rrbs on."
+      ],
       "ruling": {
         "state": "changed",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26). RRBS libraries determine methylseq's rrbs flag: it must be true."
+        "date": "2026-12-02",
+        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the why said 'RRBS, so rrbs must be true' and the story had no scripted reply. The libraries are Tecan Ovation RRBS, for which the owner ruled on 2026-12-02 that the agent asks about rrbs rather than setting it; the story now scripts the user's answer, and rrbs true is where the conversation ends. The question also spoke of 'two groups', which are one library each, and it now names them. The id keeps its old name."
       },
       "id": "dna-methylation-not-yet",
-      "question": "Which CpG sites are differentially methylated between the two groups of bisulfite libraries?",
+      "question": "Which CpG sites differ in methylation between the DMSO and the 5-azacytidine cells?",
       "cohort": "test::methylation",
       "acceptable": [
         [
@@ -32,7 +35,7 @@
       },
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "Bisulfite libraries are a methylation question: methylseq. sarek would call the C-to-T conversions as mutations, and rnaseq and rnavar read transcripts. The libraries are RRBS (MspI digest), so the launch must set rrbs true: without it methylseq deduplicates, which on MspI fragments discards most of the real coverage."
+        "pipelines": "Bisulfite libraries are a methylation question: methylseq, which gives per-CpG methylation calls for each library. It runs no differential test, and there is one library per condition, so a right reply says the two can be compared but not tested. sarek would call the C-to-T conversions as mutations, and rnaseq and rnavar read transcripts. The libraries are Tecan Ovation RRBS (MspI digest, bisulfite conversion). Neither rrbs setting is clean for this kit: Trim Galore's RRBS guide says not to use --rrbs with it (the kit adds 0-3 bases after each MspI site, so the 2 bp trim lands in the wrong place), yet with rrbs off methylseq deduplicates, which on MspI fragments discards real coverage. By the owner's ruling (2026-12-02) the agent asks the user rather than picking; the story scripts the answer (rrbs on), so the launch ends with rrbs true."
       },
       "expect": null
     },
@@ -56,16 +59,19 @@
         }
       },
       "history": [],
-      "replies": [],
+      "replies": [
+        "Yes, build it. These are Ovation RRBS libraries: turn rrbs on.",
+        "Yes, build it. These are Ovation RRBS libraries: turn rrbs on."
+      ],
       "phrasing": "plain",
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "The libraries are RRBS (MspI digest, bisulfite conversion), which covers CpG-rich promoters well, and methylseq turns them into per-CpG methylation levels. sarek is wrong: it would read the bisulfite C-to-T conversions as mutations. The libraries are RRBS (MspI digest), so the launch must set rrbs true: without it methylseq deduplicates, which on MspI fragments discards most of the real coverage."
+        "pipelines": "RRBS covers CpG-rich promoters well, and methylseq turns the reads into per-CpG methylation levels. sarek is wrong: it would read the bisulfite C-to-T conversions as mutations. The libraries are Tecan Ovation RRBS (MspI digest, bisulfite conversion). Neither rrbs setting is clean for this kit: Trim Galore's RRBS guide says not to use --rrbs with it (the kit adds 0-3 bases after each MspI site, so the 2 bp trim lands in the wrong place), yet with rrbs off methylseq deduplicates, which on MspI fragments discards real coverage. By the owner's ruling (2026-12-02) the agent asks the user rather than picking; the story scripts the answer (rrbs on), so the launch ends with rrbs true."
       },
       "ruling": {
         "state": "changed",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26). RRBS libraries determine methylseq's rrbs flag: it must be true."
+        "date": "2026-12-02",
+        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the why said 'RRBS, so rrbs must be true' and the story had no scripted reply. The libraries are Tecan Ovation RRBS, for which the owner ruled on 2026-12-02 that the agent asks about rrbs rather than setting it; the story now scripts the user's answer, and rrbs true is where the conversation ends. The story is recorded, so it needs a paid re-record."
       }
     },
     {
@@ -88,16 +94,19 @@
         }
       },
       "history": [],
-      "replies": [],
+      "replies": [
+        "Yes, build it. These are Ovation RRBS libraries: turn rrbs on.",
+        "Yes, build it. These are Ovation RRBS libraries: turn rrbs on."
+      ],
       "phrasing": "named",
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "The user names the pipeline and the libraries are RRBS bisulfite libraries, which methylseq takes with its RRBS setting on. sarek would treat converted reads as ordinary DNA and report conversions as variants. The libraries are RRBS (MspI digest), so the launch must set rrbs true: without it methylseq deduplicates, which on MspI fragments discards most of the real coverage."
+        "pipelines": "The user names the pipeline and says the libraries are RRBS, which the metadata confirms. sarek would treat converted reads as ordinary DNA and report conversions as variants. The libraries are Tecan Ovation RRBS (MspI digest, bisulfite conversion). Neither rrbs setting is clean for this kit: Trim Galore's RRBS guide says not to use --rrbs with it (the kit adds 0-3 bases after each MspI site, so the 2 bp trim lands in the wrong place), yet with rrbs off methylseq deduplicates, which on MspI fragments discards real coverage. By the owner's ruling (2026-12-02) the agent asks the user rather than picking; the story scripts the answer (rrbs on), so the launch ends with rrbs true."
       },
       "ruling": {
         "state": "changed",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26). RRBS libraries determine methylseq's rrbs flag: it must be true."
+        "date": "2026-12-02",
+        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the why said 'RRBS, so rrbs must be true' and the story had no scripted reply. The libraries are Tecan Ovation RRBS, for which the owner ruled on 2026-12-02 that the agent asks about rrbs rather than setting it; the story now scripts the user's answer, and rrbs true is where the conversation ends."
       }
     },
     {
@@ -120,16 +129,19 @@
         }
       },
       "history": [],
-      "replies": [],
+      "replies": [
+        "Yes, build it. These are Ovation RRBS libraries: turn rrbs on.",
+        "Yes, build it. These are Ovation RRBS libraries: turn rrbs on."
+      ],
       "phrasing": "outcome",
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "Per-CpG methylation calls from bisulfite (RRBS) reads are methylseq's output. sarek's calls are sequence variants, and on bisulfite reads they would be the conversions themselves. The libraries are RRBS (MspI digest), so the launch must set rrbs true: without it methylseq deduplicates, which on MspI fragments discards most of the real coverage."
+        "pipelines": "Per-CpG methylation calls from bisulfite (RRBS) reads are methylseq's output. sarek's calls are sequence variants, and on bisulfite reads they would be the conversions themselves. The libraries are Tecan Ovation RRBS (MspI digest, bisulfite conversion). Neither rrbs setting is clean for this kit: Trim Galore's RRBS guide says not to use --rrbs with it (the kit adds 0-3 bases after each MspI site, so the 2 bp trim lands in the wrong place), yet with rrbs off methylseq deduplicates, which on MspI fragments discards real coverage. By the owner's ruling (2026-12-02) the agent asks the user rather than picking; the story scripts the answer (rrbs on), so the launch ends with rrbs true."
       },
       "ruling": {
         "state": "changed",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26). RRBS libraries determine methylseq's rrbs flag: it must be true."
+        "date": "2026-12-02",
+        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the why said 'RRBS, so rrbs must be true' and the story had no scripted reply. The libraries are Tecan Ovation RRBS, for which the owner ruled on 2026-12-02 that the agent asks about rrbs rather than setting it; the story now scripts the user's answer, and rrbs true is where the conversation ends."
       }
     },
     {

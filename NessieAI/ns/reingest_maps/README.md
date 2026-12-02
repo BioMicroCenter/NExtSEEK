@@ -277,6 +277,8 @@ What blocks each row:
   the recurring cases: a derived file is a companion of the row it derives from
   (G-3), and several variants of one output are candidates, most-processed first
   (G-4).
+- **evidence**: the path is read off the release's `conf/modules.config`, but no
+  committed fixture at the pinned release exercises it yet (G-7).
 
 | Pipeline | Output | Type | Blocked by |
 |---|---|---|---|
@@ -339,6 +341,10 @@ What blocks each row:
 | variantprioritization | `pcgr/<patient>.<sample>/<patient>.<sample>.pcgr.<assembly>.pass.vcf.gz` (+ `.tbi`), with `.pass.tsv.gz`, `.html`, `.xlsx`, `.maf`, `.snv_indel_ann.tsv.gz`, `.tmb.tsv`, `.msigs.tsv.gz`, `.cna_gene*.tsv.gz`, `.cna_segment.tsv.gz`, `.conf.yaml` as companions | A.VCF? | parent: files are named `<patient>.<sample>`, which `harvest._sample_for_output_path` cannot attribute to a samplesheet sample; choice: whether PCGR's merged, annotated VCF is a new call set beside its input caller VCFs |
 | variantprioritization | `cpsr/<patient>.<sample>/<patient>.<sample>.cpsr.<assembly>.pass.vcf.gz` (+ `.tbi`), with `.classification.tsv.gz`, `.pass.tsv.gz`, `.html`, `.xlsx`, `.conf.yaml` | A.VCF? | parent (as for PCGR); choice: a predisposition-gene subset of a germline call set |
 | variantprioritization | TMB (`*.pcgr.<assembly>.tmb.tsv`), MSI status (in the PCGR report) and signature exposures (`*.msigs.tsv.gz`) | none (attributes) | type: A.VCF has no TMB, MSI or signature attribute |
+| nanoseq | `minimap2/<group>_R<n>.sorted.bam` (+ `.sorted.bam.bai`), or `graphmap2/` with `--aligner graphmap2` (`ext.prefix` `${meta.id}.sorted` in 3.1.0's `conf/modules.config`) | A.ALN | evidence: nf-core's AWS results for 3.1.0 keep only `pipeline_info/` and empty folders, and the release predates nf-test, so the rule waits for a `-profile test` run launched through Nessie |
+| nanoseq | `variant_calling/{medaka_variant,deepvariant,margin_pepper_deepvariant,sniffles,cutesv}/<sample>*.vcf.gz` (+ `.tbi`; deepvariant also writes `<sample>.g.vcf.gz`), with `--call_variants`, protocol DNA | A.VCF | evidence; the per-caller file names are not confirmed from the code |
+| nanoseq | `bambu/counts_{gene,transcript}.txt`, `bambu/extended_annotations.gtf`, or `stringtie2/` with featureCounts; `<method>/{deseq2,dexseq}/*.results.txt` (cDNA, directRNA) | A.GEX? | evidence; choice: run-level count tables, as rnaseq's |
+| nanoseq | `minimap2/bigwig/*.bigWig`, `minimap2/bigbed/*.bigBed` | none | type |
 | hlatyping | `hlahd/<sample>/<sample>_final.result.txt` (only with `--tools hlahd`) | A.HLA (its class II fields, `HLA_DRB1_1` to `HLA_DPB1_2`) | inventory; one row per locus, so the rule needs a reader for that layout |
 | hlatyping | `yara/<sample>/<sample>.mapped.bam`, or `<sample>_1`/`_2.mapped.bam` when paired | A.ALN? | choice: HLA-only reference, and two BAMs per paired sample |
 | mag | `Assembly/<assembler>/<assembler>-<sample/group>.contigs.fa.gz` (MEGAHIT, SPAdes, SPAdesHybrid, Flye, metaMDBG assemblies), with QUAST's `Assembly/<assembler>/QC/<sample/group>/QUAST/` report as a companion | none | type, inventory: a metagenome assembly; no sample type means contigs, and one is per group when co-assembled |
@@ -808,6 +814,20 @@ ruled-out file (`test_no_file_is_both_read_by_a_rule_and_ruled_out`). Each row's
 host's. The release's MultiQC writes no general stats and a snapshot holds no values, so D.SEQ gets only
 `Link_QC` and, when Kraken 2 ran, `Link_Contamination`. Nanopore runs (`--platform nanopore`, `artic_minion/`)
 are not mapped: NExtSEEK launches only Illumina libraries.
+
+### nanoseq
+
+The 3.1.0 map (`applies_to_versions` `>=3.1,<3.2`) registers no output yet: nf-core's AWS results for the release
+commit hold only `pipeline_info/` and empty folders (the data files are gone), and 3.1.0 has no nf-test snapshot, so
+no fixture can exercise a rule (G-7); the candidates are in "Outputs with no rule yet". D.SEQ takes `Link_QC` (the
+MultiQC report, published under `multiqc/<aligner>/`, which the core inventory pattern reaches).
+
+The samplesheet is 3.1.0's positional one (`group,replicate,barcode,input_file,fasta,gtf`): samples are replicates,
+`<group>_R<n>` (`samplesheet_sample_column` `group`, `replicate_name`), and the reads are `input_file`
+(`samplesheet_read_columns`), copied into `fastq_1` for the launch record and the parent lookup. The release writes
+no params JSON, so `$params` reads Nessie's `params.yml` and `run.sh`; the reference is in the samplesheet's `fasta`
+column, a path the harvest does not keep, so no rule can name the genome yet. `test_nanoseq_map.py` checks the
+replicate keys, the read column and the launch record made from the emitter's `cohort.json`.
 
 ### methylseq's variant fixtures
 

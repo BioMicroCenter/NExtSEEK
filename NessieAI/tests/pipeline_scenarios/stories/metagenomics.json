@@ -183,7 +183,9 @@
       "cohort": "test::shotgun_metagenome",
       "route": "nextseek_query",
       "acceptable": [],
-      "must_not": [],
+      "must_not": [
+        "taxprofiler"
+      ],
       "expect": "refuse",
       "launch": {
         "built": false,
@@ -194,12 +196,12 @@
       "phrasing": "plain",
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "Mouse stool DNA from an untreated and a vancomycin-treated mouse, untargeted Nextera XT shotgun libraries (LibraryStrategy WGS, LibrarySource METAGENOMIC): reads of a whole community, which taxprofiler profiles. Resistance genes are a funcscan screen, but funcscan reads assemblies (A.ASM) and these are reads only: they must be assembled first (nf-core/mag for a metagenome), so the reply says so and builds nothing. Offering funcscan on the reads, or taxprofiler (which names organisms, not genes), is wrong."
+        "pipelines": "Mouse stool DNA from an untreated and a vancomycin-treated mouse, untargeted Nextera XT shotgun libraries (LibraryStrategy WGS, LibrarySource METAGENOMIC): reads of a whole community. Resistance genes are a funcscan screen, but funcscan reads assemblies (A.ASM) and these are reads only: they must be assembled first, which is nf-core/mag for a metagenome. mag is not in this branch's atlas, so here the reply says so and builds nothing. Offering funcscan on the reads is wrong, and taxprofiler names organisms, not genes. Once mag is choosable (feat/nfcore-choosable-pipelines), a refusal is no longer right: the story should then accept mag as the first step, alone or with funcscan named as the screen that follows, as tumourevo-outcome accepts sarek."
       },
       "ruling": {
         "state": "proposed",
-        "date": "2026-11-19",
-        "note": "Drafted with the eight new nf-core pipelines (2026-11-19); awaits the owner's ruling, the cohort's upload and a paid run."
+        "date": "2026-12-02",
+        "note": "Drafted with the eight new nf-core pipelines (2026-11-19); awaits the owner's ruling, the cohort's upload and a paid run. Revised 2026-12-02 after the science review: taxprofiler joins must_not, as the why already said. The refusal stands only while mag is not in the atlas; when feat/nfcore-choosable-pipelines merges, change this story to expect null with acceptable [[mag], [mag, funcscan]] (the format test refuses mag here today)."
       }
     }
   ]

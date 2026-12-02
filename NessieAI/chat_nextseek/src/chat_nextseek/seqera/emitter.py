@@ -754,11 +754,65 @@ def _rnadnavar_rows(rows: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, A
     return out, header
 
 
+#: nf-core/nanoseq 3.1.0 bin/check_samplesheet.py exits unless header[:6] is exactly these, in this
+#: order (docs/usage.md; assets/schema_input.json's sample,fastq_1,fastq_2 is a stub nothing reads).
+NANOSEQ_COLUMNS = ("group", "replicate", "barcode", "input_file", "fasta", "gtf")
+#: The checker refuses a group with a space; it names each sample `<group>_R<replicate>`.
+_NANOSEQ_GROUP_UNSAFE = re.compile(r"[^A-Za-z0-9._-]")
+
+
+def nanoseq_group(row: Mapping[str, Any]) -> str:
+    """A row's nanoseq group: the row's `group`, else its cohort label, else its sample UID (each
+    sample then its own group), with every character but letters, digits, `.`, `_` and `-` as `_`."""
+    raw = str(row.get("group") or row.get("cohort") or row.get("sample") or "").strip()
+    return _NANOSEQ_GROUP_UNSAFE.sub("_", raw)
+
+
+def _nanoseq_rows(rows: Sequence[Mapping[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:
+    """Standard-name rows (sample, fastq_1, optional group, replicate, fasta, gtf) as nanoseq 3.1.0's
+    six positional columns, one per input row and in its order.
+
+    replicate is the row's integer, else the lowest one its group has not used (the checker wants
+    1..N per group, no repeats). barcode stays blank: the reads are already one FASTQ per sample, run
+    with skip_demultiplexing. input_file is the row's local FASTQ. fasta and gtf are the row's own
+    (a path, or a genome key); blank ones are filled on Luria with the run genome's files
+    (luria.run_script.fill_samplesheet_refs), since only Luria knows its refs folder."""
+    used: dict[str, set[int]] = {}
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        group = nanoseq_group(row)
+        taken = used.setdefault(group, set())
+        given = str(row.get("replicate") or "").strip()
+        replicate = int(given) if given.isdecimal() and int(given) > 0 else 0
+        if not replicate:
+            replicate = 1
+            while replicate in taken:
+                replicate += 1
+        taken.add(replicate)
+        out.append({
+            "group": group,
+            "replicate": str(replicate),
+            "barcode": "",
+            "input_file": str(row.get("fastq_1") or row.get("input_file") or ""),
+            "fasta": str(row.get("fasta") or "").strip(),
+            "gtf": str(row.get("gtf") or "").strip(),
+        })
+    return out, list(NANOSEQ_COLUMNS)
+
+
 #: Pipelines whose samplesheet is rebuilt from the whole cohort's rows, with its own exact header.
 PIPELINE_ROW_TRANSFORMS = {
     "oncoanalyser": _oncoanalyser_rows,
     "createpanelrefs": _createpanelrefs_rows,
     "rnadnavar": _rnadnavar_rows,
+    "nanoseq": _nanoseq_rows,
+}
+
+#: For a transform that keeps one row per cohort row, in order: the sample name nf-core gives each
+#: transformed row, which the cohort sidecar records as `nfcore_sample` so reingest can match it.
+#: nanoseq's check_samplesheet.py names a sample `<group>_R<replicate>`.
+PIPELINE_TRANSFORMED_SAMPLE_NAMES = {
+    "nanoseq": lambda row: f"{row['group']}_R{row['replicate']}",
 }
 
 
@@ -1322,6 +1376,10 @@ def emit_nfcore_artifacts(
     transform = PIPELINE_ROW_TRANSFORMS.get(pipeline)
     if transform:
         keep_rows, columns = transform(keep_rows)
+        name_of = PIPELINE_TRANSFORMED_SAMPLE_NAMES.get(pipeline)
+        if name_of:
+            for cohort_row, csv_row in zip(cohort_rows, keep_rows):
+                cohort_row["nfcore_sample"] = name_of(csv_row)
     else:
         columns = _positional_columns(pipeline, keep_rows,
                                       _ensure_columns(keep_rows, required, enrichment))
