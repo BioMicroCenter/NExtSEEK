@@ -317,12 +317,12 @@ def test_the_fixture_keeps_the_family_and_the_agent_model(tmp_path, monkeypatch)
 def test_a_run_that_builds_the_real_selection_context_replays_clean(synthetic_real_context, tmp_path, monkeypatch):
     fx = synthetic_real_context
     schemas = fx["tape"]["entries"]["schemas"]
-    # 28 rich pipelines, two documents each, every one fetched by the real context build
-    assert len(schemas) == len(FETCHED) == 2 * len(RICH_PIPELINES) == 56
+    # 29 rich pipelines, two documents each, every one fetched by the real context build
+    assert len(schemas) == len(FETCHED) == 2 * len(RICH_PIPELINES) == 58
     kinds = [("fixture" if "fixture" in a else "bytes" if "__bytes__" in a else "error") for a in schemas.values()]
     # the errors: sarek's made-up 404 and the three schema_input.json files upstream lacks
     # (eager 2.5.3, pangenome 1.1.3 and stableexpression 1.1.0 ship none)
-    assert kinds.count("fixture") == 51 and kinds.count("bytes") == 1 and kinds.count("error") == 4
+    assert kinds.count("fixture") == 53 and kinds.count("bytes") == 1 and kinds.count("error") == 4
     assert "https://" not in json.dumps(fx)
     assert fx["outcome"]["selection"] == {"verdict": "chosen", "pipelines": ["rnaseq"],
                                           "reason": "bulk or single-cell is not stated"}

@@ -11,7 +11,7 @@ import fnmatch
 import re
 import string
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from packaging.specifiers import InvalidSpecifier, SpecifierSet
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -435,6 +435,13 @@ class PipelineMap(BaseModel):
     #: replicate group). nf-core/cutandrun calls it `group`; the harvest copies it into
     #: `sample` on every row, keeping the original column for `$samplesheet` refs.
     samplesheet_sample_column: str = Field(default="sample", pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
+    #: Samplesheet columns that hold the reads under another name, as {"fastq_1": <column>,
+    #: "fastq_2": <column>}: nf-core/ampliseq's forwardReads and reverseReads, nf-core/mag's
+    #: short_reads_1 and short_reads_2. The harvest copies each into `fastq_1`/`fastq_2` on
+    #: every row, the names the launch record and the parent lookup match a row by.
+    samplesheet_read_columns: dict[Literal["fastq_1", "fastq_2"],
+                                   Annotated[str, Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")]] = \
+        Field(default_factory=dict)
     #: With `replicate_samples`, how nf-core names a replicate's files: `{sample}` is the
     #: group (spaces made "_"), `{replicate}` the integer. cutandrun: `{sample}_R{replicate}`.
     replicate_name: str = "{sample}_REP{replicate}"

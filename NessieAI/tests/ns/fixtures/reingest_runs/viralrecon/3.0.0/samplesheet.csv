@@ -1,0 +1,5 @@
+sample,fastq_1,fastq_2
+SAMPLE1_PE,/RUN/inputs/sample1_R1.fastq.gz,/RUN/inputs/sample1_R2.fastq.gz
+SAMPLE2_PE,/RUN/inputs/sample2_R1.fastq.gz,/RUN/inputs/sample2_R2.fastq.gz
+SAMPLE3_SE,/RUN/inputs/sample1_R1.fastq.gz,
+SAMPLE3_SE,/RUN/inputs/sample2_R1.fastq.gz,

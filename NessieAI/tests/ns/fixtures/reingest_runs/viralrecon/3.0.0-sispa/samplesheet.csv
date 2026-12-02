@@ -1,0 +1,5 @@
+sample,fastq_1,fastq_2
+SRR11140744,/RUN/inputs/SRR11140744_R1.fastq.gz,/RUN/inputs/SRR11140744_R2.fastq.gz
+SRR11140746,/RUN/inputs/SRR11140746_R1.fastq.gz,/RUN/inputs/SRR11140746_R2.fastq.gz
+SRR11140748,/RUN/inputs/SRR11140748_R1.fastq.gz,/RUN/inputs/SRR11140748_R2.fastq.gz
+SRR11140750,/RUN/inputs/SRR11140750_R1.fastq.gz,/RUN/inputs/SRR11140750_R2.fastq.gz

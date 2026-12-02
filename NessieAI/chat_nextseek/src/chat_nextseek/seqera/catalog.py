@@ -507,7 +507,9 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
         "default_genome": None,
         "default_profile": "docker",
         "reference_cli_flags": [],
-        "required_columns": ["sampleID", "forwardReads", "reverseReads"],
+        # reverseReads is optional in 2.10.0's assets/schema_input.json (single-end runs leave
+        # it out); the emitter still writes it for every paired-end row.
+        "required_columns": ["sampleID", "forwardReads"],
         "samplesheet_input_kind": "fastq",
         "accepted_leaf_sample_types": ["D.SEQ"],
         "accepted_assay_patterns": [

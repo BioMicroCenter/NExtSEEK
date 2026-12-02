@@ -7,7 +7,7 @@ of samples. Real public cohorts cover most data kinds. For the kinds with none (
 WGS and exome, tumour and matched normal, a rare-disease trio, ancient DNA, methylation,
 ATAC, ChIP, CUT&Tag, small RNA, riboseq, a species with no reference bundle, shotgun
 metagenomes, single-cell count matrices, genome assemblies one per genome or combined in one
-FASTA, and protein sequences), `cohorts/<name>.json` ([cohorts/README.md](cohorts/README.md)) defines a small test
+FASTA, protein sequences, 16S amplicons and viral amplicons), `cohorts/<name>.json` ([cohorts/README.md](cohorts/README.md)) defines a small test
 cohort whose metadata the pipeline agent reads. The names are fixed by
 `NessieAI/tests/pipeline_scenarios/test_cohorts.json`.
 

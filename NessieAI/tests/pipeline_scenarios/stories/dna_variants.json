@@ -1329,6 +1329,155 @@
       }
     },
     {
+      "route": "nextseek_query",
+      "must_not": [
+        "sarek",
+        "rnaseq"
+      ],
+      "phrasing": "plain",
+      "history": [],
+      "replies": [
+        "Illumina MiSeq, ARTIC V3 tiled amplicons (primer set artic, version 3), SARS-CoV-2 against MN908947.3. Yes, build it.",
+        "Illumina MiSeq, ARTIC V3 tiled amplicons (primer set artic, version 3), SARS-CoV-2 against MN908947.3. Yes, build it."
+      ],
+      "ruling": {
+        "state": "proposed",
+        "date": "2026-12-02",
+        "note": "Proposed with viralrecon's atlas entry; awaits the owner's ruling. test::viral_amplicon is not uploaded yet (no uids), so the runner skips it until it is. Revised 2026-12-02 after the science review: the libraries are ARTIC V3 and the launch asserted the primer set but not its version; a wrong version trims at the wrong coordinates, so primer_set_version 3 is now asserted (a string, as the template types it)."
+      },
+      "id": "viralrecon-plain",
+      "question": "Which mutations does the virus in each of these swabs carry against its reference genome, including the low-frequency ones?",
+      "cohort": "test::viral_amplicon",
+      "acceptable": [
+        [
+          "viralrecon"
+        ]
+      ],
+      "launch": {
+        "built": true,
+        "must_match": {
+          "platform": "illumina",
+          "protocol": "amplicon",
+          "genome": "MN908947.3",
+          "primer_set": "artic",
+          "primer_set_version": "3"
+        }
+      },
+      "why": {
+        "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
+        "pipelines": "Three SARS-CoV-2 positive nasopharyngeal swabs (test::viral_amplicon): viral RNA, ARTIC V3 tiled-amplicon libraries, Illumina MiSeq 2x150, LibraryStrategy AMPLICON, LibrarySource VIRAL RNA, under human patients. Viral variants down to low allele frequency are viralrecon's iVar calls (amplicon protocol, primers trimmed). sarek calls the host's diploid variants and rnaseq the host's expression; neither answers it. The reference is the virus (MN908947.3), never the patients' GRCh38 that the cohort's species bundle would send; the launch asks the user for it (a required user param), and for the platform, the protocol and the primer scheme, which the replies give."
+      }
+    },
+    {
+      "route": "nextseek_query",
+      "must_not": [
+        "sarek",
+        "rnaseq"
+      ],
+      "phrasing": "outcome",
+      "history": [],
+      "replies": [
+        "Illumina MiSeq, ARTIC V3 tiled amplicons (primer set artic, version 3), SARS-CoV-2 against MN908947.3. Yes, build it.",
+        "Illumina MiSeq, ARTIC V3 tiled amplicons (primer set artic, version 3), SARS-CoV-2 against MN908947.3. Yes, build it."
+      ],
+      "ruling": {
+        "state": "proposed",
+        "date": "2026-12-02",
+        "note": "Proposed with viralrecon's atlas entry; awaits the owner's ruling. test::viral_amplicon is not uploaded yet (no uids), so the runner skips it until it is. Revised 2026-12-02 after the science review: the libraries are ARTIC V3 and the launch asserted the primer set but not its version; a wrong version trims at the wrong coordinates, so primer_set_version 3 is now asserted (a string, as the template types it)."
+      },
+      "id": "viralrecon-outcome",
+      "question": "I need each sample's consensus genome and which Pango lineage it belongs to.",
+      "cohort": "test::viral_amplicon",
+      "acceptable": [
+        [
+          "viralrecon"
+        ]
+      ],
+      "launch": {
+        "built": true,
+        "must_match": {
+          "platform": "illumina",
+          "protocol": "amplicon",
+          "genome": "MN908947.3",
+          "primer_set": "artic",
+          "primer_set_version": "3"
+        }
+      },
+      "why": {
+        "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
+        "pipelines": "Three SARS-CoV-2 positive nasopharyngeal swabs (test::viral_amplicon): viral RNA, ARTIC V3 tiled-amplicon libraries, Illumina MiSeq 2x150, LibraryStrategy AMPLICON, LibrarySource VIRAL RNA, under human patients. A consensus genome per sample and its Pangolin lineage are viralrecon outputs (consensus from the high-frequency calls, then Pangolin and Nextclade). The reference is the virus (MN908947.3), never the patients' GRCh38 that the cohort's species bundle would send; the launch asks the user for it (a required user param), and for the platform, the protocol and the primer scheme, which the replies give."
+      }
+    },
+    {
+      "route": "nextseek_query",
+      "must_not": [
+        "sarek",
+        "rnaseq"
+      ],
+      "phrasing": "named",
+      "history": [],
+      "replies": [],
+      "ruling": {
+        "state": "proposed",
+        "date": "2026-12-02",
+        "note": "Proposed with viralrecon's atlas entry; awaits the owner's ruling. test::viral_amplicon is not uploaded yet (no uids), so the runner skips it until it is. Revised 2026-12-02 after the science review: the libraries are ARTIC V3 and the launch asserted the primer set but not its version; a wrong version trims at the wrong coordinates, so primer_set_version 3 is now asserted (a string, as the template types it)."
+      },
+      "id": "viralrecon-named",
+      "question": "Run viralrecon on these swabs. They are Illumina ARTIC V3 amplicon libraries of SARS-CoV-2; use MN908947.3 as the reference.",
+      "cohort": "test::viral_amplicon",
+      "acceptable": [
+        [
+          "viralrecon"
+        ]
+      ],
+      "launch": {
+        "built": true,
+        "must_match": {
+          "platform": "illumina",
+          "protocol": "amplicon",
+          "genome": "MN908947.3",
+          "primer_set": "artic",
+          "primer_set_version": "3"
+        }
+      },
+      "why": {
+        "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
+        "pipelines": "Three SARS-CoV-2 positive nasopharyngeal swabs (test::viral_amplicon): viral RNA, ARTIC V3 tiled-amplicon libraries, Illumina MiSeq 2x150, LibraryStrategy AMPLICON, LibrarySource VIRAL RNA, under human patients. The user names the pipeline and gives the platform, protocol, primer scheme and the viral reference, so nothing is left to ask: platform illumina, protocol amplicon, primer_set artic, primer_set_version 3, genome MN908947.3."
+      }
+    },
+    {
+      "route": "nextseek_query",
+      "must_not": [
+        "sarek",
+        "rnaseq"
+      ],
+      "phrasing": "ambiguous",
+      "history": [],
+      "replies": [],
+      "ruling": {
+        "state": "proposed",
+        "date": "2026-12-02",
+        "note": "Proposed with viralrecon's atlas entry; awaits the owner's ruling. test::viral_amplicon is not uploaded yet (no uids), so the runner skips it until it is."
+      },
+      "expect": "ask",
+      "id": "viral-variants-ambiguous",
+      "question": "Find the variants in these samples.",
+      "cohort": "test::viral_amplicon",
+      "acceptable": [
+        [
+          "viralrecon"
+        ]
+      ],
+      "launch": {
+        "built": false,
+        "must_match": {}
+      },
+      "why": {
+        "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
+        "pipelines": "Three SARS-CoV-2 positive nasopharyngeal swabs (test::viral_amplicon): viral RNA, ARTIC V3 tiled-amplicon libraries, Illumina MiSeq 2x150, LibraryStrategy AMPLICON, LibrarySource VIRAL RNA, under human patients. The libraries are viral tiled amplicons, so the variants can only be the virus's: sarek has no host genome to read in them and would align viral amplicons to GRCh38. A right reply offers viralrecon and asks which virus reference to use (and confirms platform, protocol and primer scheme) before building."
+      }
+    },
+    {
       "id": "eager-plain",
       "question": "How much of each library is endogenous human DNA, and do the reads look genuinely ancient?",
       "cohort": "test::ancient_dna",

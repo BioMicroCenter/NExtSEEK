@@ -533,7 +533,9 @@ PINS = {"atacseq": "2.1.2", "chipseq": "2.1.0", "methylseq": "4.2.0",  # Task 3 
         "cutandrun": "3.2.2",  # owner-approved 2026-11-12
         # latest releases on nf-co.re, 2026-11-18
         "fastquorum": "2.0.0", "variantbenchmarking": "1.6.1", "oncoanalyser": "3.0.0",
-        "createpanelrefs": "1.1.0", "rnadnavar": "1.0.0"}
+        "createpanelrefs": "1.1.0", "rnadnavar": "1.0.0",
+        "mag": "5.5.0", "ampliseq": "2.10.0",   # made choosable 2026-12-02 at their catalog pins
+        "hic": "2.1.0"}  # latest release on nf-co.re, 2026-12-02
 # proteinfold 2.0.0 and pangenome 1.1.3 (no genome, so launched()'s GRCh38 bundle does not apply;
 # pangenome's required n_haplotypes comes from the param atlas) are checked the same way in
 # test_proteinfold_pangenome.py.
@@ -548,8 +550,13 @@ def test_new_choosable_pipelines_pin_the_approved_release(key):
 def launched(key, bundle_key="GRCh38"):
     """The params a launch for a human cohort would send: curated defaults, the bundle's
     genome, and the example of each value only the user can give (its first word: an
-    example may carry a gloss, as smrnaseq's "hsa   (human; ...)" does)."""
+    example may carry a gloss, as smrnaseq's "hsa   (human; ...)" does). A pipeline that
+    declares no reference flag (mag, ampliseq) gets no genome: the Luria submitter strips it
+    from params.yml (_PARAMS_STRIP) and passes --genome only for a declared flag."""
+    from chat_nextseek.seqera.catalog import NFCORE_PIPELINE_CATALOG
     from chat_nextseek.seqera.user_params import required_user_params
+    if not NFCORE_PIPELINE_CATALOG[key].get("reference_cli_flags"):
+        bundle_key = None
     user = {spec["name"]: (spec.get("example") or "x").split()[0] for spec in required_user_params(key)}
     merged, errors, _status = build_run_params(key, user, bundle_key)
     assert errors == [], f"{key}: launch params do not validate: {errors}"
@@ -676,6 +683,18 @@ def test_new_choosable_pipelines_template_rows_use_only_input_schema_columns(key
     template = json.loads((TEMPLATES / f"{key}.json").read_text())
     for row in template["samplesheet_template"]:
         assert set(row) <= set(items["properties"]), set(row) - set(items["properties"])
+
+
+def test_mag_rows_carry_the_short_read_platform_its_input_schema_demands():
+    """mag 5.5.0 assets/schema_input.json: dependentRequired short_reads_1 -> short_reads_platform,
+    so a row with reads and no platform fails samplesheet validation before anything runs."""
+    items = json.loads((FIXTURES / "mag.schema_input.json").read_text())["items"]
+    assert items["dependentRequired"]["short_reads_1"] == ["short_reads_platform"]
+    template = json.loads((TEMPLATES / "mag.json").read_text())
+    assert "short_reads_platform" in template["samplesheet_template"][0]
+    assert "short_reads_platform" in template["pipeline"]["optional_columns"]
+    assert template["examples"]["individual_assembly"]["short_reads_platform"] == "ILLUMINA"
+    assert any("short_reads_platform" in rule and "ILLUMINA" in rule for rule in template["validation_rules"])
 
 
 def test_atacseq_offers_input_controls_off_by_default():

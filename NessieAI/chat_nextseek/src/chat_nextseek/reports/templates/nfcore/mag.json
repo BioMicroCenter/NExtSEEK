@@ -25,11 +25,6 @@
       "steerable": true,
       "help": "When true, samples sharing a `group` value are assembled together rather than individually."
     },
-    "skip_multiqc": {
-      "type": "bool",
-      "default": false,
-      "steerable": true
-    },
     "run_busco": {
       "type": "bool",
       "default": false,
@@ -47,6 +42,71 @@
       "default": false,
       "steerable": true,
       "help": "Same constraint as run_busco. Also needs a database we do not host."
+    },
+    "single_end": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Set from the data: true when the short reads are single-end (no read 2 on any D.SEQ). mag 5.5.0 takes either single- or paired-end reads in one run, never both, and a single-end samplesheet without this flag fails. Default false (paired-end)."
+    },
+    "host_genome": {
+      "type": "string",
+      "default": null,
+      "steerable": true,
+      "help": "iGenomes key of the host whose reads are removed (Bowtie2) before assembly. Set from the data: GRCh38 for human-associated samples (stool, swabs, tissue), GRCm39 for mouse; leave unset for environmental samples with no host. Change from the default (unset, no host removal) whenever a host is present: host reads waste assembly effort and, for human samples, are personal data. The Bowtie2 index is fetched from iGenomes on first use."
+    },
+    "host_removal_verysensitive": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Bowtie2 --very-sensitive for host removal. Set from the data: true when the host fraction is high (tissue or biopsy metagenomes) and residual host reads matter more than run time. Read only with host_genome or host_fasta. Default false (--sensitive)."
+    },
+    "keep_phix": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Keep reads matching Illumina's PhiX spike-in. Change from the default (false: PhiX reads are removed) only when the samples genuinely contain PhiX-like phage, which the question would say."
+    },
+    "skip_megahit": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Skip the MEGAHIT assembly. mag runs both MEGAHIT and SPAdes by default and bins each; change from the default only when the question needs one assembler's result, or SPAdes alone is wanted. Never skip both assemblers."
+    },
+    "binning_map_mode": {
+      "type": "enum",
+      "allowed": [
+        "all",
+        "group",
+        "own"
+      ],
+      "default": "group",
+      "steerable": true,
+      "help": "Which samples' reads are mapped to each assembly for the coverage that binning uses. Set from the design: group (the default) maps the samples of the assembly's group; all maps every sample, which helps binning when the samples share a community (a time series of one site) but costs run time; own maps only the sample itself, for unrelated samples assembled alone."
+    },
+    "refine_bins_dastool": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "DAS Tool: combine the binners' bins into one refined, non-redundant set. Change from the default (false) when the question needs one final set of genomes per sample rather than every binner's bins side by side."
+    },
+    "skip_binning": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Skip binning altogether, ending at the assemblies and their gene predictions. Change from the default (false) only when the question asks for contigs or genes, not genomes."
+    },
+    "ancient_dna": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "The ancient-DNA branch: PyDamage damage authentication of contigs and consensus re-calling. Set from the data: true for ancient or degraded samples (archaeological, sediment cores, museum specimens); default false."
+    },
+    "bbnorm": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "BBnorm digital normalisation of read depth before assembly. Change from the default (false) for very deep or very uneven libraries that would otherwise exhaust assembler memory; it discards reads, so coverage-based steps see less data."
     }
   },
   "reference_resources": [],
@@ -55,7 +115,7 @@
     "repository": "https://github.com/nf-core/mag",
     "documentation_url": "https://nf-co.re/mag/latest/docs/usage/",
     "input_file_type": "csv",
-    "core_rule": "Columns are sample, run, group, short_reads_1, short_reads_2, long_reads. sample and group are REQUIRED. Note the read columns are NOT named fastq_1/fastq_2 \u2014 the emitter's PIPELINE_COLUMN_ALIASES handles the rename.",
+    "core_rule": "Columns are sample, run, group, short_reads_1, short_reads_2, short_reads_platform, long_reads, long_reads_platform. sample and group are REQUIRED; short_reads_platform is required on every row with short_reads_1 (ILLUMINA for Illumina reads), and long_reads_platform on every row with long_reads. Note the read columns are NOT named fastq_1/fastq_2 \u2014 the emitter's PIPELINE_COLUMN_ALIASES handles the rename.",
     "required_columns": [
       "sample",
       "group"
@@ -64,7 +124,9 @@
       "run",
       "short_reads_1",
       "short_reads_2",
-      "long_reads"
+      "short_reads_platform",
+      "long_reads",
+      "long_reads_platform"
     ],
     "reference_requirement": "NONE. mag assembles de novo \u2014 there is no genome to resolve, and it declares no genome/fasta/gtf parameter. Its databases are all optional and are skipped by the curated defaults."
   },
@@ -73,7 +135,8 @@
       "sample": null,
       "group": null,
       "short_reads_1": null,
-      "short_reads_2": null
+      "short_reads_2": null,
+      "short_reads_platform": null
     }
   ],
   "examples": {
@@ -81,13 +144,15 @@
       "sample": "D.SEQ-260711ENG-12-PUB",
       "group": "D.SEQ-260711ENG-12-PUB",
       "short_reads_1": "/net/bmc-pub10/data1/bmc/fastq/s_R1.fastq.gz",
-      "short_reads_2": "/net/bmc-pub10/data1/bmc/fastq/s_R2.fastq.gz"
+      "short_reads_2": "/net/bmc-pub10/data1/bmc/fastq/s_R2.fastq.gz",
+      "short_reads_platform": "ILLUMINA"
     }
   },
   "validation_rules": [
     "The file consumed by the pipeline must be comma-separated (CSV).",
     "sample and group must both be populated.",
     "Read columns are short_reads_1 / short_reads_2, NOT fastq_1 / fastq_2.",
+    "short_reads_platform is REQUIRED on every row that has short_reads_1: mag 5.5.0's assets/schema_input.json makes short_reads_1 depend on it (dependentRequired), so a row without it fails samplesheet validation before anything runs. Write ILLUMINA for Illumina reads (allowed: ILLUMINA, BGISEQ, DNBSEQ, ELEMENT, ULTIMA, ION_TORRENT and the other platforms that schema lists). long_reads needs long_reads_platform likewise (OXFORD_NANOPORE, OXFORD_NANOPORE_HQ, PACBIO_CLR, PACBIO_HIFI).",
     "Default to one group per sample (individual assembly). Only share a group value when the user has explicitly asked for co-assembly, and set coassemble_group true when you do.",
     "Do NOT pass --genome, --fasta or --gtf: mag declares none of them.",
     "Bin QC and GTDB-Tk are OFF by default \u2014 do not report taxonomic classification or bin completeness as though they ran.",
@@ -162,6 +227,15 @@
             "validation_hints": "Blank for single-end.",
             "example": "/net/bmc-pub10/data1/bmc/fastq/s_R2.fastq.gz"
           },
+          "short_reads_platform": {
+            "required": "conditional",
+            "position_rule": "After short_reads_2",
+            "expected_value": "enum string",
+            "allowed_values": "ILLUMINA, BGISEQ, LS454, ION_TORRENT, DNBSEQ, ELEMENT, ULTIMA, VELA_DIAGNOSTICS, GENAPSYS, GENEMIND, TAPESTRI",
+            "description": "Sequencing platform of the short reads.",
+            "validation_hints": "Required whenever short_reads_1 is set; ILLUMINA for Illumina reads.",
+            "example": "ILLUMINA"
+          },
           "long_reads": {
             "required": "optional",
             "position_rule": "Last",
@@ -169,6 +243,15 @@
             "allowed_values": ".fastq.gz or .fq.gz, or blank",
             "description": "Long reads for hybrid assembly.",
             "validation_hints": "Only populate when the cohort genuinely has matched long reads.",
+            "example": ""
+          },
+          "long_reads_platform": {
+            "required": "conditional",
+            "position_rule": "After long_reads",
+            "expected_value": "enum string",
+            "allowed_values": "OXFORD_NANOPORE, OXFORD_NANOPORE_HQ, PACBIO_CLR, PACBIO_HIFI",
+            "description": "Platform of the long reads.",
+            "validation_hints": "Required whenever long_reads is set.",
             "example": ""
           }
         }
@@ -178,15 +261,17 @@
   "report_writer_guidance": {
     "purpose": "Build an nf-core/mag samplesheet from a resolved NExtSEEK D.SEQ cohort of metagenomic libraries.",
     "workflow_role": "Selected for metagenome assembly / binning requests.",
-    "output_expectation": "CSV with header sample,group,short_reads_1,short_reads_2.",
+    "output_expectation": "CSV with header sample,group,short_reads_1,short_reads_2,short_reads_platform.",
     "population_priority": [
       "One row per D.SEQ leaf; sample = the UID.",
       "Set group = the sample's own id unless the user asked for co-assembly; if they did, group by the metadata field they named and set coassemble_group.",
       "Map reads into short_reads_1 / short_reads_2, NOT fastq_1 / fastq_2.",
+      "Write short_reads_platform ILLUMINA on every Illumina row.",
       "State that bin QC and GTDB-Tk are off, and what enabling them would need."
     ],
     "final_checks": [
       "Header uses short_reads_1 / short_reads_2.",
+      "Every row with short_reads_1 has short_reads_platform.",
       "Every row has a group value.",
       "The grouping choice was stated to the user."
     ]

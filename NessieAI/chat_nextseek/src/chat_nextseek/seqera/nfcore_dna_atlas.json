@@ -75,6 +75,14 @@
             "ask_user": "Do you also have RNA-seq of the tumour, and do you want to know which of its somatic mutations are expressed?"
           }
         },
+        "mag": {
+          "differs_by": "mag assembles the genomes of a microbial community (stool, soil, swabs) de novo with no reference; sarek calls variants in one organism's genome against its reference. A metagenome is never sarek's, even though both are shotgun DNA (library strategy WGS); a host WGS library carrying some microbial reads is still sarek's.",
+          "ask_user": "Is this DNA from one organism whose variants you want, or from a microbial community whose genomes you want assembled?"
+        },
+        "viralrecon": {
+          "differs_by": "sarek calls variants of a diploid host genome (human on Luria) from DNA libraries. viralrecon aligns a virus's reads to a viral reference and calls its haploid, often low-frequency variants, consensus genome and lineage. Reads from an infected sample are sarek's only when the question is about the host's own DNA.",
+          "ask_user": "Are the variants you want in the virus's genome, or in the host's (the patient's or animal's) DNA?"
+        },
         "eager": {
           "differs_by": "sarek is for modern DNA: long, undamaged molecules from fresh or frozen tissue, blood or cells. eager is for ancient or degraded DNA (bone, teeth, museum or archaeological material): short molecules with post-mortem C-to-T damage at the read ends, which sarek would call as mutations and its aligner settings would lose. eager also measures the damage, authenticates the reads, estimates contamination and screens for microbes; sarek does none of that.",
           "ask_user": "Is this ancient or degraded DNA (archaeological, museum or historical material), or modern DNA?"
@@ -117,6 +125,10 @@
         "cutandrun": {
           "differs_by": "cutandrun maps where an antibody's target binds (CUT&RUN, CUT&Tag); atacseq maps open chromatin with Tn5 and no antibody. CUT&Tag also uses Tn5, but tethered by an antibody.",
           "ask_user": "Was an antibody used to direct the enzyme (CUT&RUN / CUT&Tag), or is this untargeted transposase accessibility (ATAC)?"
+        },
+        "hic": {
+          "differs_by": "hic maps how the genome folds (contacts, compartments, domains) from proximity-ligation libraries; atacseq maps where chromatin is open from Tn5 tagmentation. Either can be asked about \"chromatin structure\", but only the library decides which can run.",
+          "ask_user": "Were these libraries made by Tn5 tagmentation of open chromatin (ATAC-seq), or by proximity ligation (Hi-C, Micro-C)?"
         }
       }
     },
@@ -151,6 +163,10 @@
         "cutandrun": {
           "differs_by": "cutandrun is for CUT&RUN and CUT&Tag, where the antibody tethers MNase or Tn5 to its target in intact nuclei, usually with an IgG control and E. coli spike-in reads; chipseq is for immunoprecipitated, sonicated chromatin, usually against an input control.",
           "ask_user": "Was this chromatin immunoprecipitation (ChIP-seq), or CUT&RUN / CUT&Tag?"
+        },
+        "hic": {
+          "differs_by": "hic maps which parts of the genome touch each other, from proximity-ligation libraries with no antibody; chipseq maps where an antibody's target binds. Both are recorded as chromatin sequencing, but a Hi-C library has no peaks to call and a ChIP library has no contacts.",
+          "ask_user": "Were these libraries made by pulling down chromatin with an antibody (ChIP-seq), or by proximity ligation (Hi-C, Micro-C)?"
         }
       }
     },
@@ -189,6 +205,43 @@
         "atacseq": {
           "differs_by": "atacseq maps open chromatin with untargeted Tn5 and no antibody; cutandrun maps an antibody's target. CUT&Tag uses Tn5 too, but tethered by the antibody.",
           "ask_user": "Was an antibody used to direct the enzyme (CUT&RUN / CUT&Tag), or is this untargeted transposase accessibility (ATAC)?"
+        }
+      }
+    },
+    "hic": {
+      "revision": "2.1.0",
+      "answers": "How is the genome folded in three dimensions in each sample: which regions are in contact (contact maps at chosen resolutions), how contact frequency falls with distance, which regions sit in the A (active) or B (inactive) compartment, and where the topologically associating domains (TADs) and their boundaries lie?",
+      "assumes_prep": "Hi-C: chromatin crosslinked in nuclei, cut with a restriction enzyme (HindIII, MboI, DpnII, or the Arima kit's enzyme mix), ends filled in with biotin and ligated by proximity, short-read Illumina, paired-end only (each mate is aligned on its own and the pair is the contact; 2.1.0's samplesheet check refuses a row without fastq_2). DNase Hi-C and Micro-C cut with a nuclease instead and run in its dnase mode. Not for 4C, Capture-C or Capture Hi-C, HiChIP, PLAC-seq or ChIA-PET (they enrich for viewpoints or for a protein's contacts) nor for single-cell Hi-C. 2.1.0 calls no chromatin loops.",
+      "input_you_must_have": "Paired-end gzipped FASTQ per library. The digestion protocol (hindiii, mboi, dpnii or arima), or the fact that the library was cut with DNase or MNase instead: it sets the restriction and ligation sites, it is rarely in the sample metadata, and the run cannot start without it, so ask when the protocol text does not name the enzyme or kit. A reference genome FASTA. The resolutions only when the question needs others than the pipeline's defaults (1 Mb maps, 40 kb TADs, 250 kb compartments).",
+      "data_signals": {
+        "library_strategy": [
+          "Hi-C"
+        ],
+        "library_source": [
+          "GENOMIC"
+        ],
+        "prep_kit_hints": [
+          "Hi-C",
+          "in situ Hi-C",
+          "Arima",
+          "HindIII",
+          "MboI",
+          "DpnII",
+          "proximity ligation",
+          "chromosome conformation capture",
+          "Micro-C",
+          "DNase Hi-C"
+        ]
+      },
+      "species_constraint": "Needs only the species' FASTA (the bowtie2 index, chromosome sizes and restriction fragments are built on the first run): the NExtSEEK reference bundles cover human GRCh38, mouse GRCm39 and the two macaques. Another species needs its FASTA staged first.",
+      "versus": {
+        "chipseq": {
+          "differs_by": "chipseq maps where one protein or histone mark binds, from antibody pull-downs against an input control; hic maps which parts of the genome touch each other, from proximity-ligation libraries with no antibody. Both are recorded as chromatin sequencing and both libraries are genomic DNA, but neither pipeline can read the other's library. A HiChIP or PLAC-seq library (proximity ligation, then an antibody pull-down) is neither.",
+          "ask_user": "Were these libraries made by proximity ligation (Hi-C, Micro-C), or by pulling down chromatin with an antibody (ChIP-seq)?"
+        },
+        "atacseq": {
+          "differs_by": "atacseq maps where chromatin is open, from Tn5 tagmentation of native chromatin; hic maps how the genome folds, from proximity-ligation libraries. A question about chromatin structure on ATAC libraries cannot be answered with contacts, and a question about accessibility on Hi-C libraries cannot be answered with peaks.",
+          "ask_user": "Were these libraries made by proximity ligation (Hi-C, Micro-C), or by Tn5 tagmentation of open chromatin (ATAC-seq)?"
         }
       }
     },
@@ -455,6 +508,49 @@
         "oncoanalyser": {
           "differs_by": "oncoanalyser calls a WGS tumour/normal pair from its reads (mutations, purity, ploidy, copy number, structural variants, drivers, TMB and MSI) and writes its own report. variantprioritization calls nothing: it annotates existing VCFs with PCGR, tiering somatic mutations by clinical actionability (TMB, MSI, signatures, optional CNA), and with CPSR for germline cancer-predisposition variants; it works for WGS, exome or panels.",
           "ask_user": "Do you need the tumour analysed from its reads, or existing variant calls tiered for clinical actionability or checked for cancer predisposition?"
+        }
+      }
+    },
+    "viralrecon": {
+      "revision": "3.0.0",
+      "answers": "What is the genome of the virus in each sample: its reads aligned to a named viral reference, the variants it carries against that reference down to low-frequency (intrahost) ones, a consensus genome built from the high-frequency variants, its lineage or clade where a Pangolin or Nextclade dataset exists (SARS-CoV-2 above all), and optionally a de novo assembly. It says nothing about the host.",
+      "assumes_prep": "Viral sequencing libraries, short-read Illumina from NExtSEEK: tiled-amplicon panels (ARTIC and similar, protocol amplicon, whose primers are trimmed) or untargeted metagenomic/SISPA libraries enriched for the virus (protocol metagenomic). The virus is usually an RNA virus reverse-transcribed before library prep. Not for host DNA or RNA, and not for 16S or other bacterial amplicons: amplicon here means a viral primer scheme. The nanopore route reads ARTIC barcode folders (--fastq_dir), which NExtSEEK does not register, so only Illumina libraries can be launched.",
+      "input_you_must_have": "FASTQ per library (paired or single end). From the user, since NExtSEEK records none of them: the platform (illumina), the protocol (amplicon or metagenomic), which virus, as a reference genome key of viralrecon's own genome config (MN908947.3 for SARS-CoV-2) or a FASTA, and for amplicon libraries the primer scheme and version (artic 3, for example).",
+      "data_signals": {
+        "library_strategy": [
+          "AMPLICON",
+          "RNA-Seq",
+          "WGS",
+          "OTHER"
+        ],
+        "library_source": [
+          "VIRAL RNA",
+          "METAGENOMIC",
+          "GENOMIC"
+        ],
+        "prep_kit_hints": [
+          "ARTIC",
+          "SARS-CoV-2",
+          "COVID",
+          "COVIDSeq",
+          "Midnight",
+          "tiled amplicon",
+          "SISPA",
+          "viral",
+          "virus",
+          "influenza",
+          "wastewater"
+        ]
+      },
+      "species_constraint": "The reference is the VIRUS, never the host: the organism in the sample metadata names the host and is the wrong genome. It is a key of viralrecon's own genome config (fetched from nf-core/configs when the run starts; unverified on Luria) or a FASTA the user gives; no viral reference is staged on Luria, and the launch asks the user for it rather than taking the cohort's species bundle.",
+      "versus": {
+        "sarek": {
+          "differs_by": "sarek calls germline and somatic variants of a diploid host genome (human on Luria) from WGS, exome or panel DNA. viralrecon calls the variants of a virus against a viral reference, haploid and down to low allele frequencies, and builds the virus's consensus genome and lineage. A question about variants in an infected sample is a viralrecon question only when it is about the virus.",
+          "ask_user": "Are the variants you want in the virus's genome, or in the host's (the patient's or animal's) DNA?"
+        },
+        "rnaseq": {
+          "differs_by": "Same RNA can feed both. rnaseq measures the host's gene expression against the host genome (an infected tissue's response, for example). viralrecon ignores the host and reconstructs the virus: its alignment to the viral reference, variants, consensus genome and lineage. A tiled viral amplicon library is viralrecon only; a total-RNA library of infected tissue can be either, depending on the question.",
+          "ask_user": "Do you want the host's gene expression, or the virus's genome (its variants, consensus sequence or lineage)?"
         }
       }
     },
