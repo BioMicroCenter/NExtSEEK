@@ -20,8 +20,7 @@ ATLAS_PATH = Path(__file__).resolve().parent / "nfcore_param_atlas.json"
 
 _VALID_TARGETS = {"row_column", "run_param"}
 #: Where a row_column spec's unclear verdicts (conflict, absent) are confirmed instead of being
-#: asked at write_samplesheet: "pairing_table" is the tumour/normal table configure_run shows for
-#: sarek (status) and oncoanalyser (sample_type), built by seqera.pairing.
+#: asked at write_samplesheet: "pairing_table" is sarek's tumour/normal table in configure_run.
 _VALID_CONFIRM_IN = {"pairing_table"}
 #: What a spec's values mean once written. The atlas spells every value as a string ("true",
 #: "150"); value_type says what to write to params.yml, because nf-schema refuses the string

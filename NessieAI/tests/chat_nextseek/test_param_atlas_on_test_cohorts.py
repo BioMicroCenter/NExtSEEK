@@ -133,12 +133,13 @@ def test_the_trio_cohort_reads_sex_and_affected_status_and_wgs(atlas):
     assert _run_values("raredisease", "rare_disease_trio", atlas)["analysis_type"] == "wgs"
 
 
-def test_the_tumour_normal_cohort_is_a_wgts_tumour_and_normal_for_oncoanalyser(atlas):
-    """stories/dna_variants.json oncoanalyser-*: mode wgts, one tumour and one normal DNA."""
-    assert _run_values("oncoanalyser", "tumour_normal", atlas) == {"mode": "wgts"}
+def test_the_tumour_normal_cohort_is_a_tumour_and_a_normal_for_oncoanalyser(atlas):
+    """stories/dna_variants.json oncoanalyser-*: one tumour and one normal (mode is the template's
+    fixed wgts, sequence_type the emitter's dna)."""
+    assert _run_values("oncoanalyser", "tumour_normal", atlas) == {}
     assert _row_values("oncoanalyser", "tumour_normal", atlas) == {
-        "NTC-TN-p1-tumour-WGS": {"sample_type": "tumor", "sequence_type": "dna"},
-        "NTC-TN-p1-normal-WGS": {"sample_type": "normal", "sequence_type": "dna"}}
+        "NTC-TN-p1-tumour-WGS": {"sample_type": "tumor"},
+        "NTC-TN-p1-normal-WGS": {"sample_type": "normal"}}
 
 
 def test_the_shotgun_metagenome_cohort_is_illumina(atlas):

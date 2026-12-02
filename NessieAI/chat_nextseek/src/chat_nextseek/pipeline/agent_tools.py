@@ -54,7 +54,7 @@ from ..seqera.user_params import (
     required_user_params,
     validate_user_params,
 )
-from ..seqera.pairing import TABLE, group_pairing_question, pairing_question, tool_names
+from ..seqera.pairing import TABLE, pairing_question, tool_names
 from ..seqera.contrasts import (
     CONTRASTS_FILENAME,
     CONTRASTS_PARAM,
@@ -202,9 +202,8 @@ PIPELINE_TOOL_SCHEMAS: list[dict[str, Any]] = [
                 "revision": {"type": "string", "description": "pipeline revision override (-> launch.yml)."},
                 "profile": {"type": "string", "description": "docker|singularity|conda (-> launch.yml)."},
                 "pairing_confirmed": {"type": "boolean",
-                                      "description": "sarek and oncoanalyser only: true after the user "
-                                                     "confirmed the tumour/normal table configure_run "
-                                                     "showed them; "
+                                      "description": "sarek only: true after the user confirmed the "
+                                                     "tumour/normal table configure_run showed them; "
                                                      "only after the user replied to the pairing "
                                                      "table (a confirmation sent in the same turn "
                                                      "as the question is ignored)."},
@@ -1001,20 +1000,6 @@ def tool_configure_run(config: "ChatConfig", state: dict, tool_input: dict, log_
             f"{', '.join(_FUNCSCAN_SCREENS)} (antimicrobial peptides, resistance genes, "
             "biosynthetic gene clusters, CAZymes), or ask the user which they want."]})
 
-    # oncoanalyser runs on the Hartwig GRCh38 bundle (human only), in wgts mode: targeted mode
-    # needs panel resources, built in only for TSO500 on GRCh37, and none are configured here.
-    # (Reached once the sheet and reference checks above pass.)
-    if pipeline_key == "oncoanalyser":
-        onco_genome = luria_run_genome(pipeline_key, merged["genome"]) if merged.get("genome") else None
-        if onco_genome != "GRCh38_hmf":
-            return json.dumps({"ok": False, "error": (
-                "oncoanalyser is human only: it runs on the Hartwig GRCh38 bundle (GRCh38_hmf), "
-                f"and this cohort's genome is {onco_genome or '(none resolved)'}.")})
-        if str(merged.get("mode") or "").strip().lower() == "targeted":
-            return json.dumps({"ok": False, "error": (
-                "oncoanalyser's targeted mode needs a panel's reference data (built in only for "
-                "TSO500, on GRCh37), and no panel is configured for runs here; only wgts runs. "
-                "Exome libraries have no oncoanalyser mode at all.")})
     if pipeline_key == "scdownstream":
         refusal = _scdownstream_refusal(merged, agent_params, bundle_key, _samplesheet_rows(state))
         if refusal:
@@ -1023,24 +1008,17 @@ def tool_configure_run(config: "ChatConfig", state: dict, tool_input: dict, log_
     # sarek: tumour-pair tools only with a tumour and a matched normal per patient, and a
     # status the metadata did not decide is confirmed by the user first (seqera.pairing).
     # The tools are the run's own (curated defaults included), not only what the model sent.
-    # oncoanalyser: every group needs a tumour, and a sample_type the metadata did not
-    # decide is confirmed the same way (seqera.pairing.group_pairing_question).
     # The confirmation is enforced here, not trusted from the model: it counts only when
     # the user has sent a message since the question was asked, and then holds for this
     # samplesheet (so changing e.g. the aligner does not ask again).
-    if pipeline_key in ("sarek", "oncoanalyser"):
+    if pipeline_key == "sarek":
         asked_at = state.get("pairing_asked_at_user_msgs")
         replied = (tool_input.get("pairing_confirmed") is True and asked_at is not None
                    and _user_msg_count(state) > asked_at)
         confirmed = replied or state.get("pairing_confirmed_for") == samplesheet
-        if pipeline_key == "sarek":
-            kind, question = pairing_question(
-                merged.get("tools"), _samplesheet_rows(state),
-                state.get("data_driven_evidence") or {}, confirmed=confirmed)
-        else:
-            kind, question = group_pairing_question(
-                _samplesheet_rows(state), state.get("data_driven_evidence") or {},
-                confirmed=confirmed)
+        kind, question = pairing_question(
+            merged.get("tools"), _samplesheet_rows(state),
+            state.get("data_driven_evidence") or {}, confirmed=confirmed)
         if not question and replied:
             state["pairing_confirmed_for"] = samplesheet
         if question:
@@ -1050,9 +1028,7 @@ def tool_configure_run(config: "ChatConfig", state: dict, tool_input: dict, log_
             if kind == TABLE:
                 state["pairing_asked_at_user_msgs"] = _user_msg_count(state)
             return json.dumps({
-                "ok": False,
-                "needs_user_input": ["status" if pipeline_key == "sarek" else "sample_type"],
-                "ask_the_user": question,
+                "ok": False, "needs_user_input": ["status"], "ask_the_user": question,
                 "message": ("Relay `ask_the_user` to the user in plain text and STOP. Call "
                             "configure_run again with pairing_confirmed=true only after they "
                             "confirm the table, or rebuild the samplesheet with their corrections."),

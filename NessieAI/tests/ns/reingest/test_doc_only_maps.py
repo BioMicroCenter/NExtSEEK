@@ -36,8 +36,6 @@ README = maps.MAPS_DIR / "README.md"
 DOC_ONLY: dict[str, str] = {
     # 1.1.3 has no pipeline-level nf-test snapshot (README "Maps written from the docs").
     "pangenome": "pangenome.output.md",
-    # 3.0.0: nf-test snapshot and AWS results not read (README "Maps written from the docs").
-    "oncoanalyser": "oncoanalyser.output.md",
     # no release: the pinned commit's docs (README "Maps written from the docs").
     "scdownstream": "scdownstream.output.md",
 }
@@ -51,8 +49,8 @@ DOC_ONLY: dict[str, str] = {
 #: analysis" section lists no files of its own.
 TWINS: dict[str, dict[str, tuple[str, str, tuple[str, ...]]]] = {}
 
-#: A documented placeholder segment: `<ALIGNER>`, and oncoanalyser's lower-case `<group_id>`
-#: and `<tumor_dna_id|tumor_rna_id>`.
+#: A documented placeholder segment: `<ALIGNER>`, or a lower-case one such as `<group_id>` or
+#: `<tumor_dna_id|tumor_rna_id>`.
 _PLACEHOLDER = re.compile(r"<[A-Za-z_|]+>")
 
 
