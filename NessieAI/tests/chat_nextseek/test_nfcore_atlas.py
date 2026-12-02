@@ -208,7 +208,7 @@ def test_a_single_file_load_fails_loudly_on_a_malformed_sibling(tmp_path, monkey
 
 NEW_CHOOSABLE = ("atacseq", "chipseq", "methylseq", "cutandrun", "rnavar", "riboseq", "denovotranscript",
                  "fastquorum", "variantbenchmarking", "oncoanalyser", "createpanelrefs", "tumourevo",
-                 "variantprioritization", "rnadnavar", "stableexpression", "mag", "ampliseq", "hic")
+                 "variantprioritization", "rnadnavar", "stableexpression", "mag", "ampliseq", "hic", "viralrecon")
 
 
 @pytest.mark.parametrize("key", NEW_CHOOSABLE)
@@ -235,6 +235,7 @@ def test_bisulfite_reads_are_kept_away_from_sarek_both_ways():
     ("rnadnavar", "rnavar"), ("stableexpression", "rnaseq"), ("oncoanalyser", "tumourevo"),
     ("oncoanalyser", "variantprioritization"), ("tumourevo", "variantprioritization"),
     ("createpanelrefs", "oncoanalyser"), ("mag", "ampliseq"), ("mag", "sarek"),
+    ("viralrecon", "sarek"), ("viralrecon", "rnaseq"),
 ])
 def test_the_new_pipelines_and_their_neighbours_point_at_each_other(key, neighbour):
     pipelines = load_atlas()["pipelines"]
@@ -248,6 +249,17 @@ def test_pipelines_without_inputs_here_are_choosable_but_not_launchable(key):
     tables or public datasets), so the reply says why and builds nothing."""
     entry = load_atlas()["pipelines"][key]
     assert entry["launchable"] is False and entry["launchable_why"]
+
+
+def test_viralrecon_says_its_reference_is_the_virus_and_asks_before_host_pipelines():
+    """The cohort's organism names the host; a viralrecon run on the host's genome is garbage
+    that finishes. The atlas says so, and both host neighbours ask which genome is meant."""
+    pipelines = load_atlas()["pipelines"]
+    entry = pipelines["viralrecon"]
+    assert "never the host" in entry["species_constraint"]
+    for neighbour in ("sarek", "rnaseq"):
+        assert entry["versus"][neighbour].get("ask_user"), neighbour
+        assert pipelines[neighbour]["versus"]["viralrecon"].get("ask_user"), neighbour
 
 
 def test_umi_libraries_are_told_apart_from_sarek_both_ways():

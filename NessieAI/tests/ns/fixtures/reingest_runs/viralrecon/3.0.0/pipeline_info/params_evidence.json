@@ -1,0 +1,14 @@
+{
+ "assemblers": "spades,unicycler",
+ "config_profile_description": "Minimal test dataset to check pipeline function",
+ "config_profile_name": "Test profile",
+ "freyja_repeats": 10,
+ "genome": "MN908947.3",
+ "input": "/RUN/samplesheet.csv",
+ "outdir": "/RUN",
+ "platform": "illumina",
+ "primer_set": "artic",
+ "primer_set_version": 1,
+ "protocol": "amplicon",
+ "variant_caller": "ivar"
+}

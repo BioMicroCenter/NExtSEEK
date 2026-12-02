@@ -1,0 +1,219 @@
+{
+  "name": "viral_amplicon",
+  "description": "Three SARS-CoV-2 positive nasopharyngeal swabs (patient, visit, swab, viral RNA, library), ARTIC V3 tiled-amplicon libraries, Illumina paired-end (nf-core viralrecon test data)",
+  "levels": [
+    {
+      "sample_type": "PAT",
+      "rows": [
+        {
+          "Name": "NTC-VIRAL-patient1",
+          "Scientist": "Nessie Test",
+          "ID": "NTC-VIRAL-P1",
+          "Sex": "F",
+          "Age": "34",
+          "Age_Units": "years",
+          "Disease": "COVID-19"
+        },
+        {
+          "Name": "NTC-VIRAL-patient2",
+          "Scientist": "Nessie Test",
+          "ID": "NTC-VIRAL-P2",
+          "Sex": "M",
+          "Age": "61",
+          "Age_Units": "years",
+          "Disease": "COVID-19"
+        },
+        {
+          "Name": "NTC-VIRAL-patient3",
+          "Scientist": "Nessie Test",
+          "ID": "NTC-VIRAL-P3",
+          "Sex": "F",
+          "Age": "47",
+          "Age_Units": "years",
+          "Disease": "COVID-19"
+        }
+      ]
+    },
+    {
+      "sample_type": "PAV",
+      "rows": [
+        {
+          "Name": "NTC-VIRAL-visit1",
+          "Parent": "NTC-VIRAL-patient1",
+          "Scientist": "Nessie Test",
+          "Type": "Outpatient visit",
+          "Procedure": "Nasopharyngeal swab collection",
+          "SampleCreationDate": "2026-03-01"
+        },
+        {
+          "Name": "NTC-VIRAL-visit2",
+          "Parent": "NTC-VIRAL-patient2",
+          "Scientist": "Nessie Test",
+          "Type": "Outpatient visit",
+          "Procedure": "Nasopharyngeal swab collection",
+          "SampleCreationDate": "2026-03-02"
+        },
+        {
+          "Name": "NTC-VIRAL-visit3",
+          "Parent": "NTC-VIRAL-patient3",
+          "Scientist": "Nessie Test",
+          "Type": "Outpatient visit",
+          "Procedure": "Nasopharyngeal swab collection",
+          "SampleCreationDate": "2026-03-03"
+        }
+      ]
+    },
+    {
+      "sample_type": "TIS",
+      "rows": [
+        {
+          "Name": "NTC-VIRAL-swab1",
+          "Parent": "NTC-VIRAL-visit1",
+          "Scientist": "Nessie Test",
+          "Type": "Nasopharyngeal swab",
+          "Organ": "Nasopharynx",
+          "StorageType": "Viral transport medium, -80C",
+          "Notes": "SARS-CoV-2 RT-qPCR positive, Ct 24.1"
+        },
+        {
+          "Name": "NTC-VIRAL-swab2",
+          "Parent": "NTC-VIRAL-visit2",
+          "Scientist": "Nessie Test",
+          "Type": "Nasopharyngeal swab",
+          "Organ": "Nasopharynx",
+          "StorageType": "Viral transport medium, -80C",
+          "Notes": "SARS-CoV-2 RT-qPCR positive, Ct 19.7"
+        },
+        {
+          "Name": "NTC-VIRAL-swab3",
+          "Parent": "NTC-VIRAL-visit3",
+          "Scientist": "Nessie Test",
+          "Type": "Nasopharyngeal swab",
+          "Organ": "Nasopharynx",
+          "StorageType": "Viral transport medium, -80C",
+          "Notes": "SARS-CoV-2 RT-qPCR positive, Ct 27.9"
+        }
+      ]
+    },
+    {
+      "sample_type": "RNA",
+      "rows": [
+        {
+          "Name": "NTC-VIRAL-rna1",
+          "Parent": "NTC-VIRAL-swab1",
+          "Scientist": "Nessie Test",
+          "Type": "Viral RNA",
+          "ExtractionMethod": "QIAamp Viral RNA Mini Kit",
+          "Protocol": "Viral RNA extracted from 140 ul transport medium"
+        },
+        {
+          "Name": "NTC-VIRAL-rna2",
+          "Parent": "NTC-VIRAL-swab2",
+          "Scientist": "Nessie Test",
+          "Type": "Viral RNA",
+          "ExtractionMethod": "QIAamp Viral RNA Mini Kit",
+          "Protocol": "Viral RNA extracted from 140 ul transport medium"
+        },
+        {
+          "Name": "NTC-VIRAL-rna3",
+          "Parent": "NTC-VIRAL-swab3",
+          "Scientist": "Nessie Test",
+          "Type": "Viral RNA",
+          "ExtractionMethod": "QIAamp Viral RNA Mini Kit",
+          "Protocol": "Viral RNA extracted from 140 ul transport medium"
+        }
+      ]
+    },
+    {
+      "sample_type": "DNA",
+      "rows": [
+        {
+          "Name": "NTC-VIRAL-lib1",
+          "Parent": "NTC-VIRAL-rna1",
+          "Scientist": "Nessie Test",
+          "Type": "Illumina Library",
+          "LibraryType": "tiled amplicon",
+          "Protocol": "ARTIC SARS-CoV-2 protocol: random-hexamer cDNA (LunaScript), ARTIC V3 primer pools A and B (~400 bp tiled amplicons), Illumina DNA Prep tagmentation",
+          "Lab": "Test Lab",
+          "Barcode": "ATCACGTT"
+        },
+        {
+          "Name": "NTC-VIRAL-lib2",
+          "Parent": "NTC-VIRAL-rna2",
+          "Scientist": "Nessie Test",
+          "Type": "Illumina Library",
+          "LibraryType": "tiled amplicon",
+          "Protocol": "ARTIC SARS-CoV-2 protocol: random-hexamer cDNA (LunaScript), ARTIC V3 primer pools A and B (~400 bp tiled amplicons), Illumina DNA Prep tagmentation",
+          "Lab": "Test Lab",
+          "Barcode": "CGATGTTT"
+        },
+        {
+          "Name": "NTC-VIRAL-lib3",
+          "Parent": "NTC-VIRAL-rna3",
+          "Scientist": "Nessie Test",
+          "Type": "Illumina Library",
+          "LibraryType": "tiled amplicon",
+          "Protocol": "ARTIC SARS-CoV-2 protocol: random-hexamer cDNA (LunaScript), ARTIC V3 primer pools A and B (~400 bp tiled amplicons), Illumina DNA Prep tagmentation",
+          "Lab": "Test Lab",
+          "Barcode": "TTAGGCAT"
+        }
+      ]
+    },
+    {
+      "sample_type": "D.SEQ",
+      "rows": [
+        {
+          "Name": "NTC-VIRAL-1",
+          "Parent": "NTC-VIRAL-lib1",
+          "Scientist": "Nessie Test",
+          "DataType": "FASTQ",
+          "File_PrimaryData": "NTC-VIRAL-1_R1.fastq.gz, NTC-VIRAL-1_R2.fastq.gz",
+          "Link_PrimaryData": "https://raw.githubusercontent.com/nf-core/test-datasets/viralrecon/illumina/amplicon/",
+          "SequencingType": "SARS-CoV-2 amplicon",
+          "LibraryStrategy": "AMPLICON",
+          "LibrarySource": "VIRAL RNA",
+          "LibrarySelection": "PCR",
+          "LibraryDesign": "Paired",
+          "ExtractedMolecule": "viral RNA",
+          "Sequencer": "Illumina MiSeq",
+          "F_bp": 150,
+          "R_bp": 150
+        },
+        {
+          "Name": "NTC-VIRAL-2",
+          "Parent": "NTC-VIRAL-lib2",
+          "Scientist": "Nessie Test",
+          "DataType": "FASTQ",
+          "File_PrimaryData": "NTC-VIRAL-2_R1.fastq.gz, NTC-VIRAL-2_R2.fastq.gz",
+          "Link_PrimaryData": "https://raw.githubusercontent.com/nf-core/test-datasets/viralrecon/illumina/amplicon/",
+          "SequencingType": "sars-cov-2 ARTIC",
+          "LibraryStrategy": "AMPLICON",
+          "LibrarySource": "VIRAL RNA",
+          "LibrarySelection": "PCR",
+          "LibraryDesign": "Paired",
+          "ExtractedMolecule": "viral RNA",
+          "Sequencer": "Illumina MiSeq",
+          "F_bp": 150,
+          "R_bp": 150
+        },
+        {
+          "Name": "NTC-VIRAL-3",
+          "Parent": "NTC-VIRAL-lib3",
+          "Scientist": "Nessie Test",
+          "DataType": "FASTQ",
+          "File_PrimaryData": "NTC-VIRAL-3_R1.fastq.gz, NTC-VIRAL-3_R2.fastq.gz",
+          "Link_PrimaryData": "https://raw.githubusercontent.com/nf-core/test-datasets/viralrecon/illumina/amplicon/",
+          "SequencingType": "Viral amplicon seq",
+          "LibraryStrategy": "AMPLICON",
+          "LibrarySource": "VIRAL RNA",
+          "LibrarySelection": "PCR",
+          "LibraryDesign": "Paired",
+          "ExtractedMolecule": "viral RNA",
+          "Sequencer": "Illumina MiSeq",
+          "F_bp": 150,
+          "R_bp": 150
+        }
+      ]
+    }
+  ]
+}

@@ -367,6 +367,11 @@ What blocks each row:
 | smrnaseq | `mirna_quant/edger_qc/{mature,hairpin}_normalized_CPM.txt` | A.GEX | inventory |
 | smrnaseq | `genome_quant/bam/*.bam`, `mirna_quant/bam/{hairpin,mature,seqcluster}/*.bam` (only with `--save_intermediates`; `.csi` index) | A.ALN | choice; the `.csi` is not inventoried |
 | smrnaseq | `mirdeep2/**/result_*.csv` (novel miRNA calls) | none | type, inventory |
+| viralrecon | `variants/<caller>/consensus/{bcftools,ivar}/<sample>.consensus.fa`, the virus's consensus genome (the pipeline's main deliverable), with its `base_qc/` tables | none (a consensus genome sequence) | type, inventory |
+| viralrecon | `variants/<caller>/consensus/<consensus_caller>/pangolin/<sample>.pangolin.csv` and `nextclade/<sample>.csv` (lineage and clade per consensus), and `variants/<caller>/variants_long_table.csv` (every sample's variants with effect and lineage, one table per run) | none (a lineage call; an attribute on the consensus row once that exists) | type |
+| viralrecon | de novo assemblies: `assembly/spades/<mode>/<sample>.scaffolds.fa.gz`, `assembly/unicycler/<sample>.scaffolds.fa.gz`, `assembly/minia/<sample>.contigs.fa`, with their ABACAS, BLAST, QUAST and Bandage outputs | none (a genome assembly) | type, inventory |
+| viralrecon | `variants/freyja/{demix,bootstrap}/` (lineage abundances in a mixed sample, for wastewater) | none | type, inventory |
+| viralrecon | coverage and mapping QC: `multiqc/summary_variants_metrics_mqc.csv` (mapped reads, median coverage, coverage above 1x and 10x per sample) and `variants/bowtie2/mosdepth/` | D.SEQ `MappedPercent`, A.ALN `MedianCoverage`, `Coverage10xPercent` | evidence: the release's MultiQC writes no general stats (`-e general_stats`), and the custom table's columns have not been seen in a real run (G-7) |
 | all | A.VCF rows link no assay where the house assay "Variant Call Filtering" does not exist; it is a pending `create_internal` in `context/assay_mappings.json` | A.VCF | a house assay to create |
 
 Ruled out on purpose, so not on the list above: differentialabundance's `all.vst.tsv` / `all.rlog.tsv` (regenerated from the normalised counts), its plots, Shiny app, `*.sizefactors.tsv` and session logs, and the upstream counts matrix as `Parent` (G-6: the stager reads nothing outside the run folder; rows keep the sequencing samples). A map that sets `claims_every_file` (sarek, methylseq) lists its own ruled-out files in `unmapped_files`, each with its reason. atacseq and chipseq list theirs too, without `claims_every_file`: no fixture lists their files.
@@ -670,6 +675,29 @@ PCGR's `pcgr/*/*.pcgr.*.pass.vcf.gz` as A.VCF (with its `.tbi`, `pass.tsv.gz`, `
 `cpsr/*/*.cpsr.*.pass.vcf.gz` likewise for a germline VCF. Whether PCGR's merged, annotated VCF is a call set of its own
 beside its inputs is the owner's choice: sarek's map rules out annotated copies, but PCGR's VCF merges several callers.
 TMB, MSI status and signature exposures have no A.VCF attribute.
+
+### viralrecon
+
+The 3.0.0 map (`applies_to_versions` `>=3.0,<3.1`) is checked against two nf-test snapshots imported with
+`import_evidence.py snapshot`: `3.0.0`, the default `-profile test` (Illumina amplicon, ARTIC v1 primers,
+iVar), and `3.0.0-sispa`, the `test_sispa` test (Illumina metagenomic, BCFtools; `--variant sispa`, with its
+protocol, caller and assemblers given by `--param`). The aln rule registers each library's most processed
+Bowtie 2 BAM under `variants/bowtie2/`: the MarkDuplicates BAM (with `--skip_markduplicates false`), else the
+primer-trimmed `*.ivar_trim.sorted.bam` (amplicon), else `*.sorted.bam`; the untrimmed BAM of an amplicon
+library is a losing candidate, named in the build report (A.ALN has no `Notes`). One launch writes one
+caller's VCF, so `vcf_ivar` and `vcf_bcftools` are one `alternative_group`, both optional with
+`skip_samples_without_file`: a library under `--min_mapped_reads` gets no VCF (SRR11140750 in the sispa
+snapshot). Each takes SnpEff's annotated copy first (`variants/<caller>/snpeff/`, written by default: the same
+calls with effect annotations, the most processed form, G-4), then the caller's own VCF. A candidate's `*`
+crosses `/`, so `variants/<caller>/*.vcf.gz` also matches the annotated copy and the consensus step's
+`consensus/<consensus_caller>/*.filtered.vcf.gz` (the high-frequency subset folded into the consensus): with
+SnpEff on they are losing candidates, named with the indexes in the row's `Notes`; with `--skip_snpeff` the
+caller's VCF and the filtered subset tie and the sorted-first pick (the caller's VCF, for D.SEQ UIDs) is
+flagged for review. A ruling in `unmapped_files` cannot shield them, since a rule pattern may not match a
+ruled-out file (`test_no_file_is_both_read_by_a_rule_and_ruled_out`). Each row's `Genome` and `ReferenceGenome` are the viral reference (`$params.genome`), never the
+host's. The release's MultiQC writes no general stats and a snapshot holds no values, so D.SEQ gets only
+`Link_QC` and, when Kraken 2 ran, `Link_Contamination`. Nanopore runs (`--platform nanopore`, `artic_minion/`)
+are not mapped: NExtSEEK launches only Illumina libraries.
 
 ### methylseq's variant fixtures
 

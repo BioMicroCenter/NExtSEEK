@@ -1,0 +1,3506 @@
+[
+ {
+  "path": "assembly/minia/SRR11140744.contigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/SRR11140744.h5",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/SRR11140744.unitigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/SRR11140746.contigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/SRR11140746.h5",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/SRR11140746.unitigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/SRR11140748.contigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/SRR11140748.h5",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/SRR11140748.unitigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/SRR11140750.contigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/SRR11140750.h5",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/SRR11140750.unitigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140744.abacas.MULTIFASTA.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140744.abacas.bin",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140744.abacas.crunch",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140744.abacas.fasta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140744.abacas.gaps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140744.abacas.gaps.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140744.abacas.nucmer.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140744.abacas.nucmer.filtered.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140744.abacas.nucmer.tiling",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140744.abacas.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140744.abacas.unused.contigs.out",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140746.abacas.MULTIFASTA.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140746.abacas.bin",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140746.abacas.crunch",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140746.abacas.fasta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140746.abacas.gaps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140746.abacas.gaps.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140746.abacas.nucmer.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140746.abacas.nucmer.filtered.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140746.abacas.nucmer.tiling",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140746.abacas.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140746.abacas.unused.contigs.out",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140748.abacas.MULTIFASTA.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140748.abacas.bin",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140748.abacas.crunch",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140748.abacas.fasta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140748.abacas.gaps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140748.abacas.gaps.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140748.abacas.nucmer.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140748.abacas.nucmer.filtered.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140748.abacas.nucmer.tiling",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140748.abacas.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140748.abacas.unused.contigs.out",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140750.abacas.MULTIFASTA.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140750.abacas.bin",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140750.abacas.crunch",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140750.abacas.fasta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140750.abacas.gaps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140750.abacas.gaps.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140750.abacas.nucmer.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140750.abacas.nucmer.filtered.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140750.abacas.nucmer.tiling",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140750.abacas.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/abacas/SRR11140750.abacas.unused.contigs.out",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/blastn/SRR11140744.filter.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/blastn/SRR11140744.results.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/blastn/SRR11140746.filter.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/blastn/SRR11140746.results.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/blastn/SRR11140748.filter.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/blastn/SRR11140748.results.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/blastn/SRR11140750.filter.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/blastn/SRR11140750.results.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/aligned_stats/NAx_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/aligned_stats/NGAx_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/aligned_stats/cumulative_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/basic_stats/GC_content_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/basic_stats/NGx_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/basic_stats/Nx_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/basic_stats/SRR11140744.contigs_GC_content_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/basic_stats/SRR11140746.contigs_GC_content_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/basic_stats/SRR11140748.contigs_GC_content_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/basic_stats/cumulative_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/basic_stats/gc.icarus.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/SRR11140744-contigs.mis_contigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/SRR11140744-contigs.misassemblies.gff",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/SRR11140746-contigs.mis_contigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/SRR11140746-contigs.misassemblies.gff",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/SRR11140748-contigs.mis_contigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/SRR11140748-contigs.misassemblies.gff",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/all_alignments_SRR11140744-contigs.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/all_alignments_SRR11140746-contigs.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/all_alignments_SRR11140748-contigs.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/contigs_report_SRR11140744-contigs.mis_contigs.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/contigs_report_SRR11140744-contigs.stderr",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/contigs_report_SRR11140744-contigs.stdout",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/contigs_report_SRR11140744-contigs.unaligned.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/contigs_report_SRR11140746-contigs.mis_contigs.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/contigs_report_SRR11140746-contigs.stderr",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/contigs_report_SRR11140746-contigs.stdout",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/contigs_report_SRR11140746-contigs.unaligned.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/contigs_report_SRR11140748-contigs.mis_contigs.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/contigs_report_SRR11140748-contigs.stderr",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/contigs_report_SRR11140748-contigs.stdout",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/contigs_report_SRR11140748-contigs.unaligned.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/minimap_output/SRR11140744-contigs.coords",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/minimap_output/SRR11140744-contigs.coords.filtered",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/minimap_output/SRR11140744-contigs.coords_tmp",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/minimap_output/SRR11140744-contigs.sf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/minimap_output/SRR11140744-contigs.unaligned",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/minimap_output/SRR11140744-contigs.used_snps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/minimap_output/SRR11140746-contigs.coords",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/minimap_output/SRR11140746-contigs.coords.filtered",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/minimap_output/SRR11140746-contigs.coords_tmp",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/minimap_output/SRR11140746-contigs.sf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/minimap_output/SRR11140746-contigs.unaligned",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/minimap_output/SRR11140746-contigs.used_snps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/minimap_output/SRR11140748-contigs.coords",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/minimap_output/SRR11140748-contigs.coords.filtered",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/minimap_output/SRR11140748-contigs.coords_tmp",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/minimap_output/SRR11140748-contigs.sf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/minimap_output/SRR11140748-contigs.unaligned",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/minimap_output/SRR11140748-contigs.used_snps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/misassemblies_frcurve_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/misassemblies_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/misassemblies_report.tex",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/misassemblies_report.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/misassemblies_report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/transposed_report_misassemblies.tex",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/transposed_report_misassemblies.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/transposed_report_misassemblies.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/unaligned_report.tex",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/unaligned_report.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/contigs_reports/unaligned_report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/genome_stats/SRR11140744-contigs_gaps.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/genome_stats/SRR11140744-contigs_genomic_features_any.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/genome_stats/SRR11140746-contigs_gaps.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/genome_stats/SRR11140746-contigs_genomic_features_any.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/genome_stats/SRR11140748-contigs_gaps.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/genome_stats/SRR11140748-contigs_genomic_features_any.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/genome_stats/complete_features_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/genome_stats/features_cumulative_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/genome_stats/features_frcurve_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/genome_stats/genome_fraction_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/genome_stats/genome_info.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/icarus.html",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/icarus_viewers/alignment_viewer.html",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/icarus_viewers/contig_size_viewer.html",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/quast.log",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/report.html",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/report.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/report.tex",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/report.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/transposed_report.tex",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/transposed_report.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/minia/quast.minia/transposed_report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/SRR11140744.assembly.gfa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/SRR11140744.contigs.fa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/SRR11140744.scaffolds.fa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/SRR11140746.assembly.gfa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/SRR11140746.contigs.fa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/SRR11140746.scaffolds.fa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/SRR11140748.assembly.gfa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/SRR11140748.contigs.fa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/SRR11140748.scaffolds.fa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/SRR11140750.assembly.gfa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/SRR11140750.contigs.fa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/SRR11140750.scaffolds.fa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140744.abacas.MULTIFASTA.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140744.abacas.bin",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140744.abacas.crunch",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140744.abacas.fasta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140744.abacas.gaps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140744.abacas.gaps.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140744.abacas.nucmer.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140744.abacas.nucmer.filtered.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140744.abacas.nucmer.tiling",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140744.abacas.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140744.abacas.unused.contigs.out",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140746.abacas.MULTIFASTA.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140746.abacas.bin",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140746.abacas.crunch",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140746.abacas.fasta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140746.abacas.gaps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140746.abacas.gaps.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140746.abacas.nucmer.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140746.abacas.nucmer.filtered.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140746.abacas.nucmer.tiling",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140746.abacas.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140746.abacas.unused.contigs.out",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140748.abacas.MULTIFASTA.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140748.abacas.bin",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140748.abacas.crunch",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140748.abacas.fasta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140748.abacas.gaps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140748.abacas.gaps.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140748.abacas.nucmer.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140748.abacas.nucmer.filtered.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140748.abacas.nucmer.tiling",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140748.abacas.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140748.abacas.unused.contigs.out",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140750.abacas.MULTIFASTA.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140750.abacas.bin",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140750.abacas.crunch",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140750.abacas.fasta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140750.abacas.gaps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140750.abacas.gaps.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140750.abacas.nucmer.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140750.abacas.nucmer.filtered.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140750.abacas.nucmer.tiling",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140750.abacas.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/abacas/SRR11140750.abacas.unused.contigs.out",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/bandage/SRR11140744.png",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/bandage/SRR11140744.svg",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/bandage/SRR11140746.png",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/bandage/SRR11140746.svg",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/bandage/SRR11140748.png",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/bandage/SRR11140748.svg",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/bandage/SRR11140750.png",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/bandage/SRR11140750.svg",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/blastn/SRR11140744.filter.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/blastn/SRR11140744.results.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/blastn/SRR11140746.filter.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/blastn/SRR11140746.results.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/blastn/SRR11140748.filter.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/blastn/SRR11140748.results.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/blastn/SRR11140750.filter.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/blastn/SRR11140750.results.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/log/SRR11140744.spades.log",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/log/SRR11140746.spades.log",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/log/SRR11140748.spades.log",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/log/SRR11140750.spades.log",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/aligned_stats/NAx_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/aligned_stats/NGAx_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/aligned_stats/cumulative_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/basic_stats/GC_content_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/basic_stats/NGx_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/basic_stats/Nx_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/basic_stats/SRR11140744-scaffolds_coverage_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/basic_stats/SRR11140744.scaffolds_GC_content_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/basic_stats/SRR11140746-scaffolds_coverage_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/basic_stats/SRR11140746.scaffolds_GC_content_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/basic_stats/SRR11140748-scaffolds_coverage_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/basic_stats/SRR11140748.scaffolds_GC_content_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/basic_stats/SRR11140750-scaffolds_coverage_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/basic_stats/SRR11140750.scaffolds_GC_content_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/basic_stats/coverage_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/basic_stats/cumulative_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/basic_stats/gc.icarus.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/SRR11140744-scaffolds.mis_contigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/SRR11140744-scaffolds.misassemblies.gff",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/SRR11140746-scaffolds.mis_contigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/SRR11140746-scaffolds.misassemblies.gff",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/SRR11140748-scaffolds.mis_contigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/SRR11140748-scaffolds.misassemblies.gff",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/SRR11140750-scaffolds.mis_contigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/SRR11140750-scaffolds.misassemblies.gff",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/all_alignments_SRR11140744-scaffolds.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/all_alignments_SRR11140746-scaffolds.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/all_alignments_SRR11140748-scaffolds.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/all_alignments_SRR11140750-scaffolds.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/contigs_report_SRR11140744-scaffolds.mis_contigs.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/contigs_report_SRR11140744-scaffolds.stderr",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/contigs_report_SRR11140744-scaffolds.stdout",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/contigs_report_SRR11140744-scaffolds.unaligned.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/contigs_report_SRR11140746-scaffolds.mis_contigs.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/contigs_report_SRR11140746-scaffolds.stderr",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/contigs_report_SRR11140746-scaffolds.stdout",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/contigs_report_SRR11140746-scaffolds.unaligned.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/contigs_report_SRR11140748-scaffolds.mis_contigs.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/contigs_report_SRR11140748-scaffolds.stderr",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/contigs_report_SRR11140748-scaffolds.stdout",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/contigs_report_SRR11140748-scaffolds.unaligned.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/contigs_report_SRR11140750-scaffolds.mis_contigs.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/contigs_report_SRR11140750-scaffolds.stderr",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/contigs_report_SRR11140750-scaffolds.stdout",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/contigs_report_SRR11140750-scaffolds.unaligned.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140744-scaffolds.coords",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140744-scaffolds.coords.filtered",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140744-scaffolds.coords_tmp",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140744-scaffolds.sf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140744-scaffolds.unaligned",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140744-scaffolds.used_snps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140746-scaffolds.coords",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140746-scaffolds.coords.filtered",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140746-scaffolds.coords_tmp",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140746-scaffolds.sf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140746-scaffolds.unaligned",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140746-scaffolds.used_snps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140748-scaffolds.coords",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140748-scaffolds.coords.filtered",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140748-scaffolds.coords_tmp",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140748-scaffolds.sf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140748-scaffolds.unaligned",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140748-scaffolds.used_snps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140750-scaffolds.coords",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140750-scaffolds.coords.filtered",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140750-scaffolds.coords_tmp",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140750-scaffolds.sf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140750-scaffolds.unaligned",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/minimap_output/SRR11140750-scaffolds.used_snps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/misassemblies_frcurve_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/misassemblies_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/misassemblies_report.tex",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/misassemblies_report.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/misassemblies_report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/transposed_report_misassemblies.tex",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/transposed_report_misassemblies.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/transposed_report_misassemblies.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/unaligned_report.tex",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/unaligned_report.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/contigs_reports/unaligned_report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/genome_stats/SRR11140744-scaffolds_gaps.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/genome_stats/SRR11140744-scaffolds_genomic_features_any.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/genome_stats/SRR11140746-scaffolds_gaps.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/genome_stats/SRR11140746-scaffolds_genomic_features_any.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/genome_stats/SRR11140748-scaffolds_gaps.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/genome_stats/SRR11140748-scaffolds_genomic_features_any.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/genome_stats/SRR11140750-scaffolds_gaps.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/genome_stats/SRR11140750-scaffolds_genomic_features_any.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/genome_stats/complete_features_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/genome_stats/features_cumulative_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/genome_stats/features_frcurve_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/genome_stats/genome_fraction_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/genome_stats/genome_info.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/icarus.html",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/icarus_viewers/alignment_viewer.html",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/icarus_viewers/contig_size_viewer.html",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/quast.log",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/report.html",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/report.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/report.tex",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/report.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/transposed_report.tex",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/transposed_report.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/spades/rnaviral/quast.spades/transposed_report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/SRR11140744.assembly.gfa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/SRR11140744.scaffolds.fa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/SRR11140746.assembly.gfa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/SRR11140746.scaffolds.fa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/SRR11140748.assembly.gfa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/SRR11140748.scaffolds.fa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/SRR11140750.assembly.gfa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/SRR11140750.scaffolds.fa.gz",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140744.abacas.MULTIFASTA.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140744.abacas.bin",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140744.abacas.crunch",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140744.abacas.fasta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140744.abacas.gaps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140744.abacas.gaps.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140744.abacas.nucmer.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140744.abacas.nucmer.filtered.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140744.abacas.nucmer.tiling",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140744.abacas.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140744.abacas.unused.contigs.out",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140746.abacas.MULTIFASTA.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140746.abacas.bin",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140746.abacas.crunch",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140746.abacas.fasta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140746.abacas.gaps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140746.abacas.gaps.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140746.abacas.nucmer.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140746.abacas.nucmer.filtered.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140746.abacas.nucmer.tiling",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140746.abacas.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140746.abacas.unused.contigs.out",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140748.abacas.MULTIFASTA.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140748.abacas.bin",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140748.abacas.crunch",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140748.abacas.fasta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140748.abacas.gaps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140748.abacas.gaps.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140748.abacas.nucmer.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140748.abacas.nucmer.filtered.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140748.abacas.nucmer.tiling",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140748.abacas.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140748.abacas.unused.contigs.out",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140750.abacas.MULTIFASTA.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140750.abacas.bin",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140750.abacas.crunch",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140750.abacas.fasta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140750.abacas.gaps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140750.abacas.gaps.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140750.abacas.nucmer.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140750.abacas.nucmer.filtered.delta",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140750.abacas.nucmer.tiling",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140750.abacas.tab",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/abacas/SRR11140750.abacas.unused.contigs.out",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/bandage/SRR11140744.png",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/bandage/SRR11140744.svg",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/bandage/SRR11140746.png",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/bandage/SRR11140746.svg",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/bandage/SRR11140748.png",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/bandage/SRR11140748.svg",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/bandage/SRR11140750.png",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/bandage/SRR11140750.svg",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/blastn/SRR11140744.filter.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/blastn/SRR11140744.results.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/blastn/SRR11140746.filter.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/blastn/SRR11140746.results.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/blastn/SRR11140748.filter.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/blastn/SRR11140748.results.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/blastn/SRR11140750.filter.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/blastn/SRR11140750.results.blastn.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/log/SRR11140744.unicycler.log",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/log/SRR11140746.unicycler.log",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/log/SRR11140748.unicycler.log",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/log/SRR11140750.unicycler.log",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/aligned_stats/NAx_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/aligned_stats/NGAx_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/aligned_stats/cumulative_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/basic_stats/GC_content_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/basic_stats/NGx_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/basic_stats/Nx_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/basic_stats/SRR11140744.scaffolds_GC_content_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/basic_stats/SRR11140746.scaffolds_GC_content_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/basic_stats/SRR11140748.scaffolds_GC_content_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/basic_stats/SRR11140750.scaffolds_GC_content_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/basic_stats/cumulative_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/basic_stats/gc.icarus.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/SRR11140744-scaffolds.mis_contigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/SRR11140744-scaffolds.misassemblies.gff",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/SRR11140746-scaffolds.mis_contigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/SRR11140746-scaffolds.misassemblies.gff",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/SRR11140748-scaffolds.mis_contigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/SRR11140748-scaffolds.misassemblies.gff",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/SRR11140750-scaffolds.mis_contigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/SRR11140750-scaffolds.misassemblies.gff",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/all_alignments_SRR11140744-scaffolds.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/all_alignments_SRR11140746-scaffolds.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/all_alignments_SRR11140748-scaffolds.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/all_alignments_SRR11140750-scaffolds.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/contigs_report_SRR11140744-scaffolds.mis_contigs.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/contigs_report_SRR11140744-scaffolds.stderr",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/contigs_report_SRR11140744-scaffolds.stdout",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/contigs_report_SRR11140744-scaffolds.unaligned.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/contigs_report_SRR11140746-scaffolds.mis_contigs.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/contigs_report_SRR11140746-scaffolds.stderr",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/contigs_report_SRR11140746-scaffolds.stdout",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/contigs_report_SRR11140746-scaffolds.unaligned.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/contigs_report_SRR11140748-scaffolds.mis_contigs.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/contigs_report_SRR11140748-scaffolds.stderr",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/contigs_report_SRR11140748-scaffolds.stdout",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/contigs_report_SRR11140748-scaffolds.unaligned.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/contigs_report_SRR11140750-scaffolds.mis_contigs.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/contigs_report_SRR11140750-scaffolds.stderr",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/contigs_report_SRR11140750-scaffolds.stdout",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/contigs_report_SRR11140750-scaffolds.unaligned.info",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140744-scaffolds.coords",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140744-scaffolds.coords.filtered",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140744-scaffolds.coords_tmp",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140744-scaffolds.sf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140744-scaffolds.unaligned",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140744-scaffolds.used_snps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140746-scaffolds.coords",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140746-scaffolds.coords.filtered",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140746-scaffolds.coords_tmp",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140746-scaffolds.sf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140746-scaffolds.unaligned",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140746-scaffolds.used_snps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140748-scaffolds.coords",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140748-scaffolds.coords.filtered",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140748-scaffolds.coords_tmp",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140748-scaffolds.sf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140748-scaffolds.unaligned",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140748-scaffolds.used_snps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140750-scaffolds.coords",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140750-scaffolds.coords.filtered",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140750-scaffolds.coords_tmp",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140750-scaffolds.sf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140750-scaffolds.unaligned",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/minimap_output/SRR11140750-scaffolds.used_snps",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/misassemblies_frcurve_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/misassemblies_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/misassemblies_report.tex",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/misassemblies_report.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/misassemblies_report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/transposed_report_misassemblies.tex",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/transposed_report_misassemblies.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/transposed_report_misassemblies.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/unaligned_report.tex",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/unaligned_report.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/contigs_reports/unaligned_report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/genome_stats/SRR11140744-scaffolds_gaps.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/genome_stats/SRR11140744-scaffolds_genomic_features_any.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/genome_stats/SRR11140746-scaffolds_gaps.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/genome_stats/SRR11140746-scaffolds_genomic_features_any.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/genome_stats/SRR11140748-scaffolds_gaps.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/genome_stats/SRR11140748-scaffolds_genomic_features_any.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/genome_stats/SRR11140750-scaffolds_gaps.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/genome_stats/SRR11140750-scaffolds_genomic_features_any.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/genome_stats/complete_features_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/genome_stats/features_cumulative_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/genome_stats/features_frcurve_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/genome_stats/genome_fraction_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/genome_stats/genome_info.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/icarus.html",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/icarus_viewers/alignment_viewer.html",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/icarus_viewers/contig_size_viewer.html",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/quast.log",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/report.html",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/report.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/report.tex",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/report.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/transposed_report.tex",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/transposed_report.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "assembly/unicycler/quast.unicycler/transposed_report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "fastp/SRR11140744.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastp/SRR11140744.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "fastp/SRR11140746.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastp/SRR11140746.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "fastp/SRR11140748.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastp/SRR11140748.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "fastp/SRR11140750.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastp/SRR11140750.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "fastp/log/SRR11140744.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "fastp/log/SRR11140746.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "fastp/log/SRR11140748.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "fastp/log/SRR11140750.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/raw/SRR11140744_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/raw/SRR11140744_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/raw/SRR11140744_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/raw/SRR11140744_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/raw/SRR11140746_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/raw/SRR11140746_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/raw/SRR11140746_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/raw/SRR11140746_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/raw/SRR11140748_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/raw/SRR11140748_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/raw/SRR11140748_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/raw/SRR11140748_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/raw/SRR11140750_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/raw/SRR11140750_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/raw/SRR11140750_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/raw/SRR11140750_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/trim/SRR11140744_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/trim/SRR11140744_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/trim/SRR11140744_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/trim/SRR11140744_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/trim/SRR11140746_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/trim/SRR11140746_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/trim/SRR11140746_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/trim/SRR11140746_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/trim/SRR11140748_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/trim/SRR11140748_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/trim/SRR11140748_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/trim/SRR11140748_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/trim/SRR11140750_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/trim/SRR11140750_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/trim/SRR11140750_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/trim/SRR11140750_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "kraken2/SRR11140744.kraken2.report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "kraken2/SRR11140746.kraken2.report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "kraken2/SRR11140748.kraken2.report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "kraken2/SRR11140750.kraken2.report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/Freyja_plot.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/bcftools-stats-subtypes.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/bcftools_stats_indel-lengths.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/bcftools_stats_variant_depths.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/bcftools_stats_vqc_Count_Indels.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/bcftools_stats_vqc_Count_SNP.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/bcftools_stats_vqc_Count_Transitions.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/bcftools_stats_vqc_Count_Transversions.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/bowtie2_pe_plot.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastp-insert-size-plot.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastp-seq-content-gc-plot_Read_1_After_filtering.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastp-seq-content-gc-plot_Read_1_Before_filtering.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastp-seq-content-gc-plot_Read_2_After_filtering.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastp-seq-content-gc-plot_Read_2_Before_filtering.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastp-seq-content-n-plot_Read_1_After_filtering.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastp-seq-content-n-plot_Read_1_Before_filtering.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastp-seq-content-n-plot_Read_2_After_filtering.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastp-seq-content-n-plot_Read_2_Before_filtering.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastp-seq-quality-plot_Read_1_After_filtering.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastp-seq-quality-plot_Read_1_Before_filtering.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastp-seq-quality-plot_Read_2_After_filtering.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastp-seq-quality-plot_Read_2_Before_filtering.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastp_filtered_reads_plot.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastqc-status-check-heatmap.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastqc_overrepresented_sequences_plot.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastqc_per_base_n_content_plot.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastqc_per_base_sequence_quality_plot.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastqc_per_sequence_gc_content_plot_Counts.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastqc_per_sequence_gc_content_plot_Percentages.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastqc_per_sequence_quality_scores_plot.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastqc_sequence_counts_plot.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastqc_sequence_duplication_levels_plot.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastqc_sequence_length_distribution_plot.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/fastqc_top_overrepresented_sequences_table.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/kraken-top-n-plot_Class.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/kraken-top-n-plot_Domain.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/kraken-top-n-plot_Family.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/kraken-top-n-plot_Genus.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/kraken-top-n-plot_Order.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/kraken-top-n-plot_Phylum.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/kraken-top-n-plot_Unclassified.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/llms-full.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/mosdepth-coverage-per-contig-single.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/mosdepth-cumcoverage-dist-id.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/mosdepth_cov_dist.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/mosdepth_cumcov_dist.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/mosdepth_perchrom.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc.log",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc.parquet",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_bcftools_stats.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_bowtie2.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_citations.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_data.json",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_fail_mapped_samples_table.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_fastp.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_fastqc.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_freyja.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_kraken.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_nextclade_clade.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_pangolin.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_quast_quast_minia.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_quast_quast_spades.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_quast_quast_unicycler.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_quast_quast_variants.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_samtools_flagstat_samtools_bowtie2.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_samtools_flagstat_samtools_ivar.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_samtools_flagstat_samtools_markduplicates.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_snpeff.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_software_versions.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_sources.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_summary_assembly_metrics_plot.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_summary_variants_metrics_plot.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/pangolin_run_table.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/quast_num_contigs.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/quast_table.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/samtools-flagstat-pct-table.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/samtools-flagstat-table.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/snpeff_effects.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/snpeff_qualities.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/snpeff_variant_effects_class.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/snpeff_variant_effects_impact.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/snpeff_variant_effects_region.yaml",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_report.html",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/summary_assembly_metrics_mqc.csv",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/summary_variants_metrics_mqc.csv",
+  "bytes": 0
+ },
+ {
+  "path": "pipeline_info/nf_core_viralrecon_software_mqc_versions.yml",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/SRR11140744.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/SRR11140744.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/SRR11140746.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/SRR11140746.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/SRR11140748.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/SRR11140748.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/bcftools_stats/SRR11140744.bcftools_stats.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/bcftools_stats/SRR11140746.bcftools_stats.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/bcftools_stats/SRR11140748.bcftools_stats.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/SRR11140744.consensus.fa",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/SRR11140744.filtered.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/SRR11140744.filtered.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/SRR11140746.consensus.fa",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/SRR11140746.filtered.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/SRR11140746.filtered.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/SRR11140748.consensus.fa",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/SRR11140748.filtered.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/SRR11140748.filtered.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/base_qc/SRR11140744.consensus.ACTG_density.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/base_qc/SRR11140744.consensus.N_density.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/base_qc/SRR11140744.consensus.N_run.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/base_qc/SRR11140744.consensus.base_counts.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/base_qc/SRR11140744.consensus.base_counts.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/base_qc/SRR11140746.consensus.ACTG_density.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/base_qc/SRR11140746.consensus.N_density.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/base_qc/SRR11140746.consensus.N_run.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/base_qc/SRR11140746.consensus.base_counts.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/base_qc/SRR11140746.consensus.base_counts.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/base_qc/SRR11140748.consensus.ACTG_density.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/base_qc/SRR11140748.consensus.N_density.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/base_qc/SRR11140748.consensus.N_run.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/base_qc/SRR11140748.consensus.base_counts.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/base_qc/SRR11140748.consensus.base_counts.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/nextclade/SRR11140744.csv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/nextclade/SRR11140746.csv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/nextclade/SRR11140748.csv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/pangolin/SRR11140744.pangolin.csv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/pangolin/SRR11140746.pangolin.csv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/pangolin/SRR11140748.pangolin.csv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/pangolin/pangolin_db/bin/pangolin_data",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/pangolin/pangolin_db/pangolin_data-1.35.dist-info/INSTALLER",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/pangolin/pangolin_db/pangolin_data-1.35.dist-info/METADATA",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/pangolin/pangolin_db/pangolin_data-1.35.dist-info/RECORD",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/pangolin/pangolin_db/pangolin_data-1.35.dist-info/REQUESTED",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/pangolin/pangolin_db/pangolin_data-1.35.dist-info/WHEEL",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/pangolin/pangolin_db/pangolin_data-1.35.dist-info/direct_url.json",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/pangolin/pangolin_db/pangolin_data-1.35.dist-info/entry_points.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/pangolin/pangolin_db/pangolin_data-1.35.dist-info/top_level.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/pangolin/pangolin_db/pangolin_data/__init__.py",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/pangolin/pangolin_db/pangolin_data/__pycache__/__init__.cpython-311.pyc",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/pangolin/pangolin_db/pangolin_data/data/alias_key.json",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/pangolin/pangolin_db/pangolin_data/data/lineageTree.pb",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/pangolin/pangolin_db/pangolin_data/data/lineages.hash.csv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/aligned_stats/NAx_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/aligned_stats/NGAx_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/aligned_stats/cumulative_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/basic_stats/GC_content_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/basic_stats/NGx_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/basic_stats/Nx_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/basic_stats/SRR11140744.consensus_GC_content_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/basic_stats/SRR11140746.consensus_GC_content_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/basic_stats/SRR11140748.consensus_GC_content_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/basic_stats/cumulative_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/basic_stats/gc.icarus.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/SRR11140744-consensus.mis_contigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/SRR11140744-consensus.misassemblies.gff",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/SRR11140746-consensus.mis_contigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/SRR11140746-consensus.misassemblies.gff",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/SRR11140748-consensus.mis_contigs.fa",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/SRR11140748-consensus.misassemblies.gff",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/all_alignments_SRR11140744-consensus.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/all_alignments_SRR11140746-consensus.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/all_alignments_SRR11140748-consensus.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/contigs_report_SRR11140744-consensus.mis_contigs.info",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/contigs_report_SRR11140744-consensus.stderr",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/contigs_report_SRR11140744-consensus.stdout",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/contigs_report_SRR11140744-consensus.unaligned.info",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/contigs_report_SRR11140746-consensus.mis_contigs.info",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/contigs_report_SRR11140746-consensus.stderr",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/contigs_report_SRR11140746-consensus.stdout",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/contigs_report_SRR11140746-consensus.unaligned.info",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/contigs_report_SRR11140748-consensus.mis_contigs.info",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/contigs_report_SRR11140748-consensus.stderr",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/contigs_report_SRR11140748-consensus.stdout",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/contigs_report_SRR11140748-consensus.unaligned.info",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/minimap_output/SRR11140744-consensus.coords",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/minimap_output/SRR11140744-consensus.coords.filtered",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/minimap_output/SRR11140744-consensus.coords_tmp",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/minimap_output/SRR11140744-consensus.sf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/minimap_output/SRR11140744-consensus.unaligned",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/minimap_output/SRR11140744-consensus.used_snps",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/minimap_output/SRR11140746-consensus.coords",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/minimap_output/SRR11140746-consensus.coords.filtered",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/minimap_output/SRR11140746-consensus.coords_tmp",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/minimap_output/SRR11140746-consensus.sf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/minimap_output/SRR11140746-consensus.unaligned",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/minimap_output/SRR11140746-consensus.used_snps",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/minimap_output/SRR11140748-consensus.coords",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/minimap_output/SRR11140748-consensus.coords.filtered",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/minimap_output/SRR11140748-consensus.coords_tmp",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/minimap_output/SRR11140748-consensus.sf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/minimap_output/SRR11140748-consensus.unaligned",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/minimap_output/SRR11140748-consensus.used_snps",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/misassemblies_frcurve_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/misassemblies_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/misassemblies_report.tex",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/misassemblies_report.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/misassemblies_report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/transposed_report_misassemblies.tex",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/transposed_report_misassemblies.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/transposed_report_misassemblies.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/unaligned_report.tex",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/unaligned_report.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/contigs_reports/unaligned_report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/genome_stats/SRR11140744-consensus_gaps.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/genome_stats/SRR11140744-consensus_genomic_features_any.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/genome_stats/SRR11140746-consensus_gaps.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/genome_stats/SRR11140746-consensus_genomic_features_any.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/genome_stats/SRR11140748-consensus_gaps.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/genome_stats/SRR11140748-consensus_genomic_features_any.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/genome_stats/complete_features_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/genome_stats/features_cumulative_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/genome_stats/features_frcurve_plot.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/genome_stats/genome_fraction_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/genome_stats/genome_info.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/icarus.html",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/icarus_viewers/alignment_viewer.html",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/icarus_viewers/contig_size_viewer.html",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/quast.log",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/report.html",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/report.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/report.tex",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/report.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/transposed_report.tex",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/transposed_report.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/consensus/bcftools/quast.consensus/transposed_report.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/SRR11140744.snpeff.csv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/SRR11140744.snpeff.genes.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/SRR11140744.snpeff.summary.html",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/SRR11140744.snpeff.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/SRR11140744.snpeff.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/SRR11140744.snpsift.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/SRR11140746.snpeff.csv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/SRR11140746.snpeff.genes.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/SRR11140746.snpeff.summary.html",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/SRR11140746.snpeff.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/SRR11140746.snpeff.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/SRR11140746.snpsift.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/SRR11140748.snpeff.csv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/SRR11140748.snpeff.genes.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/SRR11140748.snpeff.summary.html",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/SRR11140748.snpeff.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/SRR11140748.snpeff.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/SRR11140748.snpsift.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/bcftools_stats/SRR11140744.snpeff.bcftools_stats.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/bcftools_stats/SRR11140746.snpeff.bcftools_stats.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/snpeff/bcftools_stats/SRR11140748.snpeff.bcftools_stats.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bcftools/variants_long_table.csv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/SRR11140744.sorted.bam",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/SRR11140744.sorted.bam.bai",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/SRR11140746.sorted.bam",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/SRR11140746.sorted.bam.bai",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/SRR11140748.sorted.bam",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/SRR11140748.sorted.bam.bai",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/SRR11140750.sorted.bam",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/SRR11140750.sorted.bam.bai",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/log/SRR11140744.bowtie2.log",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/log/SRR11140746.bowtie2.log",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/log/SRR11140748.bowtie2.log",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/log/SRR11140750.bowtie2.log",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/mosdepth/genome/SRR11140744.mosdepth.coverage.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/mosdepth/genome/SRR11140744.mosdepth.coverage.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/mosdepth/genome/SRR11140744.mosdepth.summary.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/mosdepth/genome/SRR11140746.mosdepth.coverage.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/mosdepth/genome/SRR11140746.mosdepth.coverage.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/mosdepth/genome/SRR11140746.mosdepth.summary.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/mosdepth/genome/SRR11140748.mosdepth.coverage.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/mosdepth/genome/SRR11140748.mosdepth.coverage.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/mosdepth/genome/SRR11140748.mosdepth.summary.txt",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/mosdepth/genome/all_samples.mosdepth.coverage.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/SRR11140744.CollectMultipleMetrics.alignment_summary_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/SRR11140744.CollectMultipleMetrics.base_distribution_by_cycle_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/SRR11140744.CollectMultipleMetrics.insert_size_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/SRR11140744.CollectMultipleMetrics.quality_by_cycle_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/SRR11140744.CollectMultipleMetrics.quality_distribution_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/SRR11140746.CollectMultipleMetrics.alignment_summary_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/SRR11140746.CollectMultipleMetrics.base_distribution_by_cycle_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/SRR11140746.CollectMultipleMetrics.insert_size_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/SRR11140746.CollectMultipleMetrics.quality_by_cycle_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/SRR11140746.CollectMultipleMetrics.quality_distribution_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/SRR11140748.CollectMultipleMetrics.alignment_summary_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/SRR11140748.CollectMultipleMetrics.base_distribution_by_cycle_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/SRR11140748.CollectMultipleMetrics.insert_size_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/SRR11140748.CollectMultipleMetrics.quality_by_cycle_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/SRR11140748.CollectMultipleMetrics.quality_distribution_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/pdf/SRR11140744.CollectMultipleMetrics.base_distribution_by_cycle.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/pdf/SRR11140744.CollectMultipleMetrics.insert_size_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/pdf/SRR11140744.CollectMultipleMetrics.quality_by_cycle.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/pdf/SRR11140744.CollectMultipleMetrics.quality_distribution.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/pdf/SRR11140744.CollectMultipleMetrics.read_length_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/pdf/SRR11140746.CollectMultipleMetrics.base_distribution_by_cycle.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/pdf/SRR11140746.CollectMultipleMetrics.insert_size_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/pdf/SRR11140746.CollectMultipleMetrics.quality_by_cycle.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/pdf/SRR11140746.CollectMultipleMetrics.quality_distribution.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/pdf/SRR11140746.CollectMultipleMetrics.read_length_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/pdf/SRR11140748.CollectMultipleMetrics.base_distribution_by_cycle.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/pdf/SRR11140748.CollectMultipleMetrics.insert_size_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/pdf/SRR11140748.CollectMultipleMetrics.quality_by_cycle.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/pdf/SRR11140748.CollectMultipleMetrics.quality_distribution.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/picard_metrics/pdf/SRR11140748.CollectMultipleMetrics.read_length_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/samtools_stats/SRR11140744.sorted.bam.flagstat",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/samtools_stats/SRR11140744.sorted.bam.idxstats",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/samtools_stats/SRR11140744.sorted.bam.stats",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/samtools_stats/SRR11140746.sorted.bam.flagstat",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/samtools_stats/SRR11140746.sorted.bam.idxstats",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/samtools_stats/SRR11140746.sorted.bam.stats",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/samtools_stats/SRR11140748.sorted.bam.flagstat",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/samtools_stats/SRR11140748.sorted.bam.idxstats",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/samtools_stats/SRR11140748.sorted.bam.stats",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/samtools_stats/SRR11140750.sorted.bam.flagstat",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/samtools_stats/SRR11140750.sorted.bam.idxstats",
+  "bytes": 0
+ },
+ {
+  "path": "variants/bowtie2/samtools_stats/SRR11140750.sorted.bam.stats",
+  "bytes": 0
+ },
+ {
+  "path": "variants/freyja/bootstrap/SRR11140744_lineages.csv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/freyja/bootstrap/SRR11140744_summarized.csv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/freyja/bootstrap/SRR11140746_lineages.csv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/freyja/bootstrap/SRR11140746_summarized.csv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/freyja/bootstrap/SRR11140748_lineages.csv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/freyja/bootstrap/SRR11140748_summarized.csv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/freyja/demix/SRR11140744.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/freyja/demix/SRR11140746.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/freyja/demix/SRR11140748.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/freyja/freyja_db/curated_lineages.json",
+  "bytes": 0
+ },
+ {
+  "path": "variants/freyja/freyja_db/lineages.yml",
+  "bytes": 0
+ },
+ {
+  "path": "variants/freyja/freyja_db/usher_barcodes.feather",
+  "bytes": 0
+ },
+ {
+  "path": "variants/freyja/variants/SRR11140744.depth.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/freyja/variants/SRR11140744.variants.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/freyja/variants/SRR11140746.depth.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/freyja/variants/SRR11140746.variants.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/freyja/variants/SRR11140748.depth.tsv",
+  "bytes": 0
+ },
+ {
+  "path": "variants/freyja/variants/SRR11140748.variants.tsv",
+  "bytes": 0
+ }
+]

@@ -1419,6 +1419,9 @@ _OLD_INVENTORY = {
     # hic 2.1.0: the .mcool contact map row and its companions (balanced maps, compartments, TADs)
     "**/*.mcool", "**/*_balanced.cool", "**/*_compartments.cis.vecs.tsv", "**/*_compartments.cis.bw",
     "**/*_insulation.tsv", "**/*_hicfindtads_domains.bed", "**/*_hicfindtads_boundaries.bed",
+    # viralrecon's A.VCF rules: each caller's VCF index, and SnpEff's annotated copy's
+    "**/variants/ivar/*.vcf.gz.tbi", "**/variants/bcftools/*.vcf.gz.tbi",
+    "**/variants/ivar/snpeff/*.vcf.gz.tbi", "**/variants/bcftools/snpeff/*.vcf.gz.tbi",
 }
 
 

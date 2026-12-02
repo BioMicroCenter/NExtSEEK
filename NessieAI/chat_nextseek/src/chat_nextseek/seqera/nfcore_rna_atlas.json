@@ -78,6 +78,10 @@
             "differs_by": "rnaseq produces each sample's gene counts from FASTQ. stableexpression ranks genes by how constant their expression is across many samples or datasets (candidate qPCR reference genes); it reads count tables or public datasets, and cannot be launched from here.",
             "ask_user": "Do you want each gene's expression level in these samples, or a ranking of the genes whose expression stays the most constant across them (reference genes for qPCR)?"
           }
+        },
+        "viralrecon": {
+          "differs_by": "Same RNA can feed both. rnaseq measures the host's gene expression against the host genome. viralrecon ignores the host and reconstructs a virus from its reads: alignment to a viral reference, variants down to low frequencies, a consensus genome and its lineage. A tiled viral amplicon library (ARTIC and similar) is never rnaseq.",
+          "ask_user": "Do you want the host's gene expression, or the virus's genome (its variants, consensus sequence or lineage)?"
         }
       }
     },
