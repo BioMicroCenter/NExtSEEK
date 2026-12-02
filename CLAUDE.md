@@ -85,6 +85,7 @@ Personal and external tools (session handoff, the parallel fix lane, the dmac-cu
 | `nextseek_graph/` | the graph contract: schema versions, labels, relationships, properties, constraint and index names, shared by the writer and every reader; standard library only | `nextseek_graph/README.md` | `graph-neo4j` |
 | `scripts/` | validators, the macOS/worktree test runner, one-off programs | `scripts/README.md`, `scripts/CLAUDE.md` | by subject |
 | `seek/` | Django app over SEEK's tables: table layer, search, the NExtSEEK pages | `seek/README.md` | `ui`, `sample-search` |
+| `solr/` | SEEK's Solr core config, vendored from upstream SEEK and mounted into the `solr` service | `solr/README.md` | `deployment` |
 | `startup/` | the `./startup.sh` Typer CLI (its own uv project) and the seed data | `startup/README.md` | `installer` |
 | `static/` | source static files (second entry of `STATICFILES_DIRS`, behind the theme) and the committed chat bundle `static/js/chat_assistant/` | `DEPLOYMENT.md` §3.2 (collectstatic); `themes/CLAUDE.md` for which twin wins | `ui` |
 | `themes/` | the NextSeek theme: its templates and static win site-wide | `themes/README.md` | `ui` |

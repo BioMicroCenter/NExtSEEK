@@ -102,6 +102,8 @@ R11_EXEMPT = (
     ("docker/*", "leaves docker/README.md describes"),
     ("docker/scripts/*", "leaves docker/README.md describes"),
     ("nextseek_api/cc_assistant", "a one-row leaf in nextseek_api/README.md"),
+    ("solr/*", "vendored upstream SEEK config; solr/README.md describes it"),
+    ("solr/*/*", "vendored upstream SEEK config, as above"),
 )
 
 # Map files carry no line anchors at all: they are read first and edited most.
