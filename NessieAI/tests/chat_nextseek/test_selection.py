@@ -197,19 +197,20 @@ def test_the_prompt_does_not_call_the_atlas_rna_only():
     assert "sarek" in SYSTEM_PROMPT
 
 
-def test_the_prompt_no_longer_calls_chromatin_or_methylation_outside_the_atlas():
+def test_the_prompt_no_longer_calls_chromatin_methylation_or_metagenomics_outside_the_atlas():
     assert "chromatin, methylation or metagenomics, for now" not in SYSTEM_PROMPT
-    assert "metagenomics or Hi-C, for now" in SYSTEM_PROMPT
+    assert "metagenomics or Hi-C, for now" not in SYSTEM_PROMPT
+    assert "(Hi-C, for now)" in SYSTEM_PROMPT
 
 
 # --- the atlas miss: a pipeline outside every curated atlas is flagged, not silent ---
 # ATLAS_KEYS stands in for the merged RNA + DNA atlas (load_atlas() merges both).
 
 def test_a_pipeline_in_no_atlas_sets_the_miss_flag_and_names_it():
-    verdict, _ = _decide('{"pipelines": ["mag"], "reason": "metagenome assembly"}')
+    verdict, _ = _decide('{"pipelines": ["bacass"], "reason": "bacterial isolate assembly"}')
     assert verdict.kind == "out_of_scope"
     assert verdict.atlas_miss is True
-    assert verdict.asked == ["mag"]
+    assert verdict.asked == ["bacass"]
 
 
 def test_an_atlas_basis_refusal_sets_the_miss_flag():

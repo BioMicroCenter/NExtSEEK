@@ -208,7 +208,7 @@ def test_a_single_file_load_fails_loudly_on_a_malformed_sibling(tmp_path, monkey
 
 NEW_CHOOSABLE = ("atacseq", "chipseq", "methylseq", "cutandrun", "rnavar", "riboseq", "denovotranscript",
                  "fastquorum", "variantbenchmarking", "oncoanalyser", "createpanelrefs", "tumourevo",
-                 "variantprioritization", "rnadnavar", "stableexpression")
+                 "variantprioritization", "rnadnavar", "stableexpression", "mag", "ampliseq")
 
 
 @pytest.mark.parametrize("key", NEW_CHOOSABLE)
@@ -234,7 +234,7 @@ def test_bisulfite_reads_are_kept_away_from_sarek_both_ways():
     ("tumourevo", "sarek"), ("variantprioritization", "sarek"), ("rnadnavar", "sarek"),
     ("rnadnavar", "rnavar"), ("stableexpression", "rnaseq"), ("oncoanalyser", "tumourevo"),
     ("oncoanalyser", "variantprioritization"), ("tumourevo", "variantprioritization"),
-    ("createpanelrefs", "oncoanalyser"),
+    ("createpanelrefs", "oncoanalyser"), ("mag", "ampliseq"), ("mag", "sarek"),
 ])
 def test_the_new_pipelines_and_their_neighbours_point_at_each_other(key, neighbour):
     pipelines = load_atlas()["pipelines"]
@@ -382,3 +382,42 @@ def test_rnaseq_and_scrnaseq_say_a_sample_barcoded_pool_is_scrnaseq():
 def test_a_one_sample_per_library_3prime_tag_library_stays_rnaseq():
     differs = load_atlas()["pipelines"]["rnaseq"]["versus"]["scrnaseq"]["differs_by"]
     assert "one sample per library" in differs and "stays rnaseq" in differs
+
+
+# ---------------------------------------------------------------------------
+# Microbial communities: amplicon (ampliseq 2.10.0) against shotgun (mag 5.5.0)
+#
+# Both read the DNA of a community and both answer "which microbes are here", so the
+# library prep is the only thing that tells them apart: PCR of one marker gene, or all
+# the DNA fragmented at random. The pair asks when the protocol does not say.
+# ---------------------------------------------------------------------------
+
+def test_amplicon_and_shotgun_metagenomes_ask_which_prep_both_ways():
+    pipelines = load_atlas()["pipelines"]
+    for key, other in (("mag", "ampliseq"), ("ampliseq", "mag")):
+        pair = pipelines[key]["versus"][other]
+        assert pair["ask_user"] and "16S" in pair["ask_user"] and "shotgun" in pair["ask_user"]
+
+
+def test_ampliseq_names_the_primers_and_the_marker_gene_it_needs():
+    """FW_primer and RV_primer abort the run unless skip_cutadapt (the template's required_user_params);
+    the marker gene sets dada_ref_taxonomy (nextflow_schema.json 2.10.0, docs/usage.md)."""
+    entry = load_atlas()["pipelines"]["ampliseq"]
+    need = entry["input_you_must_have"]
+    assert "primer" in need and "skip_cutadapt" in need and "dada_ref_taxonomy" in need
+    assert "AMPLICON" in entry["data_signals"]["library_strategy"]
+
+
+def test_mag_says_bin_qc_and_bin_taxonomy_are_off_and_names_the_platform_column():
+    """The template keeps skip_binqc and skip_gtdbtk on (no database hosted); mag 5.5.0's
+    assets/schema_input.json makes short_reads_1 depend on short_reads_platform."""
+    entry = load_atlas()["pipelines"]["mag"]
+    assert "GTDB-Tk" in entry["answers"] and "off" in entry["answers"]
+    assert "ILLUMINA" in entry["input_you_must_have"]
+    assert "METAGENOMIC" in entry["data_signals"]["library_source"]
+
+
+def test_a_host_wgs_library_stays_with_sarek_and_a_metagenome_with_mag():
+    pipelines = load_atlas()["pipelines"]
+    assert pipelines["mag"]["versus"]["sarek"]["ask_user"]
+    assert "never sarek" in pipelines["sarek"]["versus"]["mag"]["differs_by"]

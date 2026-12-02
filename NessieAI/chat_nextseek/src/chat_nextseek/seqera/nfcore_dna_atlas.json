@@ -74,6 +74,10 @@
             "differs_by": "sarek calls somatic mutations from tumour and normal DNA only. rnadnavar also takes the tumour's RNA-seq, calls it against the same DNA normal, and reports which mutations the RNA and the DNA share. With no tumour RNA it has nothing to add, and sarek is the pipeline.",
             "ask_user": "Do you also have RNA-seq of the tumour, and do you want to know which of its somatic mutations are expressed?"
           }
+        },
+        "mag": {
+          "differs_by": "mag assembles the genomes of a microbial community (stool, soil, swabs) de novo with no reference; sarek calls variants in one organism's genome against its reference. A metagenome is never sarek's, even though both are shotgun DNA (library strategy WGS); a host WGS library carrying some microbial reads is still sarek's.",
+          "ask_user": "Is this DNA from one organism whose variants you want, or from a microbial community whose genomes you want assembled?"
         }
       }
     },
@@ -447,6 +451,80 @@
         "oncoanalyser": {
           "differs_by": "oncoanalyser calls a WGS tumour/normal pair from its reads (mutations, purity, ploidy, copy number, structural variants, drivers, TMB and MSI) and writes its own report. variantprioritization calls nothing: it annotates existing VCFs with PCGR, tiering somatic mutations by clinical actionability (TMB, MSI, signatures, optional CNA), and with CPSR for germline cancer-predisposition variants; it works for WGS, exome or panels.",
           "ask_user": "Do you need the tumour analysed from its reads, or existing variant calls tiered for clinical actionability or checked for cancer predisposition?"
+        }
+      }
+    },
+    "mag": {
+      "revision": "5.5.0",
+      "answers": "Which microbial genomes make up each metagenome: shotgun reads are assembled de novo into contigs (MEGAHIT, SPAdes), the contigs are grouped into metagenome-assembled genomes (bins) by coverage and sequence composition (MetaBAT2, MaxBin2, CONCOCT), and genes are predicted and annotated (Prodigal, Prokka), with assembly quality from QUAST. It recovers the genomes of community members, unknown ones included, rather than a list of known taxa with their abundances. Bin completeness (BUSCO, CheckM2) and bin taxonomy (GTDB-Tk) need databases NExtSEEK does not host, so the launch leaves them off and the reply must say so.",
+      "assumes_prep": "Shotgun sequencing of the DNA of a microbial community (stool, soil, water, swabs, bioreactor biomass): all DNA fragmented at random, no PCR of a marker gene. Short-read Illumina, paired-end preferred (single-end runs need single_end), optionally with Nanopore or PacBio long reads of the same samples for hybrid assembly. Not amplicon libraries: PCR products of one marker gene (16S, ITS) cannot be assembled into genomes, and are ampliseq's. Not a single organism's genome either: a human or mouse WGS library is sarek's even when it carries some microbial reads.",
+      "input_you_must_have": "Gzipped FASTQ per library, with its sequencing platform (ILLUMINA for short reads; mag 5.5.0 refuses short reads without it). Each sample's group: one group per sample assembles each sample alone; a shared group with coassemble_group co-assembles those samples, a scientific choice the user should confirm. For host-associated samples (human or mouse stool, tissue, swabs) the host genome whose reads should be removed before assembly (host_genome or host_fasta).",
+      "data_signals": {
+        "library_strategy": [
+          "WGS",
+          "OTHER"
+        ],
+        "library_source": [
+          "METAGENOMIC"
+        ],
+        "prep_kit_hints": [
+          "shotgun metagenomic",
+          "shotgun metagenome",
+          "metagenomic library",
+          "Nextera XT",
+          "Nextera DNA Flex",
+          "Illumina DNA Prep",
+          "PowerSoil",
+          "PowerFecal",
+          "ZymoBIOMICS"
+        ]
+      },
+      "species_constraint": "A metagenome is a community, not one species, so there is no reference genome to choose and any environment works. The host species matters only for removing host reads (host_genome GRCh38 for human samples, GRCm39 for mouse); nothing restricts the microbes.",
+      "versus": {
+        "ampliseq": {
+          "differs_by": "ampliseq reads PCR amplicons of one marker gene (16S, ITS, 18S, COI) and gives amplicon sequence variants with their taxonomy and relative abundance per sample. mag reads shotgun metagenomes and assembles them into contigs and genomes (bins). Amplicon reads cannot be assembled into genomes, and a shotgun library has no primer to trim or amplicon to denoise.",
+          "ask_user": "Were these libraries made by PCR of a marker gene such as 16S or ITS (amplicon sequencing), or by fragmenting all the DNA in each sample (shotgun metagenomics)?"
+        },
+        "sarek": {
+          "differs_by": "sarek calls variants in one organism's genome against its reference. mag assembles the many unknown genomes of a microbial community de novo, with no reference. A human or mouse WGS library is sarek's even when some reads are microbial; a stool, soil or swab metagenome is mag's.",
+          "ask_user": "Is this DNA from one organism whose variants you want, or from a microbial community whose genomes you want assembled?"
+        }
+      }
+    },
+    "ampliseq": {
+      "revision": "2.10.0",
+      "answers": "Which microbes are in each sample, and in what relative proportions, from amplicon sequencing of a marker gene (16S rRNA for bacteria and archaea, ITS for fungi, 18S for other eukaryotes, COI for animals): reads are primer-trimmed (Cutadapt) and denoised into amplicon sequence variants (DADA2), each variant is given a taxonomy from a reference database (SILVA by default), and the run writes count and relative-abundance tables per taxonomic level, alpha and beta diversity and, with a metadata sheet of sample groups, diversity and differential-abundance comparisons (QIIME2, ANCOM-BC).",
+      "assumes_prep": "PCR amplification of one marker-gene region with known primers (515F/806R for the 16S V4 region, 341F/785R for V3-V4, ITS1F/ITS2 for fungi), then Illumina paired-end sequencing; single-end Illumina, PacBio and Ion Torrent reads run with their own flag. Not shotgun metagenomes, which have no primer and are assembled by mag; not an isolate genome.",
+      "input_you_must_have": "Gzipped FASTQ per sample (sample names must start with a letter; the launch rewrites NExtSEEK UIDs to fit and keeps the link). The forward and reverse PCR primer sequences, a bench fact NExtSEEK does not record, unless the reads are already primer-trimmed (then skip_cutadapt). Which marker gene was amplified, since it sets the taxonomy database (dada_ref_taxonomy) and, for paired-end ITS, illumina_pe_its. Optionally a metadata sheet of sample groups for the diversity and differential-abundance tests.",
+      "data_signals": {
+        "library_strategy": [
+          "AMPLICON",
+          "Amplicon"
+        ],
+        "library_source": [
+          "METAGENOMIC",
+          "GENOMIC"
+        ],
+        "prep_kit_hints": [
+          "16S rRNA",
+          "16S V4",
+          "V3-V4",
+          "515F",
+          "806R",
+          "341F",
+          "785R",
+          "ITS1F",
+          "ITS2",
+          "18S rRNA",
+          "amplicon library",
+          "Earth Microbiome Project"
+        ]
+      },
+      "species_constraint": "The sample is a community, so no reference genome is needed, but the marker gene must have a taxonomy database: 16S (bacteria and archaea: SILVA, GTDB, RDP), ITS (fungi: UNITE), 18S (PR2) or COI (COIDB, MIDORI2). An amplicon of another gene is denoised but cannot be classified.",
+      "versus": {
+        "mag": {
+          "differs_by": "mag assembles shotgun metagenomes into contigs and genomes (bins); ampliseq denoises PCR amplicons of one marker gene into sequence variants and gives their taxonomy and relative abundance. A question about which taxa are present and how their proportions differ between groups fits ampliseq on amplicon data; it fits mag only when the libraries are shotgun.",
+          "ask_user": "Were these libraries made by PCR of a marker gene such as 16S or ITS (amplicon sequencing), or by fragmenting all the DNA in each sample (shotgun metagenomics)?"
         }
       }
     }

@@ -1,0 +1,95 @@
+{
+  "name": "shotgun_metagenome",
+  "description": "Shotgun metagenomes of human stool, two time points of one donor, paired-end (nf-core mag test data)",
+  "levels": [
+    {
+      "sample_type": "TIS",
+      "rows": [
+        {
+          "Name": "NTC-MG-stool1",
+          "Scientist": "Nessie Test",
+          "Species": "Homo sapiens",
+          "Tissue": "Feces",
+          "Type": "Stool",
+          "Timepoint": "Day 0"
+        },
+        {
+          "Name": "NTC-MG-stool2",
+          "Scientist": "Nessie Test",
+          "Species": "Homo sapiens",
+          "Tissue": "Feces",
+          "Type": "Stool",
+          "Timepoint": "Day 14",
+          "Treatment1": "Antibiotic course",
+          "TreatmentType": "Chemical"
+        }
+      ]
+    },
+    {
+      "sample_type": "DNA",
+      "rows": [
+        {
+          "Name": "NTC-MG-lib1",
+          "Parent": "NTC-MG-stool1",
+          "Scientist": "Nessie Test",
+          "Type": "Illumina Library",
+          "LibraryType": "shotgun metagenomic",
+          "Protocol": "DNeasy PowerFecal Pro extraction; shotgun metagenomic library, Illumina DNA Prep (tagmentation, no amplicon PCR), 2x150 bp",
+          "Lab": "Test Lab",
+          "Barcode": "CGTACTAG"
+        },
+        {
+          "Name": "NTC-MG-lib2",
+          "Parent": "NTC-MG-stool2",
+          "Scientist": "Nessie Test",
+          "Type": "Illumina Library",
+          "LibraryType": "shotgun metagenomic",
+          "Protocol": "DNeasy PowerFecal Pro extraction; shotgun metagenomic library, Illumina DNA Prep (tagmentation, no amplicon PCR), 2x150 bp",
+          "Lab": "Test Lab",
+          "Barcode": "AGGCAGAA"
+        }
+      ]
+    },
+    {
+      "sample_type": "D.SEQ",
+      "rows": [
+        {
+          "Name": "NTC-MG-1",
+          "Parent": "NTC-MG-lib1",
+          "Scientist": "Nessie Test",
+          "DataType": "FASTQ",
+          "File_PrimaryData": "test_minigut_R1.fastq.gz",
+          "File_SecondaryData": "test_minigut_R2.fastq.gz",
+          "Link_PrimaryData": "https://raw.githubusercontent.com/nf-core/test-datasets/mag/test_data/",
+          "SequencingType": "shotgun metagenomics",
+          "LibraryStrategy": "WGS",
+          "LibrarySource": "METAGENOMIC",
+          "LibrarySelection": "RANDOM",
+          "LibraryDesign": "Paired",
+          "ExtractedMolecule": "genomic DNA",
+          "Sequencer": "Illumina NovaSeq 6000",
+          "F_bp": 150,
+          "R_bp": 150
+        },
+        {
+          "Name": "NTC-MG-2",
+          "Parent": "NTC-MG-lib2",
+          "Scientist": "Nessie Test",
+          "DataType": "FASTQ",
+          "File_PrimaryData": "test_minigut_sample2_R1.fastq.gz",
+          "File_SecondaryData": "test_minigut_sample2_R2.fastq.gz",
+          "Link_PrimaryData": "https://raw.githubusercontent.com/nf-core/test-datasets/mag/test_data/",
+          "SequencingType": "metagenome",
+          "LibraryStrategy": "WGS",
+          "LibrarySource": "Metagenomic",
+          "LibrarySelection": "random",
+          "LibraryDesign": "PAIRED",
+          "ExtractedMolecule": "genomic DNA",
+          "Sequencer": "NovaSeq 6000",
+          "F_bp": 150,
+          "R_bp": 150
+        }
+      ]
+    }
+  ]
+}

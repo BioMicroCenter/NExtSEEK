@@ -502,6 +502,12 @@ def harvest_local(root: str, *, inventory=None, lookup_by_fastq=None,
             # original column stays for `$samplesheet.<column>` and parents_by_samplesheet.
             candidate_rows = [{**row, "sample": row.get(sample_column) or ""}
                               for row in candidate_rows]
+        read_columns = pipeline_map.samplesheet_read_columns if pipeline_map is not None else {}
+        if read_columns:
+            # ampliseq's forwardReads, mag's short_reads_1: the launch record and the parent
+            # lookup match a row by fastq_1/fastq_2, so the reads are copied under those names.
+            candidate_rows = [{**row, **{std: row.get(column) or "" for std, column in read_columns.items()}}
+                              for row in candidate_rows]
         if candidate_rows:
             sources["samples"], rows = candidate_rel, candidate_rows
             # Only a samplesheet names the reads a parent is matched by;

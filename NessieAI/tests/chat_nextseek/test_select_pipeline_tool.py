@@ -589,9 +589,9 @@ def test_an_atlas_miss_is_kept_as_data_with_no_user_sentence_at_selection_time(m
     """The sentence is added where the built pipeline is known, so it is never false here."""
     state = {}
     out = _call_real_decide(
-        monkeypatch, '{"pipelines": ["mag"], "reason": "metagenome assembly"}', state=state)
+        monkeypatch, '{"pipelines": ["bacass"], "reason": "bacterial isolate assembly"}', state=state)
     assert out["verdict"] == "out_of_scope"
-    assert state["selection"]["atlas_miss"] == {"pipelines": ["mag"]}
+    assert state["selection"]["atlas_miss"] == {"pipelines": ["bacass"]}
     assert agent_tools._ATLAS_MISS_NEXT_STEP.strip() not in out["message"]
 
 
