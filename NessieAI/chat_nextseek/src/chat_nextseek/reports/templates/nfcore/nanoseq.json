@@ -1,6 +1,6 @@
 {
   "report_type": "NFCORE_NANOSEQ_SAMPLESHEET",
-  "description": "nf-core/nanoseq samplesheet context, aligned to the pinned 3.1.0 schema. Oxford Nanopore QC, demultiplexing and alignment.",
+  "description": "nf-core/nanoseq samplesheet context, aligned to the pinned 3.1.0 release's bin/check_samplesheet.py. Oxford Nanopore long-read QC and alignment, then transcript quantification (cDNA, directRNA) or variant calling (DNA).",
   "params": {
     "protocol": {
       "type": "enum",
@@ -11,18 +11,19 @@
       ],
       "default": null,
       "steerable": true,
-      "help": "REQUIRED. The kind of Nanopore library. No default \u2014 it must come from the user."
-    },
-    "skip_alignment": {
-      "type": "bool",
-      "default": true,
-      "steerable": true,
-      "help": "TRUE by curated default. The 3.1.0 schema exposes no fasta/genome/gtf parameter, so there is no verified way to hand this pipeline a reference from the Luria refs tree. QC + demultiplexing are well defined without one. Do not flip this to false until someone has established how 3.1.0 takes a reference."
+      "help": "REQUIRED. The kind of Nanopore library. No default: it must come from the user. It decides which later steps can run (see skip_quantification, call_variants, skip_modification_analysis)."
     },
     "skip_demultiplexing": {
       "type": "bool",
+      "default": true,
+      "steerable": true,
+      "help": "TRUE, not the upstream false. Every NExtSEEK row is already one sample's FASTQ; demultiplexing reads one pooled FASTQ (--input_path) with a barcode kit, which no record holds, and 3.1.0 exits without them. configure_run refuses false."
+    },
+    "skip_alignment": {
+      "type": "bool",
       "default": false,
-      "steerable": true
+      "steerable": true,
+      "help": "Upstream default (false). Leave it: with skip_demultiplexing, 3.1.0 sends FASTQ rows into QC and every later step only through alignment, so true would run nothing. The reference is each row's fasta, filled from the cohort's genome on Luria."
     },
     "aligner": {
       "type": "enum",
@@ -32,19 +33,129 @@
       ],
       "default": "minimap2",
       "steerable": true,
-      "help": "Only consulted when skip_alignment is false."
+      "help": "Upstream default minimap2 (map-ont for DNA, splice-aware for cDNA and directRNA). graphmap2 only when the user asks for it: it is much slower and needs more memory."
+    },
+    "stranded": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Upstream default (false). directRNA turns it on by itself. Set true for cDNA only when the library prep is strand-preserving (the protocol text names a stranded kit); false leaves minimap2 aligning to both strands."
+    },
+    "call_variants": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Upstream default (false). Set true when the question is about the samples' small variants or structural variants. protocol DNA only (3.1.0 exits for RNA). Its VCFs are not yet registered back into NExtSEEK by reingest."
+    },
+    "variant_caller": {
+      "type": "enum",
+      "allowed": [
+        "medaka",
+        "deepvariant",
+        "pepper_margin_deepvariant"
+      ],
+      "default": "medaka",
+      "steerable": true,
+      "help": "Small-variant caller when call_variants is true. Upstream default medaka; deepvariant or pepper_margin_deepvariant only when the user asks (both take far longer on CPU)."
+    },
+    "structural_variant_caller": {
+      "type": "enum",
+      "allowed": [
+        "sniffles",
+        "cutesv"
+      ],
+      "default": "sniffles",
+      "steerable": true,
+      "help": "Structural-variant caller when call_variants is true. Upstream default sniffles; cutesv when the user asks for it."
+    },
+    "skip_vc": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Upstream default (false). True skips small-variant calling when call_variants is true and only structural variants were asked for."
+    },
+    "skip_sv": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Upstream default (false). True skips structural-variant calling when call_variants is true and only small variants were asked for."
+    },
+    "skip_quantification": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Upstream default (false), for cDNA and directRNA: transcript discovery and gene/transcript counts. Set TRUE for protocol DNA (3.1.0 exits at start otherwise), or when an RNA question needs only alignments. Quantification needs a GTF on every row, which a staged genome supplies."
+    },
+    "quantification_method": {
+      "type": "enum",
+      "allowed": [
+        "bambu",
+        "stringtie2"
+      ],
+      "default": "bambu",
+      "steerable": true,
+      "help": "Upstream default bambu (finds novel transcripts and counts them in one step). stringtie2 with featureCounts when the user asks for it."
+    },
+    "skip_differential_analysis": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Upstream default (false): DESeq2 and DEXSeq between groups after quantification. It reads each row's group as the condition, so it needs at least two groups, at least one with two replicates, and group names of letters, digits and '_' (start with a letter). Put the condition in each row's group (replicates numbered from 1 within it) when the question compares conditions; otherwise set true. configure_run refuses a sheet it cannot run on."
+    },
+    "skip_modification_analysis": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Upstream default (false), used only for directRNA: xPore and m6anet read each sample's FAST5 signal folder. NExtSEEK rows give FASTQ only, so set TRUE for directRNA; configure_run refuses false."
+    },
+    "skip_fusion_analysis": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Upstream default (false), used only for cDNA and directRNA: JAFFAL downloads a human hg38 reference at run time and looks for fusion transcripts. Set TRUE for any non-human cohort (configure_run refuses false there), and for a human cohort whose question is not about fusions."
+    },
+    "skip_bigwig": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Upstream default (false): per-sample coverage bigWig tracks."
+    },
+    "skip_bigbed": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Upstream default (false): per-sample bigBed tracks of the alignments (cDNA, directRNA)."
+    },
+    "skip_qc": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Upstream default (false): NanoPlot and FastQC on the reads."
+    },
+    "skip_nanoplot": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Upstream default (false)."
+    },
+    "skip_fastqc": {
+      "type": "bool",
+      "default": false,
+      "steerable": true,
+      "help": "Upstream default (false)."
     },
     "skip_multiqc": {
       "type": "bool",
       "default": false,
-      "steerable": true
+      "steerable": true,
+      "help": "Upstream default (false). Reingest links the MultiQC report as each sample's QC, so leave it on."
     }
   },
   "required_user_params": [
     {
       "name": "protocol",
       "scope": "run",
-      "definition": "The kind of Nanopore library this cohort is. DNA = genomic DNA sequencing; cDNA = reverse-transcribed RNA; directRNA = RNA sequenced directly without reverse transcription. It changes how the reads are processed and cannot be inferred from the FASTQ.",
+      "definition": "The kind of Nanopore library this cohort is. DNA = genomic DNA sequencing; cDNA = reverse-transcribed RNA; directRNA = RNA sequenced directly without reverse transcription. It changes how the reads are aligned and which analyses can run, and cannot be inferred from the FASTQ.",
       "example": "cDNA",
       "allowed": [
         "DNA",
@@ -57,45 +168,65 @@
   "pipeline": {
     "name": "nf-core/nanoseq",
     "repository": "https://github.com/nf-core/nanoseq",
-    "documentation_url": "https://nf-co.re/nanoseq/latest/docs/usage/",
+    "documentation_url": "https://nf-co.re/nanoseq/3.1.0/docs/usage/",
     "input_file_type": "csv",
-    "core_rule": "Columns are sample, fastq_1, fastq_2. Only sample and fastq_1 are required.",
+    "core_rule": "Columns, in this order: group, replicate, barcode, input_file, fasta, gtf (bin/check_samplesheet.py checks the header by position). The emitter writes them from the standard rows: give each row its sample UID, and optionally group (the condition; else the cohort label, else the sample itself), replicate (from 1 within the group; numbered for you when absent), fasta and gtf (a path on Luria; blank takes the cohort genome's files on Luria). barcode stays blank and input_file is the sample's local FASTQ.",
     "required_columns": [
-      "sample",
-      "fastq_1"
+      "group",
+      "replicate",
+      "barcode",
+      "input_file",
+      "fasta",
+      "gtf"
     ],
-    "optional_columns": [
-      "fastq_2"
-    ],
-    "reference_requirement": "NONE as shipped. The 3.1.0 schema declares no fasta/genome/gtf parameter, which is why skip_alignment defaults to true here."
+    "optional_columns": [],
+    "reference_requirement": "Per row, in the fasta and gtf columns: the release declares no genome/fasta/gtf param. A blank cell takes the cohort genome's plain FASTA and GTF under the Luria refs folder at submit."
   },
   "samplesheet_template": [
     {
-      "sample": null,
-      "fastq_1": null,
-      "fastq_2": null
+      "group": null,
+      "replicate": null,
+      "barcode": null,
+      "input_file": null,
+      "fasta": null,
+      "gtf": null
     }
   ],
   "examples": {
-    "nanopore_example": {
-      "sample": "D.SEQ-260711ENG-12-PUB",
-      "fastq_1": "/net/bmc-pub10/data1/bmc/fastq/ont_pass.fastq.gz",
-      "fastq_2": ""
+    "cdna_two_conditions": {
+      "group": "WT",
+      "replicate": "1",
+      "barcode": "",
+      "input_file": "/net/bmc-pub10/data1/bmc/fastq/ont_wt1_pass.fastq.gz",
+      "fasta": "",
+      "gtf": ""
     }
   },
   "validation_rules": [
-    "The file consumed by the pipeline must be comma-separated (CSV).",
-    "sample and fastq_1 must be populated; Nanopore reads are single-file, so fastq_2 is normally blank.",
-    "protocol must be answered by the user \u2014 DNA, cDNA or directRNA. Never default it.",
-    "Do NOT pass --genome, --fasta or --gtf: the 3.1.0 schema declares none of them.",
+    "The file must be comma-separated (CSV) and open with group,replicate,barcode,input_file,fasta,gtf exactly.",
+    "group has no spaces; replicates run 1..N within each group, each once.",
+    "input_file is a .fastq.gz or .fq.gz path on Luria, all with the same extension; nanoseq cannot fetch reads from an archive here.",
+    "protocol must be answered by the user (DNA, cDNA or directRNA). Never default it.",
+    "Run with skip_demultiplexing true and skip_alignment false; DNA also needs skip_quantification true, directRNA skip_modification_analysis true.",
+    "Do NOT pass --genome, --fasta or --gtf: the 3.1.0 schema declares none of them; the reference goes in the rows.",
     "Only route ACTUAL Nanopore libraries here. An Illumina cohort sent to nanoseq will produce nonsense, not an error."
   ],
-  "notes": "Long-read QC and demultiplexing. Verify the cohort really is Oxford Nanopore before launching \u2014 check the sample's platform/instrument metadata, do not assume from the assay name.",
+  "notes": "Long-read alignment and QC, then quantification (cDNA, directRNA) or variant calling (DNA). Verify the cohort really is Oxford Nanopore before launching: check the sample's platform/instrument metadata, do not assume from the assay name.",
   "sources": [
     {
-      "label": "nf-core/nanoseq usage docs",
-      "url": "https://nf-co.re/nanoseq/latest/docs/usage/",
-      "notes": "Workflow overview."
+      "label": "nf-core/nanoseq docs/usage.md @ 3.1.0",
+      "url": "https://raw.githubusercontent.com/nf-core/nanoseq/3.1.0/docs/usage.md",
+      "notes": "The six-column samplesheet and its demultiplexed-FASTQ form (barcode blank, --skip_demultiplexing)."
+    },
+    {
+      "label": "nf-core/nanoseq bin/check_samplesheet.py @ 3.1.0",
+      "url": "https://raw.githubusercontent.com/nf-core/nanoseq/3.1.0/bin/check_samplesheet.py",
+      "notes": "Authoritative: header[:6] by position, replicates 1..N per group, extension rules; names each sample <group>_R<replicate>."
+    },
+    {
+      "label": "nf-core/nanoseq workflows/nanoseq.nf @ 3.1.0",
+      "url": "https://raw.githubusercontent.com/nf-core/nanoseq/3.1.0/workflows/nanoseq.nf",
+      "notes": "The start-up exits (demultiplexing without --input_path, DNA with quantification, variant calling for RNA) and the empty read channel with skip_demultiplexing plus skip_alignment."
     },
     {
       "label": "nf-core/nanoseq nextflow_schema.json @ 3.1.0",
@@ -105,39 +236,66 @@
     {
       "label": "nf-core/nanoseq assets/schema_input.json @ 3.1.0",
       "url": "https://raw.githubusercontent.com/nf-core/nanoseq/3.1.0/assets/schema_input.json",
-      "notes": "Authoritative: only sample and fastq_1 are required. The older group/replicate/barcode/genome sheet no longer applies."
+      "notes": "A sample/fastq_1/fastq_2 stub that nothing in 3.1.0 reads; not the input format."
     }
   ],
   "schema": {
     "sections": {
       "samplesheet_columns": {
-        "description": "Column-level field dictionary for the nf-core/nanoseq input samplesheet.",
+        "description": "Column-level field dictionary for the nf-core/nanoseq 3.1.0 input samplesheet.",
         "fields": {
-          "sample": {
+          "group": {
             "required": "required",
             "position_rule": "Column 1",
-            "expected_value": "string",
+            "expected_value": "string, no spaces",
             "allowed_values": "",
-            "description": "Custom sample name.",
-            "validation_hints": "Prefer the NExtSEEK D.SEQ UID.",
-            "example": "D.SEQ-260711ENG-12-PUB"
+            "description": "Experimental group (condition). Replicates of one condition share it.",
+            "validation_hints": "The condition for differential analysis; else the cohort label or the sample UID.",
+            "example": "WT"
           },
-          "fastq_1": {
+          "replicate": {
             "required": "required",
             "position_rule": "Column 2",
-            "expected_value": "path string",
-            "allowed_values": ".fastq.gz or .fq.gz",
-            "description": "Nanopore reads.",
-            "validation_hints": "Absolute Luria path from the sample's primary-data metadata.",
-            "example": "/net/bmc-pub10/data1/bmc/fastq/ont_pass.fastq.gz"
+            "expected_value": "integer",
+            "allowed_values": "1..N within the group",
+            "description": "Replicate number within the group.",
+            "validation_hints": "Each once, from 1.",
+            "example": "1"
           },
-          "fastq_2": {
+          "barcode": {
             "required": "optional",
             "position_rule": "Column 3",
+            "expected_value": "blank",
+            "allowed_values": "",
+            "description": "qcat barcode for demultiplexing; blank for already demultiplexed FASTQ.",
+            "validation_hints": "Always blank here.",
+            "example": ""
+          },
+          "input_file": {
+            "required": "required",
+            "position_rule": "Column 4",
+            "expected_value": "path string",
+            "allowed_values": ".fastq.gz or .fq.gz",
+            "description": "The sample's basecalled Nanopore reads.",
+            "validation_hints": "Absolute Luria path from the sample's primary-data metadata.",
+            "example": "/net/bmc-pub10/data1/bmc/fastq/ont_wt1_pass.fastq.gz"
+          },
+          "fasta": {
+            "required": "required",
+            "position_rule": "Column 5",
             "expected_value": "path or blank",
-            "allowed_values": ".fastq.gz or .fq.gz, or blank",
-            "description": "Second read file. Nanopore output is single-file, so this is normally blank.",
-            "validation_hints": "Leave blank unless the cohort genuinely has paired files.",
+            "allowed_values": ".fasta, .fa, .fasta.gz or .fa.gz",
+            "description": "Genome or transcriptome FASTA to align to.",
+            "validation_hints": "Blank takes the cohort genome's file on Luria.",
+            "example": ""
+          },
+          "gtf": {
+            "required": "optional",
+            "position_rule": "Column 6",
+            "expected_value": "path or blank",
+            "allowed_values": ".gtf or .gtf.gz",
+            "description": "Annotation for transcript discovery and quantification.",
+            "validation_hints": "Blank takes the cohort genome's file on Luria.",
             "example": ""
           }
         }
@@ -147,16 +305,16 @@
   "report_writer_guidance": {
     "purpose": "Build an nf-core/nanoseq samplesheet from a resolved NExtSEEK D.SEQ cohort of Nanopore libraries.",
     "workflow_role": "Selected for Oxford Nanopore long-read cohorts.",
-    "output_expectation": "CSV with header sample,fastq_1,fastq_2.",
+    "output_expectation": "CSV with header group,replicate,barcode,input_file,fasta,gtf.",
     "population_priority": [
       "Confirm from platform/instrument metadata that these really are Nanopore reads before proceeding.",
-      "One row per D.SEQ leaf; sample = the UID; fastq_2 blank.",
+      "One row per D.SEQ leaf; group = the condition being compared, else the cohort label or UID; replicate from 1 within the group; barcode blank.",
       "Ask the user for protocol; do not infer it from the assay title."
     ],
     "final_checks": [
       "protocol was answered by the user.",
       "The cohort was verified as Nanopore, not assumed.",
-      "No reference flags were requested."
+      "No reference flags were requested; the reference is in the rows."
     ]
   }
 }

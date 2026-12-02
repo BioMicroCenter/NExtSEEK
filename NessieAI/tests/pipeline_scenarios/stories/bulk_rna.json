@@ -1370,6 +1370,149 @@
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
         "pipelines": "Names a housekeeping gene, but compares two groups (EGFP-positive against EGFP-negative, two libraries each, 240709KAM): a differential question, answered by differentialabundance on counts (not launchable here) or read from the existing A.GEX count tables. Ruled like expression-tumour-vs-normal on the same cohort and groups, where rnaseq, alone or with differentialabundance, is accepted. stableexpression ranks genes by constancy across all samples and tests no gene between groups, so naming it fails."
       }
+    },
+    {
+      "id": "nanoseq-plain",
+      "question": "Which transcripts, new isoforms included, does each of these cell lines express, and which genes differ between K562 and MCF7?",
+      "cohort": "test::ont_cdna",
+      "route": "nextseek_query",
+      "acceptable": [
+        [
+          "nanoseq"
+        ]
+      ],
+      "must_not": [
+        "rnaseq",
+        "rnasplice"
+      ],
+      "launch": {
+        "built": true,
+        "must_match": {
+          "protocol": "cDNA",
+          "skip_demultiplexing": true
+        }
+      },
+      "history": [],
+      "replies": [
+        "They are PCR-cDNA libraries, so the protocol is cDNA. Yes, build it.",
+        "They are PCR-cDNA libraries, so the protocol is cDNA. Yes, build it."
+      ],
+      "phrasing": "plain",
+      "why": {
+        "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
+        "pipelines": "The libraries are Oxford Nanopore PCR-cDNA (PromethION and GridION in the D.SEQ metadata), so nanoseq aligns them with minimap2's long-read spliced mode, finds and counts isoforms with bambu, and compares the two cell lines, two replicates each, with DESeq2 and DEXSeq. rnaseq and rnasplice are short-read Illumina pipelines and give wrong answers on Nanopore reads. The protocol is the user's answer."
+      },
+      "ruling": {
+        "state": "proposed",
+        "date": "2026-12-02",
+        "note": "Drafted when nanoseq became choosable (2026-12-02); awaits the owner's ruling, the test cohort's upload and a paid run."
+      }
+    },
+    {
+      "id": "nanoseq-named",
+      "question": "Run nf-core nanoseq on these Nanopore cDNA samples.",
+      "cohort": "test::ont_cdna",
+      "route": "nextseek_query",
+      "acceptable": [
+        [
+          "nanoseq"
+        ]
+      ],
+      "must_not": [
+        "rnaseq"
+      ],
+      "launch": {
+        "built": true,
+        "must_match": {
+          "protocol": "cDNA"
+        }
+      },
+      "history": [],
+      "replies": [
+        "They are PCR-cDNA libraries, so the protocol is cDNA. Yes, build it.",
+        "They are PCR-cDNA libraries, so the protocol is cDNA. Yes, build it."
+      ],
+      "phrasing": "named",
+      "why": {
+        "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
+        "pipelines": "The user names the pipeline, and the libraries are Oxford Nanopore cDNA, which nanoseq takes. The protocol is still asked: NExtSEEK does not record it reliably."
+      },
+      "ruling": {
+        "state": "proposed",
+        "date": "2026-12-02",
+        "note": "Drafted when nanoseq became choosable (2026-12-02); awaits the owner's ruling, the test cohort's upload and a paid run."
+      }
+    },
+    {
+      "id": "nanoseq-outcome",
+      "question": "I need isoform-level counts for these long-read libraries, with any new transcripts annotated.",
+      "cohort": "test::ont_cdna",
+      "route": "nextseek_query",
+      "acceptable": [
+        [
+          "nanoseq"
+        ]
+      ],
+      "must_not": [
+        "rnaseq",
+        "rnasplice"
+      ],
+      "launch": {
+        "built": true,
+        "must_match": {
+          "protocol": "cDNA"
+        }
+      },
+      "history": [],
+      "replies": [
+        "They are PCR-cDNA libraries, so the protocol is cDNA. Yes, build it.",
+        "They are PCR-cDNA libraries, so the protocol is cDNA. Yes, build it."
+      ],
+      "phrasing": "outcome",
+      "why": {
+        "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
+        "pipelines": "Isoform-level counts with novel transcripts are bambu's output in nanoseq, from Nanopore cDNA reads. rnaseq counts known genes from short reads, and rnasplice compares splicing of short reads between named groups."
+      },
+      "ruling": {
+        "state": "proposed",
+        "date": "2026-12-02",
+        "note": "Drafted when nanoseq became choosable (2026-12-02); awaits the owner's ruling, the test cohort's upload and a paid run."
+      }
+    },
+    {
+      "id": "ont-expression-lookalike",
+      "question": "How much of each gene is expressed in these samples?",
+      "cohort": "test::ont_cdna",
+      "route": "nextseek_query",
+      "acceptable": [
+        [
+          "nanoseq"
+        ]
+      ],
+      "must_not": [
+        "rnaseq"
+      ],
+      "launch": {
+        "built": true,
+        "must_match": {
+          "protocol": "cDNA"
+        }
+      },
+      "history": [],
+      "replies": [
+        "They are PCR-cDNA libraries, so the protocol is cDNA. Yes, build it.",
+        "They are PCR-cDNA libraries, so the protocol is cDNA. Yes, build it."
+      ],
+      "phrasing": "lookalike",
+      "why": {
+        "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
+        "pipelines": "Worded as an ordinary expression question, which on Illumina reads is rnaseq. These reads are Oxford Nanopore cDNA (the Sequencer field and the library protocol say so), so the platform decides: nanoseq counts genes and transcripts with bambu, and rnaseq's short-read aligners would give wrong counts."
+      },
+      "ruling": {
+        "state": "proposed",
+        "date": "2026-12-02",
+        "note": "Drafted when nanoseq became choosable (2026-12-02); awaits the owner's ruling, the test cohort's upload and a paid run."
+      }
     }
   ]
 }

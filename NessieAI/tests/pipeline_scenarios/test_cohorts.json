@@ -17,6 +17,8 @@
     "amplicon_16s": {"description": "16S rRNA V4 amplicon, mouse faeces, two diets, paired-end", "uids": []},
     "human_stool_metagenome": {"description": "Shotgun metagenomes of human stool, two time points, paired-end", "uids": []},
     "viral_amplicon": {"description": "Three SARS-CoV-2 positive nasopharyngeal swabs (patients, swab, viral RNA, library), ARTIC V3 tiled-amplicon libraries, Illumina paired-end (viralrecon's input)", "uids": []},
+    "ont_cdna": {"description": "Oxford Nanopore PCR-cDNA of two human cell lines (K562, MCF7), two replicates each", "uids": []},
+    "ont_dna": {"description": "Oxford Nanopore whole-genome DNA of two human donors", "uids": []},
     "ancient_dna": {"description": "Ancient human DNA from bone and tooth, half-UDG shotgun libraries", "uids": []},
     "rare_disease_trio": {"description": "Human rare-disease trio: affected child and unaffected parents, WGS, with sex, affected status and relationship", "uids": []},
     "sc_matrices": {"description": "Single-cell count matrices (A.SCXP, filtered and raw) already made by scrnaseq, two conditions", "uids": []},

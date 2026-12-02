@@ -89,7 +89,7 @@ def test_shipped_atlas_loads_clean(recwarn):
     assert set(out["pipelines"]) == {
         "rnaseq", "scrnaseq", "smrnaseq", "hlatyping", "rnafusion", "rnasplice",
         "rnavar", "riboseq", "denovotranscript", "differentialabundance", "rnadnavar",
-        "stableexpression", "scdownstream",
+        "stableexpression", "scdownstream", "nanoseq",
     }
     assert [str(w.message) for w in recwarn.list] == []
 
@@ -208,7 +208,7 @@ def test_a_single_file_load_fails_loudly_on_a_malformed_sibling(tmp_path, monkey
 
 NEW_CHOOSABLE = ("atacseq", "chipseq", "methylseq", "cutandrun", "rnavar", "riboseq", "denovotranscript",
                  "fastquorum", "variantbenchmarking", "oncoanalyser", "createpanelrefs", "tumourevo",
-                 "variantprioritization", "rnadnavar", "stableexpression", "mag", "ampliseq", "hic", "viralrecon")
+                 "variantprioritization", "rnadnavar", "stableexpression", "mag", "ampliseq", "hic", "viralrecon", "nanoseq")
 
 
 @pytest.mark.parametrize("key", NEW_CHOOSABLE)
@@ -236,6 +236,7 @@ def test_bisulfite_reads_are_kept_away_from_sarek_both_ways():
     ("oncoanalyser", "variantprioritization"), ("tumourevo", "variantprioritization"),
     ("createpanelrefs", "oncoanalyser"), ("mag", "ampliseq"), ("mag", "sarek"),
     ("viralrecon", "sarek"), ("viralrecon", "rnaseq"),
+    ("nanoseq", "rnaseq"), ("nanoseq", "sarek"),
 ])
 def test_the_new_pipelines_and_their_neighbours_point_at_each_other(key, neighbour):
     pipelines = load_atlas()["pipelines"]
@@ -448,6 +449,16 @@ def test_a_host_wgs_library_stays_with_sarek_and_a_metagenome_with_mag():
     pipelines = load_atlas()["pipelines"]
     assert pipelines["mag"]["versus"]["sarek"]["ask_user"]
     assert "never sarek" in pipelines["sarek"]["versus"]["mag"]["differs_by"]
+
+
+def test_nanoseq_is_told_apart_by_the_platform_with_a_question_both_ways():
+    """Nanopore and Illumina reads of one molecule feed different pipelines: the versus entries say
+    the platform decides and ask for it."""
+    pipelines = load_atlas()["pipelines"]
+    for a, b in (("nanoseq", "rnaseq"), ("rnaseq", "nanoseq"), ("nanoseq", "sarek"), ("sarek", "nanoseq")):
+        entry = pipelines[a]["versus"][b]
+        assert "Nanopore" in entry["differs_by"] and "Nanopore" in entry["ask_user"], (a, b)
+    assert "HUMAN ONLY" in pipelines["nanoseq"]["species_constraint"]
 
 
 # --- the third atlas file: pipelines that are neither host RNA nor host DNA ------------------

@@ -24,9 +24,10 @@ try:
 except Exception:  # pragma: no cover
     _yaml = None
 
-from .run_script import (luria_params_overrides, luria_resource_params, luria_run_genome,
-                         pipeline_catalog_key, render_run_script, render_luria_config,
-                         render_process_config, sanitize_job_name, validate_resources)
+from .run_script import (fill_samplesheet_refs, luria_params_overrides, luria_resource_params,
+                         luria_run_genome, pipeline_catalog_key, render_run_script,
+                         render_luria_config, render_process_config, sanitize_job_name,
+                         validate_resources)
 from .fetchngs_helpers import needs_fetch_accessions
 from .ssh import prepare_key, ssh_run, scp_file
 from .status_labels import STATUS_DIR, STATUS_README, launched_label
@@ -300,12 +301,20 @@ def _submit_one(entry, idx, parent, working, luria_env, resources, job_name, key
         params_yml = _build_params_yml(launch_params, overrides)
         params_tmp = _write_temp(params_yml, prefix="params_", suffix=".yml")
         tmp_files.append(params_tmp)
+        # A pipeline that takes its reference per row (nanoseq) gets the run genome's files written
+        # into the staged copy; the local sheet stays as built, and its cohort.json is read below.
+        sheet_text = Path(local_sheet).read_text(encoding="utf-8")
+        staged_text = fill_samplesheet_refs(sheet_text, pipeline, run_genome, refs_root)
+        staged_sheet = local_sheet
+        if staged_text != sheet_text:
+            staged_sheet = _write_temp(staged_text, prefix="samplesheet_", suffix=".csv")
+            tmp_files.append(staged_sheet)
 
         ssh_run(luria_env, f"mkdir -p {remote_run_dir}/{STATUS_DIR} {work_dir}", key_path=key_path)
         scp_file(luria_env, run_tmp, f"{remote_run_dir}/run.sh", key_path=key_path)
         scp_file(luria_env, cfg_tmp, f"{remote_run_dir}/luria.config", key_path=key_path)
         scp_file(luria_env, params_tmp, f"{remote_run_dir}/params.yml", key_path=key_path)
-        scp_file(luria_env, local_sheet, f"{remote_run_dir}/{sheet_name}", key_path=key_path)
+        scp_file(luria_env, staged_sheet, f"{remote_run_dir}/{sheet_name}", key_path=key_path)
         for remote_name, local_path in (extra_files or {}).items():
             scp_file(luria_env, local_path, f"{remote_run_dir}/{remote_name}", key_path=key_path)
         if needs_fetch:
