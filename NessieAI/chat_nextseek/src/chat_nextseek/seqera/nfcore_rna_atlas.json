@@ -16,7 +16,7 @@
     "rnaseq": {
       "revision": "3.28.0",
       "answers": "How much of each gene is expressed, per sample?",
-      "assumes_prep": "Bulk poly-A selected or ribo-depleted RNA library. One library per biological sample. Not a pool: when several samples were barcoded at reverse transcription and sequenced as one library (prime-seq, BRB-seq and similar), rnaseq counts the whole pool as one sample.",
+      "assumes_prep": "Bulk poly-A selected or ribo-depleted RNA library. One library per biological sample. Not a pool: when several samples were barcoded at reverse transcription and sequenced as one library (prime-seq, BRB-seq and similar), rnaseq counts the whole pool as one sample. A 3' tag library made one sample per library (QuantSeq FWD, TagSeq, a UMI 3' RNA-Seq kit) is rnaseq too, run with Salmon's length correction off and StringTie skipped: every rnaseq run settles 3' tag versus full length first (the params menu's must_choose on extra_salmon_quant_args, a lab rule from the KochInstitute-Bioinformatics nfcore-rnaseq-setup skill).",
       "input_you_must_have": "FASTQ, single- or paired-end.",
       "data_signals": {
         "library_strategy": [
@@ -31,7 +31,9 @@
           "SMARTer Stranded Total RNA",
           "poly-A selection",
           "rRNA depletion",
-          "Ribo-Zero"
+          "Ribo-Zero",
+          "QuantSeq 3' mRNA-Seq FWD (3' tag)",
+          "TagSeq (3' tag)"
         ]
       },
       "versus": {
@@ -74,10 +76,8 @@
           "differs_by": "methylseq measures cytosine methylation from bisulfite or enzymatically converted genomic DNA (LibraryStrategy Bisulfite-Seq), not expression; rnaseq on such reads, or methylseq on RNA reads, answers nothing."
         },
         "stableexpression": {
-          "stableexpression": {
-            "differs_by": "rnaseq produces each sample's gene counts from FASTQ. stableexpression ranks genes by how constant their expression is across many samples or datasets (candidate qPCR reference genes); it reads count tables or public datasets, and cannot be launched from here.",
-            "ask_user": "Do you want each gene's expression level in these samples, or a ranking of the genes whose expression stays the most constant across them (reference genes for qPCR)?"
-          }
+          "differs_by": "rnaseq produces each sample's gene counts from FASTQ. stableexpression ranks genes by how constant their expression is across many samples or datasets (candidate qPCR reference genes); it reads count tables or public datasets, and cannot be launched from here.",
+          "ask_user": "Do you want each gene's expression level in these samples, or a ranking of the genes whose expression stays the most constant across them (reference genes for qPCR)?"
         },
         "viralrecon": {
           "differs_by": "Same RNA can feed both. rnaseq measures the host's gene expression against the host genome. viralrecon ignores the host and reconstructs a virus from its reads: alignment to a viral reference, variants down to low frequencies, a consensus genome and its lineage. A tiled viral amplicon library (ARTIC and similar) is never rnaseq.",
@@ -414,10 +414,8 @@
           "ask_user": "When you compare the groups, do you want to know which genes changed in total, or which version of each gene was made?"
         },
         "stableexpression": {
-          "stableexpression": {
-            "differs_by": "differentialabundance finds the genes that change between groups. stableexpression finds the genes whose expression does not change across samples or conditions, ranked by a stability score.",
-            "ask_user": "Are you looking for genes that differ between your groups, or for genes that stay the same across all samples?"
-          }
+          "differs_by": "differentialabundance finds the genes that change between groups. stableexpression finds the genes whose expression does not change across samples or conditions, ranked by a stability score.",
+          "ask_user": "Are you looking for genes that differ between your groups, or for genes that stay the same across all samples?"
         }
       }
     },

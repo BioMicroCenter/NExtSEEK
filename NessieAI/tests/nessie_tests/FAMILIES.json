@@ -4479,10 +4479,10 @@
        "reachable_from_chat": "yes",
        "enum_count": 23,
        "enum_values": [
-        "rnaseq.aligner: star_salmon (default) | star_rsem | hisat2",
+        "rnaseq.aligner: star_salmon (default) | star_rsem | hisat2 | bowtie2_salmon",
         "rnaseq.pseudo_aligner: salmon (default) | kallisto | null",
-        "rnaseq.trimmer: trimgalore (default) | fastp",
-        "rnaseq bools: gencode(F), save_reference(T), save_trimmed(T), skip_trimming(F), remove_ribo_rna(F), with_umi(F), skip_markduplicates(F), skip_bigwig(F), skip_stringtie(F), skip_qualimap(F), skip_rseqc(F), skip_dupradar(F), skip_deseq2_qc(F)",
+        "rnaseq.trimmer: fastp (default) | trimgalore",
+        "rnaseq bools: gencode(F), save_reference(T), save_trimmed(T), skip_trimming(F), remove_ribo_rna(F), with_umi(F), skip_markduplicates(F), skip_bigwig(F), skip_stringtie(T), skip_qualimap(F), skip_rseqc(F), skip_dupradar(F), skip_deseq2_qc(F)",
         "rnaseq.multiqc_title: string",
         "rnaseq strandedness column values: auto | forward | reverse | unstranded",
         "rnaseq optional columns: seq_platform, seq_center, genome_bam, transcriptome_bam, percent_mapped",

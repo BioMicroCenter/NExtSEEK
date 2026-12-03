@@ -53,6 +53,8 @@ def _check(pipeline_key: str, menu: dict[str, Any]) -> None:
         if must is not None:
             if not (isinstance(must, dict) and str(must.get("why") or "").strip()):
                 raise ParamMenuError(f"{where}: must_choose needs a why")
+            if not isinstance(must.get("blank_is_a_choice", False), bool):
+                raise ParamMenuError(f"{where}: must_choose.blank_is_a_choice must be true or false")
             unknown = [p for p in must.get("unless_set") or [] if p not in params]
             if unknown:
                 raise ParamMenuError(f"{where}: must_choose.unless_set names params not in the menu: {unknown}")
@@ -64,11 +66,15 @@ def _check(pipeline_key: str, menu: dict[str, Any]) -> None:
 
 def unchosen(pipeline_key: str, params: dict[str, Any]) -> list[tuple[str, str]]:
     """The menu's must_choose parameters ``params`` leaves unset, with why each matters: a value
-    nobody chose (the default) would stop the run or silently change its result."""
+    nobody chose (the default) would stop the run or silently change its result. A parameter
+    whose must_choose sets ``blank_is_a_choice`` counts as chosen once it is sent at all, an
+    empty value included (rnaseq's extra_salmon_quant_args: empty is the full-length answer)."""
     out = []
     for name, spec in menu_params(pipeline_key).items():
         must = spec.get("must_choose")
-        if must is None or params.get(name) not in (None, ""):
+        if must is None:
+            continue
+        if (name in params) if must.get("blank_is_a_choice") else params.get(name) not in (None, ""):
             continue
         if any(params.get(other) not in (None, "") for other in must.get("unless_set") or []):
             continue

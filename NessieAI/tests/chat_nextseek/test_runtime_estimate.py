@@ -93,7 +93,7 @@ def test_configure_run_returns_the_estimate(monkeypatch, tmp_path):
         LURIA_ENV_COMPLETE = True
 
     state = {"artifacts": {"samplesheet": str(sheet), "base_dir": str(tmp_path)}, "bundle_key": "GRCh38",
-             "param_choice": {"pipeline_key": "rnaseq", "samplesheet": str(sheet), "ok": False}}
+             "param_choice": {"pipeline_key": "rnaseq", "samplesheet": str(sheet), "ok": False, "changes": {"extra_salmon_quant_args": {"value": "", "reason": "full-length library"}}}}
     out = json.loads(at.tool_configure_run(_Cfg(), state, {"pipeline_key": "rnaseq", "params": {}},
                                            str(tmp_path)))
     assert out["ok"] is True, out

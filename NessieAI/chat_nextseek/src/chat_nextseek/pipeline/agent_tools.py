@@ -1007,6 +1007,10 @@ def tool_configure_run(config: "ChatConfig", state: dict, tool_input: dict, log_
                 "sarek's save_output_as_bam stays off: reingest registers sarek's alignments as "
                 "CRAMs only, until the reingest map has a BAM rule. Leave it unset.")})
 
+    if pipeline_key == "rnaseq":
+        umi_errors = _rnaseq_paired_umi_errors(merged.get("with_umi"), _samplesheet_rows(state))
+        if umi_errors:
+            return json.dumps({"ok": False, "errors": umi_errors})
     if pipeline_key == "atacseq":
         control_errors = _atacseq_control_errors(merged.get("with_control"), _samplesheet_rows(state))
         if control_errors:
@@ -1735,6 +1739,20 @@ def _clear_launch(state: dict) -> None:
     (state.get("artifacts") or {}).pop("launch", None)
     state.pop("launch_plan", None)
     state.pop("launch_built_at_user_msgs", None)
+
+
+def _rnaseq_paired_umi_errors(with_umi: Any, rows: list[dict]) -> list[str]:
+    """with_umi refused for a samplesheet with a paired-end row. The lab's rnaseq setup handles
+    UMIs for single-end libraries only (param_menus/rnaseq.json, with_umi). A row still to be
+    fetched from SRA has no fastq_2 yet, so its layout is not known here and it is not refused."""
+    on = with_umi if isinstance(with_umi, bool) else str(with_umi or "").strip().lower() in {"true", "1", "yes"}
+    if not on:
+        return []
+    paired = [str(r.get("sample") or "?") for r in rows if str(r.get("fastq_2") or "").strip()]
+    if not paired:
+        return []
+    return [f"with_umi is for single-end libraries only, and {len(paired)} row(s) are paired-end "
+            f"({', '.join(paired[:3])}{', ...' if len(paired) > 3 else ''}). Leave with_umi off."]
 
 
 def _samplesheet_rows(state: dict) -> list[dict]:

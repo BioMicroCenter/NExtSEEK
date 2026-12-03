@@ -309,7 +309,7 @@ def _blank(v: Any) -> bool:
 def _cross_param_errors(params: dict[str, Any], pipeline_key: str) -> list[str]:
     if pipeline_key not in _CROSS_CHECKED_PIPELINES:
         return []
-    errors = _contaminant_screening_errors(params)
+    errors = _contaminant_screening_errors(params) + _lab_rule_errors(params)
     # main.nf:373-375
     if _on(params.get("use_rustqc")) and _on(params.get("skip_markduplicates")):
         errors.append("use_rustqc needs duplicate-marked BAMs: it cannot be combined with skip_markduplicates.")
@@ -328,6 +328,20 @@ def _cross_param_errors(params: dict[str, Any], pipeline_key: str) -> list[str]:
             and params.get("umitools_grouping_method") not in ("directional", "adjacency", "cluster")):
         errors.append(f"umitools_grouping_method {params.get('umitools_grouping_method')!r} is unsupported for "
                       "umicollapse; use cluster, adjacency or directional.")
+    return errors
+
+
+def _lab_rule_errors(params: dict[str, Any]) -> list[str]:
+    """Rules the lab's rnaseq setup holds to that nf-core itself does not stop on (the reasons are in
+    param_menus/rnaseq.json: aligner, pseudo_aligner, skip_stringtie)."""
+    errors = []
+    if params.get("aligner") == "hisat2" and not _blank(params.get("pseudo_aligner")):
+        errors.append("aligner hisat2 runs without a pseudo-aligner: leave pseudo_aligner unset or null. A HISAT2 "
+                      "run gives alignments only, no gene counts.")
+    if "--noLengthCorrection" in str(params.get("extra_salmon_quant_args") or "") \
+            and not _on(params.get("skip_stringtie")):
+        errors.append("a 3' tag library (extra_salmon_quant_args --noLengthCorrection) always skips StringTie: "
+                      "set skip_stringtie true. Assembling transcripts from 3' ends gives meaningless output.")
     return errors
 
 
@@ -410,6 +424,11 @@ def build_run_params(
     merged.update(ref_params)
     # agent overrides win
     merged.update(agent_params)
+    if (pipeline_key in _CROSS_CHECKED_PIPELINES and merged.get("aligner") == "hisat2"
+            and "pseudo_aligner" not in agent_params):
+        # Lab rule (param_menus/rnaseq.json, pseudo_aligner): a HISAT2 run skips the pseudo-aligner, so
+        # choosing hisat2 drops the curated salmon default. Sending one with hisat2 is still refused below.
+        merged["pseudo_aligner"] = None
     from .pipeline_checks import param_errors  # combinations a pipeline refuses only mid-run
     errors = _cross_param_errors(merged, pipeline_key) + param_errors(pipeline_key, merged)
     if errors:
