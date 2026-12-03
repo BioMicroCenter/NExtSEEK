@@ -2,7 +2,7 @@
   "report_type": "NFCORE_RNASEQ_SAMPLESHEET",
   "description": "nf-core/rnaseq samplesheet context JSON template aligned to the current nf-core/rnaseq usage documentation and example samplesheet. Designed for LLM-friendly parsing and direct creation of the final pipeline CSV.",
   "params": {
-    "aligner":           {"type": "enum", "allowed": ["star_salmon", "star_rsem", "hisat2"], "default": "star_salmon", "steerable": true, "help": "genome aligner + quantifier"},
+    "aligner":           {"type": "enum", "allowed": ["star_salmon", "star_rsem", "hisat2", "bowtie2_salmon"], "default": "star_salmon", "steerable": true, "help": "genome aligner + quantifier"},
     "pseudo_aligner":    {"type": "enum", "allowed": ["salmon", "kallisto", null], "default": "salmon", "steerable": true, "help": "transcriptome pseudo-aligner. Default salmon is an intentional curated default (matches the lab's standard rnaseq run); the upstream nf-core/rnaseq default is none (null)."},
     "gencode":           {"type": "bool", "default": false, "steerable": true, "help": "set true when the GTF is GENCODE-formatted"},
     "save_reference":    {"type": "bool", "default": true, "steerable": true, "help": "save built genome indices for reuse"},

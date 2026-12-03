@@ -15,7 +15,7 @@
     "{star_salmon,star_rsem,hisat2}/contaminants/kraken2/kraken_reports/*.kraken2.report.txt",
     "sortmerna/*.sortmerna.log",
     "trimgalore/*_trimming_report.txt",
-    "{star_salmon,salmon,star_rsem,kallisto}/*.merged.tx2gene.tsv"
+    "{star_salmon,salmon,star_rsem,kallisto,bowtie2_salmon}/*.merged.tx2gene.tsv"
   ],
   "inventory_globs": ["**/*.merged.gene_counts.tsv", "**/*.merged.gene_tpm.tsv", "**/*.merged.transcript_counts.tsv", "**/*.merged.transcript_tpm.tsv"],
 
@@ -36,7 +36,7 @@
                       "Aligner": "$params.aligner", "Genome": "$params.genome",
                       "Software": "$software_versions.star" } },
 
-    { "id": "gene_counts", "candidates": ["{star_salmon,star_rsem}/*.merged.gene_counts.tsv", "{salmon,kallisto}/*.merged.gene_counts.tsv"],
+    { "id": "gene_counts", "candidates": ["{star_salmon,star_rsem,bowtie2_salmon}/*.merged.gene_counts.tsv", "{salmon,kallisto}/*.merged.gene_counts.tsv"],
       "sample_type": "A.GEX", "assay": "Gene Expression Analysis", "cardinality": "per_run", "primary_data": true,
       "include_provenance": true,
       "attributes": { "Matrix": "gene_counts",

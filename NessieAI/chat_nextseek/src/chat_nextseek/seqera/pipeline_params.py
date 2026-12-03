@@ -291,21 +291,31 @@ def agent_param_names(pipeline_key: str) -> set[str]:
             | set(ctx.get("reference_resources") or []) | {"genome"})
 
 
-# nf-core/rnaseq 3.18.0 main.nf validateInputParameters stops at start for these UMI combinations (lines cited from the
-# 3.18.0 copy). Checked on the merged params, so a curated empty default counts as empty. Bool-typed params may arrive
-# as strings from the agent.
-_UMI_PIPELINES = {"rnaseq"}
+# nf-core/rnaseq 3.28.0 validateInputParameters stops at start for these combinations of parameters the agent can
+# send (lines cited from subworkflows/local/utils_nfcore_rnaseq_pipeline/main.nf at 3.28.0). Checked on the merged
+# params, so a curated empty default counts as empty. Bool-typed params may arrive as strings from the agent.
+# 3.18.0 also refused with_umi with aligner star_rsem; 3.23.0 made that combination work (nf-core/rnaseq PR #1707).
+_CROSS_CHECKED_PIPELINES = {"rnaseq"}
 
 
 def _on(v: Any) -> bool:
     return v if isinstance(v, bool) else str(v or "").strip().lower() in {"true", "1", "yes"}
 
 
+def _blank(v: Any) -> bool:
+    return not str(v or "").strip()
+
+
 def _cross_param_errors(params: dict[str, Any], pipeline_key: str) -> list[str]:
-    if pipeline_key not in _UMI_PIPELINES or not _on(params.get("with_umi")):
+    if pipeline_key not in _CROSS_CHECKED_PIPELINES:
         return []
-    errors = []
-    # main.nf:215-219
+    errors = _contaminant_screening_errors(params)
+    # main.nf:373-375
+    if _on(params.get("use_rustqc")) and _on(params.get("skip_markduplicates")):
+        errors.append("use_rustqc needs duplicate-marked BAMs: it cannot be combined with skip_markduplicates.")
+    if not _on(params.get("with_umi")):
+        return errors
+    # main.nf:377-381
     if (not _on(params.get("skip_umi_extract"))
             and not str(params.get("umitools_bc_pattern") or "").strip()
             and not str(params.get("umitools_bc_pattern2") or "").strip()):
@@ -313,15 +323,32 @@ def _cross_param_errors(params: dict[str, Any], pipeline_key: str) -> list[str]:
         hint = (" (or umitools_bc_pattern2 for a UMI in read 2)" if "umitools_bc_pattern2" in sendable else "") + \
             (" (or skip_umi_extract when the UMI is already in the read names)" if "skip_umi_extract" in sendable else "")
         errors.append("with_umi is set but umitools_bc_pattern is empty: UMI extraction needs a barcode pattern" + hint + ".")
-    # main.nf:221-223
+    # main.nf:383-385
     if (params.get("umi_dedup_tool") == "umicollapse"
             and params.get("umitools_grouping_method") not in ("directional", "adjacency", "cluster")):
         errors.append(f"umitools_grouping_method {params.get('umitools_grouping_method')!r} is unsupported for "
                       "umicollapse; use cluster, adjacency or directional.")
-    # main.nf:236-238 (only when alignment runs)
-    if params.get("aligner") == "star_rsem" and not _on(params.get("skip_alignment")):
-        errors.append("with_umi cannot be combined with aligner star_rsem (RSEM does not support UMI deduplication); "
-                      "use star_salmon.")
+    return errors
+
+
+def _contaminant_screening_errors(params: dict[str, Any]) -> list[str]:
+    tool = params.get("contaminant_screening")
+    if _blank(tool):
+        return []
+    errors = []
+    reads = params.get("contaminant_screening_input") or "unmapped"
+    # main.nf:437-445
+    if reads == "unmapped" and _on(params.get("skip_alignment")):
+        errors.append("contaminant_screening_input unmapped needs alignment: with skip_alignment, screen raw, "
+                      "trim_only or trimmed reads instead.")
+    elif reads == "unmapped" and params.get("aligner") not in (None, "star_salmon", "star_rsem", "hisat2"):
+        errors.append(f"contaminant_screening_input unmapped is not supported with aligner {params.get('aligner')!r}; "
+                      "screen raw, trim_only or trimmed reads instead.")
+    # main.nf:446-448
+    if reads == "trim_only" and _on(params.get("skip_trimming")):
+        errors.append("contaminant_screening_input trim_only needs trimming: with skip_trimming, use raw.")
+    # The database paths (kraken_db; sylph_db and sylph_taxonomy) are ask_only menu entries the user supplies,
+    # so they are not checked here.
     return errors
 
 

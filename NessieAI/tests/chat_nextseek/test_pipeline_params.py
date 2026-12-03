@@ -14,7 +14,7 @@ def _load(name):
 def test_rnaseq_has_curated_params_and_reference_resources():
     doc = _load("rnaseq")
     params = doc["params"]
-    assert params["aligner"]["allowed"] == ["star_salmon", "star_rsem", "hisat2"]
+    assert params["aligner"]["allowed"] == ["star_salmon", "star_rsem", "hisat2", "bowtie2_salmon"]
     assert params["aligner"]["default"] == "star_salmon"
     assert params["pseudo_aligner"]["default"] == "salmon"
     assert params["gencode"]["type"] == "bool"
@@ -555,13 +555,37 @@ def test_umi_refusal_names_only_params_the_agent_can_send(monkeypatch):
     assert "umitools_bc_pattern2" not in msg and "skip_umi_extract" not in msg
 
 
-def test_umi_with_star_rsem_is_refused():
+def test_umi_with_star_rsem_is_allowed_since_3_23():
     f = lambda p: pp._cross_param_errors({"umitools_bc_pattern": "NNNN", **p}, "rnaseq")
-    errs = f({"with_umi": True, "aligner": "star_rsem"})
-    assert len(errs) == 1 and "star_rsem" in errs[0]
+    assert f({"with_umi": True, "aligner": "star_rsem"}) == []
     assert f({"with_umi": True, "aligner": "star_salmon"}) == []
-    assert f({"with_umi": False, "aligner": "star_rsem"}) == []
-    assert f({"with_umi": True, "aligner": "star_rsem", "skip_alignment": True}) == []
+
+
+def test_rustqc_without_duplicate_marking_is_refused():
+    f = lambda p: pp._cross_param_errors(p, "rnaseq")
+    errs = f({"use_rustqc": "true", "skip_markduplicates": True})
+    assert len(errs) == 1 and "use_rustqc" in errs[0] and "skip_markduplicates" in errs[0]
+    assert f({"use_rustqc": True, "skip_markduplicates": False}) == []
+    assert f({"use_rustqc": False, "skip_markduplicates": True}) == []
+
+
+def test_read_set_rules_apply_only_when_screening_runs():
+    f = lambda p: pp._cross_param_errors(p, "rnaseq")
+    assert f({"contaminant_screening": None, "contaminant_screening_input": "trim_only", "skip_trimming": True}) == []
+    assert f({"contaminant_screening": "sylph", "skip_alignment": False}) == []
+
+
+def test_contaminant_screening_input_must_exist_in_the_run():
+    f = lambda p: pp._cross_param_errors({"contaminant_screening": "kraken2", **p}, "rnaseq")
+    errs = f({"skip_alignment": True})                       # unmapped is the default read set
+    assert len(errs) == 1 and "skip_alignment" in errs[0]
+    assert f({"skip_alignment": True, "contaminant_screening_input": "trimmed"}) == []
+    errs = f({"aligner": "bowtie2_salmon"})
+    assert len(errs) == 1 and "bowtie2_salmon" in errs[0]
+    assert f({"aligner": "hisat2", "contaminant_screening_input": "unmapped"}) == []
+    errs = f({"contaminant_screening_input": "trim_only", "skip_trimming": "true"})
+    assert len(errs) == 1 and "skip_trimming" in errs[0]
+    assert f({"contaminant_screening_input": "raw", "skip_trimming": True}) == []
 
 
 def test_umicollapse_with_unsupported_grouping_is_refused():

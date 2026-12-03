@@ -14,7 +14,7 @@
   },
   "pipelines": {
     "rnaseq": {
-      "revision": "3.18.0",
+      "revision": "3.28.0",
       "answers": "How much of each gene is expressed, per sample?",
       "assumes_prep": "Bulk poly-A selected or ribo-depleted RNA library. One library per biological sample. Not a pool: when several samples were barcoded at reverse transcription and sequenced as one library (prime-seq, BRB-seq and similar), rnaseq counts the whole pool as one sample.",
       "input_you_must_have": "FASTQ, single- or paired-end.",
