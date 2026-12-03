@@ -14,7 +14,7 @@ def _load(name):
 def test_rnaseq_has_curated_params_and_reference_resources():
     doc = _load("rnaseq")
     params = doc["params"]
-    assert params["aligner"]["allowed"] == ["star_salmon", "star_rsem", "hisat2"]
+    assert params["aligner"]["allowed"] == ["star_salmon", "star_rsem", "hisat2", "bowtie2_salmon"]
     assert params["aligner"]["default"] == "star_salmon"
     assert params["pseudo_aligner"]["default"] == "salmon"
     assert params["gencode"]["type"] == "bool"
@@ -138,9 +138,9 @@ def test_build_reference_params_configured_skips_gencode_for_pipeline_without_it
 
 def test_build_run_params_merges_defaults_bundle_and_overrides():
     merged, errors, status = pp.build_run_params(
-        "rnaseq", agent_params={"aligner": "hisat2"}, bundle_key="GRCm39")
+        "rnaseq", agent_params={"aligner": "star_rsem"}, bundle_key="GRCm39")
     assert errors == []
-    assert merged["aligner"] == "hisat2"
+    assert merged["aligner"] == "star_rsem"
     assert merged["pseudo_aligner"] == "salmon"
     assert merged["genome"] == "GRCm39"
     assert status == "local_luria"   # was igenomes_fallback before the local-ref bias
@@ -512,18 +512,26 @@ def test_every_curated_string_default_passes_when_the_agent_repeats_it():
 
 
 def test_with_umi_without_barcode_pattern_is_refused():
-    # the 29 Oct combination: separate UMI read, discard set, pattern left at its empty default
+    # the 29 Oct combination: with_umi on, pattern left at its empty default
     merged, errors, status = pp.build_run_params(
-        "rnaseq", agent_params={"with_umi": True, "umi_discard_read": 1}, bundle_key=None)
+        "rnaseq", agent_params={"with_umi": True}, bundle_key=None)
     assert merged == {} and status == "invalid"
     assert len(errors) == 1 and "umitools_bc_pattern" in errors[0]
 
 
 def test_with_umi_and_pattern_passes():
-    for extra in ({"umi_discard_read": 1}, {}):
-        merged, errors, _ = pp.build_run_params(
-            "rnaseq", agent_params={"with_umi": True, "umitools_bc_pattern": "NNNNNNNN", **extra}, bundle_key=None)
-        assert errors == [] and merged["umitools_bc_pattern"] == "NNNNNNNN"
+    merged, errors, _ = pp.build_run_params(
+        "rnaseq", agent_params={"with_umi": True, "umitools_bc_pattern": "NNNNNNNN"}, bundle_key=None)
+    assert errors == [] and merged["umitools_bc_pattern"] == "NNNNNNNN"
+
+
+def test_paired_end_umi_params_are_not_sendable():
+    """Lab rule: UMIs are handled for single-end libraries only, so the read-2 pattern and the
+    discard of a UMI-only read 1 (paired-end only) are not offered."""
+    for name in ("umi_discard_read", "umitools_bc_pattern2"):
+        assert name not in pp.agent_param_names("rnaseq")
+        _, errors, status = pp.build_run_params("rnaseq", {"with_umi": True, "umitools_bc_pattern": "NNNNNN", name: 1}, None)
+        assert status == "invalid" and any(name in e for e in errors)
 
 
 def test_umi_rule_skips_and_other_runs():
@@ -547,21 +555,74 @@ def test_umi_rule_reads_strings_whitespace_none_and_other_pipelines():
 def test_umi_refusal_names_only_params_the_agent_can_send(monkeypatch):
     msg = pp._cross_param_errors({"with_umi": True}, "rnaseq")[0]
     assert "umitools_bc_pattern" in msg and "skip_umi_extract" in msg
-    # rnaseq's parameter menu makes the read-2 pattern sendable, so the refusal names it...
-    assert "umitools_bc_pattern2" in pp.agent_param_names("rnaseq") and "umitools_bc_pattern2" in msg
-    # ...and a pipeline that cannot send it is never told to.
+    # The read-2 pattern is not sendable for rnaseq (single-end UMIs only), so the refusal never names it.
+    assert "umitools_bc_pattern2" not in pp.agent_param_names("rnaseq") and "umitools_bc_pattern2" not in msg
+    # Nor is skip_umi_extract named when it is not sendable.
     monkeypatch.setattr(pp, "agent_param_names", lambda key: {"with_umi", "umitools_bc_pattern"})
     msg = pp._cross_param_errors({"with_umi": True}, "rnaseq")[0]
     assert "umitools_bc_pattern2" not in msg and "skip_umi_extract" not in msg
 
 
-def test_umi_with_star_rsem_is_refused():
+def test_hisat2_runs_without_a_pseudo_aligner():
+    f = lambda p: pp._cross_param_errors(p, "rnaseq")
+    errs = f({"aligner": "hisat2", "pseudo_aligner": "salmon"})
+    assert len(errs) == 1 and "pseudo_aligner" in errs[0]
+    assert f({"aligner": "hisat2", "pseudo_aligner": None}) == []
+    assert f({"aligner": "star_salmon", "pseudo_aligner": "salmon"}) == []
+    merged, errors, _ = pp.build_run_params("rnaseq", {"aligner": "hisat2"}, None)   # drops the salmon default
+    assert errors == [] and merged["pseudo_aligner"] is None
+    _, errors, _ = pp.build_run_params("rnaseq", {"aligner": "hisat2", "pseudo_aligner": "salmon"}, None)
+    assert any("pseudo_aligner" in e for e in errors)
+    merged, errors, _ = pp.build_run_params("rnaseq", {"aligner": "hisat2", "pseudo_aligner": None}, None)
+    assert errors == [] and merged["pseudo_aligner"] is None
+
+
+def test_a_3prime_tag_library_always_skips_stringtie():
+    f = lambda p: pp._cross_param_errors(p, "rnaseq")
+    errs = f({"extra_salmon_quant_args": "--noLengthCorrection", "skip_stringtie": False})
+    assert len(errs) == 1 and "skip_stringtie" in errs[0]
+    assert f({"extra_salmon_quant_args": "--noLengthCorrection", "skip_stringtie": True}) == []
+    assert f({"extra_salmon_quant_args": "", "skip_stringtie": "false"}) == []
+    merged, errors, _ = pp.build_run_params("rnaseq", {"extra_salmon_quant_args": "--noLengthCorrection"}, None)
+    assert errors == [] and merged["skip_stringtie"] is True      # the curated default skips it
+
+
+def test_lab_rule_defaults():
+    merged, errors, _ = pp.build_run_params("rnaseq", {}, None)
+    assert errors == [] and merged["trimmer"] == "fastp" and merged["skip_stringtie"] is True
+
+
+def test_umi_with_star_rsem_is_allowed_since_3_23():
     f = lambda p: pp._cross_param_errors({"umitools_bc_pattern": "NNNN", **p}, "rnaseq")
-    errs = f({"with_umi": True, "aligner": "star_rsem"})
-    assert len(errs) == 1 and "star_rsem" in errs[0]
+    assert f({"with_umi": True, "aligner": "star_rsem"}) == []
     assert f({"with_umi": True, "aligner": "star_salmon"}) == []
-    assert f({"with_umi": False, "aligner": "star_rsem"}) == []
-    assert f({"with_umi": True, "aligner": "star_rsem", "skip_alignment": True}) == []
+
+
+def test_rustqc_without_duplicate_marking_is_refused():
+    f = lambda p: pp._cross_param_errors(p, "rnaseq")
+    errs = f({"use_rustqc": "true", "skip_markduplicates": True})
+    assert len(errs) == 1 and "use_rustqc" in errs[0] and "skip_markduplicates" in errs[0]
+    assert f({"use_rustqc": True, "skip_markduplicates": False}) == []
+    assert f({"use_rustqc": False, "skip_markduplicates": True}) == []
+
+
+def test_read_set_rules_apply_only_when_screening_runs():
+    f = lambda p: pp._cross_param_errors(p, "rnaseq")
+    assert f({"contaminant_screening": None, "contaminant_screening_input": "trim_only", "skip_trimming": True}) == []
+    assert f({"contaminant_screening": "sylph", "skip_alignment": False}) == []
+
+
+def test_contaminant_screening_input_must_exist_in_the_run():
+    f = lambda p: pp._cross_param_errors({"contaminant_screening": "kraken2", **p}, "rnaseq")
+    errs = f({"skip_alignment": True})                       # unmapped is the default read set
+    assert len(errs) == 1 and "skip_alignment" in errs[0]
+    assert f({"skip_alignment": True, "contaminant_screening_input": "trimmed"}) == []
+    errs = f({"aligner": "bowtie2_salmon"})
+    assert len(errs) == 1 and "bowtie2_salmon" in errs[0]
+    assert f({"aligner": "hisat2", "contaminant_screening_input": "unmapped"}) == []
+    errs = f({"contaminant_screening_input": "trim_only", "skip_trimming": "true"})
+    assert len(errs) == 1 and "skip_trimming" in errs[0]
+    assert f({"contaminant_screening_input": "raw", "skip_trimming": True}) == []
 
 
 def test_umicollapse_with_unsupported_grouping_is_refused():

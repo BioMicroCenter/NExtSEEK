@@ -412,7 +412,7 @@ def _rebuilt(state, tmp_path):
     sheet = tmp_path / "samplesheet.csv"
     sheet.write_text("sample,fastq_1,fastq_2,strandedness\n")
     state["artifacts"].update(samplesheet=str(sheet), base_dir=str(tmp_path))
-    state["param_choice"] = {"pipeline_key": "rnaseq", "samplesheet": str(sheet), "ok": False}
+    state["param_choice"] = {"pipeline_key": "rnaseq", "samplesheet": str(sheet), "ok": False, "changes": {"extra_salmon_quant_args": {"value": "", "reason": "full-length library"}}}
     built = json.loads(agent_tools.tool_configure_run(_PairingCfg(None), state, {"pipeline_key": "rnaseq"}, str(tmp_path)))
     assert built["ok"] is True, built
     state["messages"].append({"role": "user", "content": "submit"})

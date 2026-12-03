@@ -159,7 +159,7 @@ def test_build_run_params_refuses_a_mistyped_menu_only_parameter():
 
 def test_rendered_menu_carries_guidance_and_every_parameter():
     text = pm.render_menu("rnaseq")
-    assert text.startswith("## PARAMETER MENU: nf-core/rnaseq 3.18.0")
+    assert text.startswith("## PARAMETER MENU: nf-core/rnaseq 3.28.0")
     assert "ask_only" in text and "silent" in text
     for name in pm.menu_params("rnaseq"):
         assert f"\n{name}: " in text

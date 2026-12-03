@@ -22,10 +22,10 @@ def _write(tmp_path, payload):
 
 def test_loads_a_minimal_valid_atlas(tmp_path):
     payload = _atlas({
-        "rnaseq": {"revision": "3.18.0", "answers": "expression", "versus": {}},
+        "rnaseq": {"revision": "3.28.0", "answers": "expression", "versus": {}},
     })
     out = load_atlas(_write(tmp_path, payload))
-    assert out["pipelines"]["rnaseq"]["revision"] == "3.18.0"
+    assert out["pipelines"]["rnaseq"]["revision"] == "3.28.0"
     assert out["guidance"]["ties_are_acceptable"] is True
 
 
@@ -50,7 +50,7 @@ def test_raises_when_a_pipeline_entry_is_not_an_object(tmp_path):
 
 def test_raises_when_versus_names_an_unknown_pipeline(tmp_path):
     payload = _atlas({
-        "rnaseq": {"revision": "3.18.0", "answers": "expression",
+        "rnaseq": {"revision": "3.28.0", "answers": "expression",
                    "versus": {"nosuchthing": {"differs_by": "…"}}},
     })
     with pytest.raises(AtlasError, match="nosuchthing"):
@@ -65,7 +65,7 @@ def test_raises_when_an_entry_has_no_revision(tmp_path):
 
 def test_warns_but_loads_when_a_versus_pair_is_one_sided(tmp_path):
     payload = _atlas({
-        "rnaseq": {"revision": "3.18.0", "answers": "a",
+        "rnaseq": {"revision": "3.28.0", "answers": "a",
                    "versus": {"rnasplice": {"differs_by": "…"}}},
         "rnasplice": {"revision": "2.0.0", "answers": "b", "versus": {}},
     })
@@ -81,7 +81,7 @@ def test_warns_when_revision_disagrees_with_the_catalog(tmp_path):
     with warnings.catch_warnings(record=True) as caught:
         warnings.simplefilter("always")
         load_atlas(_write(tmp_path, payload))
-    assert any("3.18.0" in str(w.message) for w in caught)
+    assert any("3.28.0" in str(w.message) for w in caught)
 
 
 def test_shipped_atlas_loads_clean(recwarn):
@@ -478,7 +478,7 @@ def test_the_other_atlas_guidance_says_what_it_holds_and_reaches_the_merged_guid
 
 
 def test_a_file_allowed_to_be_empty_loads_and_adds_nothing(tmp_path, monkeypatch):
-    rna = _file(tmp_path, "rna.json", {"rnaseq": {"revision": "3.18.0", "versus": {}}})
+    rna = _file(tmp_path, "rna.json", {"rnaseq": {"revision": "3.28.0", "versus": {}}})
     other = _file(tmp_path, "other.json", {}, notes=("other note",))
     monkeypatch.setattr(nfcore_atlas, "ATLAS_PATHS", (rna, other))
     monkeypatch.setattr(nfcore_atlas, "ATLAS_PATHS_ALLOWED_EMPTY", frozenset({other}))

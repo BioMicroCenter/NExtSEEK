@@ -219,7 +219,8 @@ def test_a_value_the_agent_sends_wins_and_is_reported(tmp_path, digest, hermetic
 
 def test_open_questions_hold_configure_run_until_the_user_replies(tmp_path, digest, hermetic_schema):
     state = _state(tmp_path)
-    ask = {"changes": [], "asks": [{"param": "additional_fasta", "question": "Where is the ERCC FASTA?",
+    ask = {"changes": [{"param": "extra_salmon_quant_args", "value": "", "reason": "TruSeq Stranded mRNA, full length"}],
+           "asks": [{"param": "additional_fasta", "question": "Where is the ERCC FASTA?",
                                     "why": "ERCC spike-ins in the protocol"}]}
     out = json.loads(at.tool_choose_params(_Cfg(ask), state, {"question": "q"}))
     assert out["asks"] and "STOP" in out["message"]
@@ -263,7 +264,23 @@ def test_a_must_choose_param_left_unset_is_named():
     assert pm.unchosen("chipseq", {"read_length": 75}) == []
     assert pm.unchosen("chipseq", {"macs_gsize": 2.7e9}) == []          # the other way to a genome size
     assert [n for n, _ in pm.unchosen("scrnaseq", {})] == ["protocol"]   # 'auto' stops a simpleaf run
-    assert pm.unchosen("rnaseq", {}) == []
+    # Lab rule: every rnaseq run settles 3' tag versus full length, and the empty value is an answer.
+    assert [n for n, _ in pm.unchosen("rnaseq", {})] == ["extra_salmon_quant_args"]
+    assert pm.unchosen("rnaseq", {"extra_salmon_quant_args": ""}) == []
+    assert pm.unchosen("rnaseq", {"extra_salmon_quant_args": "--noLengthCorrection"}) == []
+
+
+def test_blank_is_a_choice_must_be_a_boolean(tmp_path, monkeypatch):
+    bad = {"params": {"x": {"type": "string", "risk": "silent", "does": "a flag", "default": "",
+                            "must_choose": {"why": "w", "blank_is_a_choice": "yes"}}}}
+    monkeypatch.setattr(pm, "MENU_DIR", tmp_path)
+    (tmp_path / "demo.json").write_text(json.dumps(bad))
+    pm.load_menu.cache_clear()
+    try:
+        with pytest.raises(pm.ParamMenuError, match="blank_is_a_choice"):
+            pm.load_menu("demo")
+    finally:
+        pm.load_menu.cache_clear()
 
 
 def test_a_must_choose_default_backed_by_evidence_counts_as_chosen():
@@ -320,3 +337,15 @@ def test_an_answer_the_agent_sent_is_kept_for_later_calls(tmp_path, hermetic_sch
         "pipeline_key": "chipseq", "params": {"narrow_peak": True}}, str(tmp_path)))
     assert again["ok"] is True, again
     assert again["resolved_params"]["read_length"] == 75 and again["resolved_params"]["narrow_peak"] is True
+
+
+def test_with_umi_is_refused_for_a_paired_end_samplesheet():
+    """Lab rule: UMIs are handled for single-end libraries only."""
+    pe = [{"sample": "A", "fastq_1": "/net/a_R1.fastq.gz", "fastq_2": "/net/a_R2.fastq.gz"}]
+    se = [{"sample": "B", "fastq_1": "/net/b.fastq.gz", "fastq_2": ""}]
+    errs = at._rnaseq_paired_umi_errors(True, pe + se)
+    assert len(errs) == 1 and "single-end" in errs[0] and "A" in errs[0]
+    assert at._rnaseq_paired_umi_errors("true", pe)
+    assert at._rnaseq_paired_umi_errors(True, se) == []
+    assert at._rnaseq_paired_umi_errors(False, pe) == []
+    assert at._rnaseq_paired_umi_errors(True, [{"sample": "SRR1", "fastq_1": "", "fastq_2": ""}]) == []

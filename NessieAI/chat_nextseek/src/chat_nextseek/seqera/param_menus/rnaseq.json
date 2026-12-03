@@ -1,51 +1,67 @@
 {
   "pipeline": "rnaseq",
-  "revision": "3.18.0",
-  "source": "nf-core/rnaseq 3.18.0 nextflow_schema.json and docs/usage.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "revision": "3.28.0",
+  "source": "nf-core/rnaseq 3.28.0 nextflow_schema.json and docs/usage.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's). Entries marked 'Lab rule' follow the KochInstitute-Bioinformatics nfcore-rnaseq-setup skill (github.com/KochInstitute-Bioinformatics/bioinformatics-claude-skills, nfcore-rnaseq-setup), which the lab adopted for rnaseq in 2026-12.",
   "guidance": [
     "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
     "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
     "risk 'silent' means a wrong value does not fail the run: it produces a confident wrong result. For these, when the evidence points both ways or is missing, ask instead of choosing.",
     "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
     "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
-    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them. *_args values take plain flags only (--flag, --flag value, name=value)."
+    "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them. *_args values take plain flags only (--flag, --flag value, name=value).",
+    "Lab rule: before anything else, decide whether the library reads only the 3' end of transcripts (a 3' tag or 3' DGE library) or full length. extra_salmon_quant_args records that answer, and a 3' tag library also always skips StringTie."
   ],
   "excluded": {
     "reference genome and index files (Nessie sets these from the samples' species)": [
       "genome", "fasta", "gtf", "gff", "gene_bed", "transcript_fasta", "splicesites", "star_index",
       "hisat2_index", "rsem_index", "salmon_index", "kallisto_index", "hisat2_build_memory", "gencode",
-      "igenomes_ignore", "igenomes_base", "star_ignore_sjdbgtf"
+      "igenomes_ignore", "igenomes_base", "star_ignore_sjdbgtf", "bowtie2_index"
+    ],
+    "prokaryotic mode (every reference Nessie stages on Luria is a eukaryotic genome with a GTF)": [
+      "prokaryotic", "gffread_transcript_fasta"
     ],
     "database and manifest files the pipeline ships or Nessie stages": [
-      "sortmerna_index", "bbsplit_index", "ribo_database_manifest"
+      "sortmerna_index", "bbsplit_index", "ribo_database_manifest", "bowtie2_rrna_index"
     ],
     "run plumbing the launcher owns": [
       "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
-      "monochrome_logs", "hook_url", "version", "publish_dir_mode", "validate_params",
+      "monochrome_logs", "version", "publish_dir_mode", "validate_params",
       "pipelines_testdata_base_path", "multiqc_config", "multiqc_logo", "multiqc_methods_description",
       "custom_config_version", "custom_config_base", "config_profile_name", "config_profile_description",
-      "config_profile_contact", "config_profile_url", "extra_fqlint_args"
+      "config_profile_contact", "config_profile_url", "extra_fqlint_args", "help", "help_full",
+      "show_hidden", "trace_report_suffix", "force_completion_email"
+    ],
+    "hardware and licensed accelerators a Luria job does not have (ARM, GPUs, Parabricks, Sentieon)": [
+      "arm", "gpu_container_options", "use_gpu_ribodetector", "use_parabricks_star", "use_sentieon_star"
+    ],
+    "per-sample output layout (reingest registers the merged count tables, which this turns off)": [
+      "skip_quantification_merge"
     ],
     "regex UMI extraction (its patterns carry characters the launcher refuses)": [
       "umitools_extract_method"
+    ],
+    "UMIs on paired-end data (Lab rule: UMIs are handled for single-end libraries only; a UMI in read 2 or a UMI-only read 1 exists only in paired-end data)": [
+      "umitools_bc_pattern2", "umi_discard_read"
     ]
   },
   "params": {
     "aligner": {
-      "type": "enum", "allowed": ["star_salmon", "star_rsem", "hisat2"], "default": "star_salmon", "risk": "silent",
-      "does": "Genome aligner and the quantifier run on its alignments.",
+      "type": "enum", "allowed": ["star_salmon", "star_rsem", "hisat2", "bowtie2_salmon"], "default": "star_salmon", "risk": "silent",
+      "does": "Aligner and the quantifier run on its alignments. star_salmon and star_rsem align to the genome. hisat2 aligns to the genome and counts nothing. bowtie2_salmon aligns to the transcriptome (spliced transcript sequences, so no splice-aware aligner is needed) and quantifies with Salmon: it uses less memory than STAR, but writes no genome BAM.",
       "change_when": [
-        {"value": "star_rsem", "when": "The user asks for RSEM output, or the counts must match an earlier RSEM-quantified dataset.", "evidence": "the question"},
-        {"value": "hisat2", "when": "The user wants HISAT2 alignments for a downstream tool. hisat2 gives NO gene or transcript counts in this pipeline, so never choose it for an expression question.", "evidence": "the question"}
+        {"value": "star_rsem", "when": "The user asks for RSEM output (ENCODE-compatible), or the counts must match an earlier RSEM-quantified dataset.", "evidence": "the question"},
+        {"value": "hisat2", "when": "The user wants HISAT2 alignments for a downstream tool, or a lower-memory genome alignment. Lab rule: a HISAT2 run has no pseudo-aligner (choosing hisat2 drops it), so it returns NO gene or transcript counts; never choose it for an expression question.", "evidence": "the question"},
+        {"value": "bowtie2_salmon", "when": "Lab rule: offered as the lower-memory alternative to STAR, for any organism (and nf-core's default for prokaryotes). With no genome BAM there is no genome-alignment QC (RSeQC, Qualimap, dupRadar, Preseq), no bigWigs, no StringTie, no genome-alignment record in reingest, and contaminant screening cannot use unmapped reads.", "evidence": "the question, or a memory limit the user names"}
       ],
-      "keep_default_when": "Almost always: STAR plus Salmon is nf-core's recommended route. star_rsem cannot be combined with UMIs."
+      "keep_default_when": "Almost always: STAR plus Salmon is nf-core's recommended route."
     },
     "pseudo_aligner": {
       "type": "enum", "allowed": ["salmon", "kallisto", null], "default": "salmon", "upstream_default": null, "risk": "output",
       "does": "Pseudo-aligner run beside the genome alignment, giving a second set of transcript counts.",
       "change_when": [
         {"value": "kallisto", "when": "The user asks for kallisto, or the counts must match an earlier kallisto dataset.", "evidence": "the question"},
-        {"value": null, "when": "The user wants only the genome-alignment counts.", "evidence": "the question"}
+        {"value": null, "when": "The user wants only the genome-alignment counts.", "evidence": "the question"},
+        {"value": null, "when": "Lab rule: aligner is hisat2. The pseudo-aligner step is skipped for a HISAT2 run: choosing hisat2 drops it, and configure_run refuses hisat2 sent with one.", "evidence": "aligner"}
       ]
     },
     "pseudo_aligner_kmer_size": {
@@ -78,7 +94,7 @@
     },
     "min_mapped_reads": {
       "type": "number", "default": 5, "risk": "silent",
-      "does": "Samples with a lower percentage of uniquely mapped reads are dropped from later steps.",
+      "does": "Samples with a lower percentage of uniquely mapped reads are dropped from later steps, including the aligner's merged count tables (pseudo_aligner still counts them).",
       "change_when": [
         {"value": 1, "when": "Low mapping is expected and the samples should still be counted: degraded or FFPE material, a xenograft whose reads are mostly host, or a species mapped to a related reference.", "evidence": "sample source or preservation (FFPE), xenograft or PDX in the metadata, species versus reference"}
       ]
@@ -90,28 +106,44 @@
         {"value": 1000, "when": "The libraries are deliberately shallow (a pilot, low-input or a sequencing test) and the user wants every sample kept.", "evidence": "read counts or the protocol's sequencing depth"}
       ]
     },
-    "trimmer": {
-      "type": "enum", "allowed": ["trimgalore", "fastp"], "default": "trimgalore", "risk": "silent",
-      "does": "Adapter and quality trimmer.",
+    "fail_on_low_trimmed_reads": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Fails the run when a sample has fewer reads after trimming than min_trimmed_reads, instead of dropping that sample and finishing the rest.",
       "change_when": [
-        {"value": "fastp", "when": "The run came off a two-colour instrument (NovaSeq, NextSeq, NovaSeq X): fastp trims the poly-G tails these leave by default.", "evidence": "instrument model in the metadata"},
-        {"value": "fastp", "when": "The user asks for fastp.", "evidence": "the question"}
+        {"value": true, "when": "The user wants the run to stop rather than come back with a sample missing.", "evidence": "the question"}
       ]
+    },
+    "fail_on_low_mapped_reads": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "Fails the run when a sample maps below min_mapped_reads, instead of dropping that sample and finishing the rest.",
+      "change_when": [
+        {"value": true, "when": "The user wants the run to stop rather than come back with a sample missing.", "evidence": "the question"}
+      ]
+    },
+    "trimmer": {
+      "type": "enum", "allowed": ["trimgalore", "fastp"], "default": "fastp", "upstream_default": "trimgalore", "risk": "silent",
+      "does": "Adapter and quality trimmer. Lab rule: fastp, faster and modern, and it trims the poly-G tails two-colour instruments (NovaSeq, NextSeq) leave.",
+      "change_when": [
+        {"value": "trimgalore", "when": "The user asks for Trim Galore, or the trimming must match an earlier Trim Galore run.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Almost always. Clips and other extra trimming flags then go in extra_fastp_args, not extra_trimgalore_args."
     },
     "extra_trimgalore_args": {
       "type": "string", "default": null, "risk": "silent",
-      "does": "Extra flags for Trim Galore.",
+      "does": "Extra flags for Trim Galore (trimmer trimgalore only; ignored under the fastp default).",
       "change_when": [
-        {"value": "--clip_r2 3", "when": "The kit adds bases to the start of read 2 that must be clipped, for example Takara SMARTer Stranded Total RNA-Seq Pico v2 (first 3 nt of read 2).", "evidence": "kit name in the protocol or ExpressionKit"},
-        {"value": "--clip_r1 4", "when": "A string UMI pattern takes the UMI off read 1 but a spacer follows it (QuantSeq with the UMI Second Strand module: 6 nt UMI then a 4 nt spacer).", "evidence": "the protocol's read structure"},
-        {"value": "--nextseq 20", "when": "Two-colour instrument data and the trimmer stays trimgalore.", "evidence": "instrument model in the metadata"}
+        {"value": "--clip_r2 3", "when": "trimmer is trimgalore and the kit adds bases to the start of read 2 that must be clipped, for example Takara SMARTer Stranded Total RNA-Seq Pico v2 (first 3 nt of read 2).", "evidence": "kit name in the protocol or ExpressionKit"},
+        {"value": "--clip_r1 4", "when": "trimmer is trimgalore and a string UMI pattern takes the UMI off read 1 but a spacer follows it (QuantSeq with the UMI Second Strand module: 6 nt UMI then a 4 nt spacer). UMI extraction runs before trimming, so the clip removes the spacer.", "evidence": "the protocol's read structure"},
+        {"value": "--nextseq 20", "when": "Two-colour instrument data and the trimmer is trimgalore.", "evidence": "instrument model in the metadata"}
       ]
     },
     "extra_fastp_args": {
       "type": "string", "default": null, "risk": "silent",
-      "does": "Extra flags for fastp.",
+      "does": "Extra flags for fastp (the default trimmer).",
       "change_when": [
-        {"value": "--trim_poly_x", "when": "3' tag libraries whose reads run into the poly(A) tail, when fastp is the trimmer.", "evidence": "a 3' DGE kit in the protocol"}
+        {"value": "--trim_poly_x", "when": "3' tag libraries whose reads run into the poly(A) tail.", "evidence": "a 3' DGE kit in the protocol"},
+        {"value": "--trim_front1 4", "when": "A string UMI pattern takes the UMI off read 1 but a spacer follows it (QuantSeq with the UMI Second Strand module: 6 nt UMI then a 4 nt spacer). nf-core's own recipe discards the spacer with a regex pattern the launcher refuses; UMI extraction runs before trimming, so this clip removes it instead. Combine with --trim_poly_x as one value when both apply.", "evidence": "the protocol's read structure"},
+        {"value": "--trim_front2 3", "when": "The kit adds bases to the start of read 2 that must be clipped, for example Takara SMARTer Stranded Total RNA-Seq Pico v2 (first 3 nt of read 2).", "evidence": "kit name in the protocol or ExpressionKit"}
       ]
     },
     "skip_trimming": {
@@ -123,10 +155,18 @@
     },
     "remove_ribo_rna": {
       "type": "boolean", "default": false, "risk": "silent",
-      "does": "Removes rRNA reads with SortMeRNA before alignment, and reports the rRNA fraction.",
+      "does": "Removes rRNA reads before alignment (with the tool ribo_removal_tool names), and reports the rRNA fraction.",
       "change_when": [
         {"value": true, "when": "Total RNA without effective rRNA depletion or poly(A) selection, a depletion the protocol says was partial, or bacterial RNA-seq.", "evidence": "LibrarySelection, the protocol's depletion or selection step, the species"}
       ]
+    },
+    "ribo_removal_tool": {
+      "type": "enum", "allowed": ["sortmerna", "ribodetector", "bowtie2"], "default": "sortmerna", "risk": "silent",
+      "does": "Tool remove_ribo_rna uses: SortMeRNA against its shipped rRNA databases, Bowtie2 against the same databases, or RiboDetector, a model that needs no rRNA reference.",
+      "change_when": [
+        {"value": "ribodetector", "when": "remove_ribo_rna is on and the species' rRNA is poorly represented in the standard databases (SILVA, Rfam).", "evidence": "the species"}
+      ],
+      "keep_default_when": "Only matters when remove_ribo_rna is on."
     },
     "save_non_ribo_reads": {
       "type": "boolean", "default": false, "risk": "output",
@@ -167,29 +207,16 @@
       "type": "boolean", "default": false, "risk": "silent",
       "does": "Deduplicates reads by UMI instead of position.",
       "change_when": [
-        {"value": true, "when": "The protocol says the library carries UMIs. Also set how they are carried: umitools_bc_pattern (UMI in read 1), umitools_bc_pattern2 (UMI in read 2), or skip_umi_extract with umitools_umi_separator (UMI already in the read names). If the protocol says UMI but not where or how long, ask.", "evidence": "UMI in the protocol or the kit name"}
+        {"value": true, "when": "The protocol says a single-end library carries UMIs. Also set how they are carried: umitools_bc_pattern (UMI inline at the start of the read), or skip_umi_extract with umitools_umi_separator (UMI already in the read names). If the protocol says UMI but not where or how long, ask.", "evidence": "UMI in the protocol or the kit name, and a single-end read layout"}
       ],
+      "keep_default_when": "Lab rule: always on paired-end data, UMI or not. UMIs are handled for single-end libraries only (configure_run refuses with_umi when a samplesheet row is paired-end); a paired-end UMI kit is counted without UMI deduplication.",
       "requires": "skip_markduplicates true when on"
     },
     "umitools_bc_pattern": {
       "type": "string", "default": "", "risk": "fails",
       "does": "UMI pattern for read 1 in umi_tools string form: N marks a UMI base.",
       "change_when": [
-        {"value": "NNNNNN", "when": "with_umi is on and the UMI is the first bases of read 1; one N per UMI base (QuantSeq UMI module: 6). A separate UMI-only read: N for its whole length, with umi_discard_read 1.", "evidence": "the protocol's read structure"}
-      ]
-    },
-    "umitools_bc_pattern2": {
-      "type": "string", "default": null, "risk": "fails",
-      "does": "UMI pattern for read 2, string form.",
-      "change_when": [
-        {"value": "NNNNNNNN", "when": "The UMI is at the start of read 2 (Takara SMARTer Stranded Total RNA-Seq v3: 8 nt UMI then a 6 nt spacer, so also clip read 2 by 6 with extra_trimgalore_args --clip_r2 6).", "evidence": "the protocol's read structure"}
-      ]
-    },
-    "umi_discard_read": {
-      "type": "enum", "allowed": [null, 1, 2], "default": null, "risk": "silent",
-      "does": "Drops read 1 or read 2 after its UMI is extracted.",
-      "change_when": [
-        {"value": 1, "when": "Paired-end data whose read 1 is UMI-only. Never on single-end data: it would drop the only read.", "evidence": "the protocol's read structure and the read layout"}
+        {"value": "NNNNNN", "when": "with_umi is on and the UMI is the first bases of the read; one N per UMI base (QuantSeq UMI Second Strand module: 6, followed by a 4 nt spacer that extra_fastp_args --trim_front1 4 removes).", "evidence": "the protocol's read structure"}
       ]
     },
     "skip_umi_extract": {
@@ -227,6 +254,13 @@
         {"value": true, "when": "with_umi is on and the user wants duplication statistics.", "evidence": "the question"}
       ]
     },
+    "umitools_dedup_primary_only": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Keeps only primary alignments before umi_tools dedup, so its statistics count each read once.",
+      "change_when": [
+        {"value": true, "when": "with_umi is on with umi_dedup_tool umitools, and the user wants the deduplication statistics to line up with the read counts at each earlier step.", "evidence": "the question"}
+      ]
+    },
     "save_umi_intermeds": {
       "type": "boolean", "default": false, "risk": "output",
       "does": "Keeps the intermediate FASTQ and BAM files from UMI processing.",
@@ -238,9 +272,11 @@
       "type": "string", "default": "", "risk": "silent",
       "does": "Extra flags for Salmon quant (both the alignment-based and the pseudo-aligner run).",
       "change_when": [
-        {"value": "--noLengthCorrection", "when": "3' tag-counting libraries (QuantSeq FWD, BRB-seq, MARS-seq, TagSeq, other 3' DGE kits): only the 3' end is read, so correcting for transcript length biases every gene by its length.", "evidence": "the kit or method in the protocol, ExpressionKit, LibrarySelection"},
+        {"value": "--noLengthCorrection", "when": "3' tag-counting libraries (QuantSeq FWD, BRB-seq, MARS-seq, TagSeq, other 3' DGE kits): only the 3' end is read, so correcting for transcript length biases every gene by its length. Also set skip_stringtie true (it is the default).", "evidence": "the kit or method in the protocol, ExpressionKit or LibrarySelection; Lab rule signals: a kit word in the FASTQ file names (quantseq, lexogen, brbseq, brb-seq, marsseq, mars-seq, 3dge, 3prime, dprime, umi) is strong, a single-end read length (F_bp) of 20 bp or less is strong and 20-50 bp mild, while longer reads rule nothing out (QuantSeq runs at 76-100 bp). A poly-T run at the start of many reads (30% or more starting TTTT) is strong too, but Nessie cannot read the FASTQ: a user who reports it counts."},
+        {"value": "", "when": "A full-length library: the protocol names a full-length kit (TruSeq Stranded mRNA, NEBNext Ultra II Directional, SMARTer Stranded Total RNA, Ribo-Zero, poly(A) selection) and nothing above points to a 3' tag library. Send the empty value with that reason: it is the answer that this is standard RNA-seq.", "evidence": "the kit or method in the protocol"},
         {"value": "--seqBias --gcBias", "when": "Full-length libraries and a question about transcripts or isoforms: the bias models sharpen transcript-level estimates. Never with a 3' tag library.", "evidence": "the question, and a full-length protocol"}
-      ]
+      ],
+      "must_choose": {"unless_set": [], "blank_is_a_choice": true, "why": "Lab rule: every rnaseq run settles whether the library is a 3' tag library (QuantSeq, BRB-seq, MARS-seq and similar) or full-length standard RNA-seq. Salmon's length correction is right for one and wrong for the other, and the wrong choice biases every gene without failing the run. When the protocol, file names and read length do not settle it, ask: is this standard RNA-seq, or a 3' DGE library?"}
     },
     "extra_star_align_args": {
       "type": "string", "default": null, "risk": "silent",
@@ -255,6 +291,23 @@
       "change_when": [
         {"value": "--rf-stranded", "when": "Only when kallisto runs and the protocol's strandedness cannot be expressed in the samplesheet.", "evidence": "the protocol's library orientation"}
       ]
+    },
+    "extra_salmon_index_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for building the Salmon index. By default Salmon keeps one of each set of transcripts with identical sequence.",
+      "change_when": [
+        {"value": "--keepDuplicates", "when": "The user needs counts for every transcript id, including ones whose sequence another transcript duplicates.", "evidence": "the question"}
+      ]
+    },
+    "extra_hisat2_align_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for HISAT2 alignment (aligner hisat2 only).",
+      "change_when": []
+    },
+    "extra_bowtie2_align_args": {
+      "type": "string", "default": null, "risk": "silent",
+      "does": "Extra flags for Bowtie2 alignment (aligner bowtie2_salmon only).",
+      "change_when": []
     },
     "kallisto_quant_fraglen": {
       "type": "integer", "default": 200, "risk": "silent",
@@ -284,6 +337,13 @@
         {"value": 0.15, "when": "As for stranded_threshold, for an unstranded protocol.", "evidence": "the question"}
       ]
     },
+    "fail_on_undetermined_strandedness": {
+      "type": "boolean", "default": false, "risk": "fails",
+      "does": "With strandedness auto: fails the run for a sample whose strandedness Salmon cannot call, instead of counting it as unstranded.",
+      "change_when": [
+        {"value": true, "when": "The protocol is stranded and the user wants the run to stop rather than count an uncalled sample as unstranded.", "evidence": "the protocol's library orientation and the question"}
+      ]
+    },
     "stringtie_ignore_gtf": {
       "type": "boolean", "default": false, "risk": "output",
       "does": "Runs StringTie as de novo, reference-guided assembly instead of restricting it to annotated transcripts.",
@@ -303,6 +363,13 @@
       "does": "Sequencing centre written into the BAM read groups.",
       "change_when": [
         {"value": "MIT BioMicro Center", "when": "The metadata names the sequencing centre. Use its name as recorded, without quotes or brackets.", "evidence": "sequencing centre in the metadata"}
+      ]
+    },
+    "seq_platform": {
+      "type": "string", "default": null, "risk": "output",
+      "does": "Sequencing platform written into the BAM read groups (the PL tag).",
+      "change_when": [
+        {"value": "ILLUMINA", "when": "The metadata names the instrument or platform.", "evidence": "instrument or platform in the metadata"}
       ]
     },
     "gtf_extra_attributes": {
@@ -362,18 +429,41 @@
       ]
     },
     "contaminant_screening": {
-      "type": "enum", "allowed": [null, "kraken2", "kraken2_bracken"], "default": null, "risk": "output",
-      "does": "Screens unaligned reads for other species with Kraken2 (Bracken refines the abundances). Needs kraken_db from the user.",
+      "type": "enum", "allowed": [null, "kraken2", "kraken2_bracken", "sylph"], "default": null, "risk": "output",
+      "does": "Screens reads (the set contaminant_screening_input names) for other species with Kraken2 (Bracken refines the abundances) or Sylph. Kraken2 needs kraken_db from the user; Sylph needs sylph_db and sylph_taxonomy.",
       "change_when": [
         {"value": "kraken2_bracken", "when": "The question is about contamination or microbes in the samples, or low mapping is expected from an unknown source.", "evidence": "the question"}
       ],
-      "requires": "kraken_db"
+      "requires": "kraken_db for kraken2 and kraken2_bracken; sylph_db and sylph_taxonomy for sylph"
+    },
+    "contaminant_screening_input": {
+      "type": "enum", "allowed": ["unmapped", "trimmed", "trim_only", "raw"], "default": "unmapped", "risk": "output",
+      "does": "Which reads contaminant_screening looks at: those the aligner left unmapped, the trimmed reads after BBSplit and rRNA removal, the trimmed reads before them, or the raw reads.",
+      "change_when": [
+        {"value": "trim_only", "when": "skip_bbsplit is off, so BBSplit would remove the expected second organism before screening could see it.", "evidence": "as for skip_bbsplit"},
+        {"value": "trimmed", "when": "skip_alignment is on: unmapped needs alignment.", "evidence": "skip_alignment"}
+      ],
+      "keep_default_when": "Only matters when contaminant_screening is on."
     },
     "kraken_db": {
       "type": "path", "ask_only": true, "default": null, "risk": "fails",
       "does": "Kraken2 database for contaminant screening; it must include the host genome.",
       "change_when": [
-        {"value": "ask", "when": "contaminant_screening is turned on: ask the user for the database path on Luria.", "evidence": "as for contaminant_screening"}
+        {"value": "ask", "when": "contaminant_screening is kraken2 or kraken2_bracken: ask the user for the database path on Luria.", "evidence": "as for contaminant_screening"}
+      ]
+    },
+    "sylph_db": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Sylph database or databases (comma-separated) for contaminant screening.",
+      "change_when": [
+        {"value": "ask", "when": "contaminant_screening is sylph: ask the user for the database paths on Luria.", "evidence": "as for contaminant_screening"}
+      ]
+    },
+    "sylph_taxonomy": {
+      "type": "path", "ask_only": true, "default": null, "risk": "fails",
+      "does": "Taxonomy file or files (comma-separated, one per sylph_db) Sylph reports species names from.",
+      "change_when": [
+        {"value": "ask", "when": "contaminant_screening is sylph: ask the user for the taxonomy paths on Luria.", "evidence": "as for contaminant_screening"}
       ]
     },
     "bracken_precision": {
@@ -450,10 +540,10 @@
       ]
     },
     "skip_stringtie": {
-      "type": "boolean", "default": false, "risk": "output",
-      "does": "Skips StringTie transcript assembly.",
+      "type": "boolean", "default": true, "upstream_default": false, "risk": "output",
+      "does": "Skips StringTie transcript assembly. Lab rule: skipped by default, since gene-level quantification does not use it and reingest does not read it.",
       "change_when": [
-        {"value": true, "when": "The user does not want StringTie output.", "evidence": "the question"}
+        {"value": false, "when": "The user wants StringTie's assembled transcripts, for a full-length library. Never for a 3' tag library: assembling transcripts from 3' ends gives meaningless output, and configure_run refuses it with --noLengthCorrection.", "evidence": "the question, and a full-length protocol"}
       ]
     },
     "skip_fastqc": {
@@ -516,6 +606,12 @@
       "change_when": [
         {"value": true, "when": "The user explicitly wants counts only, without QC.", "evidence": "the question"}
       ]
+    },
+    "use_rustqc": {
+      "type": "boolean", "default": false, "risk": "output",
+      "does": "Experimental: RustQC replaces dupRadar, the featureCounts biotype QC, RSeQC, Preseq, Qualimap and samtools stats. Its reports land under <aligner>/rustqc/, where reingest does not read QC from.",
+      "change_when": [],
+      "keep_default_when": "Always, unless the user asks for RustQC by name. Needs skip_markduplicates false."
     },
     "multiqc_title": {
       "type": "string", "default": null, "risk": "output",

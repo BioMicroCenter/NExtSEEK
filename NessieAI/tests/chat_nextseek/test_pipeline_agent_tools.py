@@ -295,8 +295,9 @@ def test_configure_run_requires_samplesheet_first():
 
 
 def _chosen_nothing(sheet) -> dict:
-    """choose_params ran for this samplesheet and chose nothing (rnaseq's configure_run needs it first)."""
-    return {"pipeline_key": "rnaseq", "samplesheet": str(sheet), "ok": False}
+    """choose_params ran for this samplesheet and changed nothing (rnaseq's configure_run needs it first). It
+    still answers the one must_choose question, 3' tag or full length, with the full-length answer."""
+    return {"pipeline_key": "rnaseq", "samplesheet": str(sheet), "ok": False, "changes": {"extra_salmon_quant_args": {"value": "", "reason": "full-length library"}}}
 
 
 def test_configure_run_rejects_bad_param():

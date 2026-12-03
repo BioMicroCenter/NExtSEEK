@@ -30,7 +30,7 @@ from typing import Any
 NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     "rnaseq": {
         "repo": "https://github.com/nf-core/rnaseq",
-        "default_revision": "3.18.0",
+        "default_revision": "3.28.0",
         "description": "Bulk RNA-seq quantification + QC (STAR/Salmon).",
         "common_assays": ["RNA-seq", "bulk RNA", "RNA Sample", "D.SEQ"],
         "default_genome": "GRCh38",

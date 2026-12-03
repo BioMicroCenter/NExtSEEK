@@ -174,12 +174,12 @@ def test_resolve_injects_protocol_text_when_an_entry_needs_it(monkeypatch):
     assert "protocol_text_status" in out
 
 
-def test_prompt_warns_that_umi_discard_read_is_paired_end_only():
-    """umi_discard_read on single-end data discards the only read — the agent must be told."""
+def test_prompt_says_umis_are_for_single_end_libraries_only():
+    """Lab rule: with_umi only on single-end data; the paired-end UMI params are not offered."""
     txt = (CHAT_NEXTSEEK_DIR
            / "src" / "chat_nextseek" / "prompts" / "pipeline_agent.txt").read_text()
-    assert "umi_discard_read" in txt
-    assert "single-end" in txt
+    assert "SINGLE-END libraries only" in txt
+    assert "Never set with_umi on paired-end data" in txt
 
 
 def test_resolve_rnaseq_rows_carry_no_protocol_text(monkeypatch):
