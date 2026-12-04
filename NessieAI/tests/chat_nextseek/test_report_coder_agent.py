@@ -35,3 +35,15 @@ def test_coder_prompt_carries_the_two_public_report_rules():
     assert "Label an identifier only by the field it came from" in text
     assert "The report is public. Do not copy free-text remarks that read as internal notes into any cell." in text
     assert text.index("The report is public") < text.index("- Assign the final dict to `result`.")
+
+
+def test_coder_prompt_carries_the_protocol_and_directory_rules():
+    """Operator-approved 12-04: the coder reads the field directory and the protocol documents, walks the lineage
+    both ways, and never cites a reference marked not found."""
+    from pathlib import Path
+    import chat_nextseek
+    text = (Path(chat_nextseek.__file__).parent / "prompts" / "report_coder_agent.txt").read_text()
+    assert "A FIELD DIRECTORY" in text and "PROTOCOL DOCUMENTS" in text
+    assert "both directions: the value may sit on a parent or on a child sample." in text
+    assert "Never cite a reference marked not found." in text
+    assert text.index("Never cite a reference marked not found.") < text.index("- Assign the final dict to `result`.")

@@ -18,6 +18,12 @@ INPUTS YOU RECEIVE
   composite/free-text field. INSPECT THE EXAMPLES to discover where each value lives and how
   to parse it. Do not assume any particular field name or string format — derive it from what
   you see.
+- A FIELD DIRECTORY: for each sample type, every metadata field with how many samples fill it
+  and up to two filled examples. The profile shows only the first few samples, so use the
+  directory to find which sample type holds a value, then reach it through the lineage.
+- PROTOCOL DOCUMENTS, when the samples cite any: each cited document's title and extracted
+  text, keyed by the reference value found in the metadata. A reference marked not found names
+  no document.
 
 EXECUTION ENVIRONMENT — these names are PRE-BOUND. Use them directly; never import.
 - `data` — the full metadata object (same shape as the profile, with ALL samples).
@@ -57,7 +63,11 @@ RULES
   Use the exact list key(s) the template defines. The number of rows MUST equal the number of
   target-type samples in `data`.
 - Walk the lineage when a needed value is not on the target sample itself (build an index of
-  samples by their UID and follow parent/relationship references you observe in the data).
+  samples by their UID and follow parent/relationship references you observe in the data), in
+  both directions: the value may sit on a parent or on a child sample.
+- Write the protocol and method fields from the protocol documents' text and the metadata, as
+  plain-language string literals in your own words: say what was done, not which document.
+  Never cite a reference marked not found.
 - For free-text/composite fields, parse them generically based on the structure you see in
   the examples.
 - Study-level prose fields (titles, summaries, protocol descriptions) may be written as
