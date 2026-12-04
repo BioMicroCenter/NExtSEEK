@@ -376,30 +376,37 @@ def _protocol_title(payload) -> str | None:
 
 
 def _protocol_block(protocols: dict | None, protocol_files: dict | None) -> str:
-    """The protocol documents the samples cite, for the coder: each one's title and extracted text, a reference the
-    catalog does not hold named as not found, a document with no extracted text said so. The text is capped in total;
-    every document is still named."""
+    """The protocol documents the samples cite, for the coder: each one's title and extracted text. A reference the
+    catalog answers 404 for is named as not found; any other failed fetch (denied, timed out, out of the op's time)
+    as could not be fetched; a document with no extracted text says so. The text budget is split evenly across the
+    documents that have text, so no single document crowds out the rest; every document is still named."""
     if not protocols and not protocol_files:
         return ""
+    refs = list(dict.fromkeys([*(protocols or {}), *(protocol_files or {})]))
+
+    def texts_of(ref) -> list[str]:
+        return [f.get("text") for f in (protocol_files or {}).get(ref) or [] if isinstance(f, dict) and f.get("text")]
+
+    with_text = [r for r in refs if texts_of(r)]
+    share = _CODER_PROTOCOL_TEXT_CAP // max(len(with_text), 1)
     lines = ["PROTOCOL DOCUMENTS the samples cite (keyed by the reference value found in the metadata):"]
-    budget = _CODER_PROTOCOL_TEXT_CAP
-    for ref in list(dict.fromkeys([*(protocols or {}), *(protocol_files or {})])):
+    for ref in refs:
         payload = (protocols or {}).get(ref)
         if isinstance(payload, dict) and payload.get("ok") is False:
-            lines.append(f"- {ref}: not found in the catalog; no document holds this reference.")
+            if str(payload.get("status_code")) == "404":
+                lines.append(f"- {ref}: not found in the catalog; no document holds this reference.")
+            else:
+                lines.append(f"- {ref}: could not be fetched; its content is unknown.")
             continue
         title = _protocol_title(payload)
         name = f"{ref} \"{title}\"" if title and title != ref else ref
-        texts = [f.get("text") for f in (protocol_files or {}).get(ref) or [] if isinstance(f, dict) and f.get("text")]
-        if not texts:
+        text = "\n".join(texts_of(ref))
+        if not text:
             lines.append(f"- {name}: no text could be extracted from this document.")
             continue
-        text = "\n".join(texts)
-        shown = text[:max(budget, 0)]
-        budget -= len(shown)
+        shown = text[:share]
         cut = "" if len(shown) == len(text) else " [text cut here: prompt budget]"
-        lines.append(f"- {name}: extracted text follows.{cut}\n{shown}" if shown
-                     else f"- {name}: text left out (prompt budget spent).")
+        lines.append(f"- {name}: extracted text follows.{cut}\n{shown}")
     return "\n".join(lines) + "\n\n"
 
 
@@ -410,7 +417,8 @@ def _field_directory(metadata: dict | None) -> str:
     groups = ((metadata or {}).get("data") or {}).get("data") if isinstance((metadata or {}).get("data"), dict) else None
     if not isinstance(groups, list):
         return ""
-    lines = ["FIELD DIRECTORY (per sample type: field filled/total, then up to two filled examples):"]
+    lines = ["FIELD DIRECTORY (per sample type: field filled/total, then up to two filled examples; a field not "
+             "listed under a type is empty on every sample of that type):"]
     for group in groups:
         if not isinstance(group, dict):
             continue
@@ -429,6 +437,8 @@ def _field_directory(metadata: dict | None) -> str:
                     examples[key].append(shown)
         lines.append(f"{group.get('sample_type')} ({len(samples)} samples):")
         for key, n in filled.items():
+            if not n:
+                continue
             ex = "; ".join(json.dumps(e) for e in examples.get(key, []))
             lines.append(f"  {key} {n}/{len(samples)}" + (f" e.g. {ex}" if ex else ""))
     return "\n".join(lines) + "\n\n"

@@ -23,7 +23,7 @@ INPUTS YOU RECEIVE
   directory to find which sample type holds a value, then reach it through the lineage.
 - PROTOCOL DOCUMENTS, when the samples cite any: each cited document's title and extracted
   text, keyed by the reference value found in the metadata. A reference marked not found names
-  no document.
+  no document; one marked could not be fetched, or with no text, gives no content.
 
 EXECUTION ENVIRONMENT — these names are PRE-BOUND. Use them directly; never import.
 - `data` — the full metadata object (same shape as the profile, with ALL samples).
@@ -65,8 +65,9 @@ RULES
 - Walk the lineage when a needed value is not on the target sample itself (build an index of
   samples by their UID and follow parent/relationship references you observe in the data), in
   both directions: the value may sit on a parent or on a child sample.
-- Write the protocol and method fields from the protocol documents' text and the metadata, as
-  plain-language string literals in your own words: say what was done, not which document.
+- Write the protocol and method fields from what the protocol documents' text or the metadata
+  states, as plain-language string literals in your own words: say what was done, not which
+  document. Where neither states a value, leave the field null.
   Never cite a reference marked not found.
 - For free-text/composite fields, parse them generically based on the structure you see in
   the examples.

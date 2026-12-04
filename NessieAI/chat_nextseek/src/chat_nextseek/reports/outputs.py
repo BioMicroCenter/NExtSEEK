@@ -168,27 +168,45 @@ def _code_path_lead(canonical: str, metadata: dict | None, target_type: str, res
 
 
 def _is_empty(value) -> bool:
-    return value is None or value == [] or value == {} or (isinstance(value, str) and not value.strip())
+    """None, blank text, or a list or dict whose every item is empty (PRIDE seeds a term list of nulls)."""
+    if isinstance(value, str):
+        return not value.strip()
+    if isinstance(value, list):
+        return all(_is_empty(v) for v in value)
+    if isinstance(value, dict):
+        return all(_is_empty(v) for v in value.values())
+    return value is None
+
+
+def _field(record: dict, key: str):
+    """A starred template key, or the same key written bare, as the exporters accept."""
+    return record.get(key, record.get(key.lstrip("*")))
 
 
 def _required_left_empty(report: dict, template: dict | None) -> list[str]:
     """The template's required fields (one leading ``*``; ``**`` is GEO's "at least one of") that the report left
-    empty: a section field by name, a row field with how many rows miss it. Read off the template, so GEO, SRA and
-    PRIDE all count."""
+    empty: a section field by name, a row field with how many rows miss it, a row section with no rows at all. Read
+    off the template, so GEO, SRA and PRIDE all count."""
     missing: list[str] = []
+
+    def required(keys) -> list[str]:
+        return [k for k in keys if isinstance(k, str) and k.startswith("*") and not k.startswith("**")]
+
     for section, shape in (template or {}).items():
         got = (report or {}).get(section)
         if isinstance(shape, dict):
-            missing += [k.lstrip("*") for k in shape
-                        if k.startswith("*") and not k.startswith("**") and _is_empty((got or {}).get(k) if isinstance(got, dict) else None)]
-        elif isinstance(shape, list) and shape and isinstance(shape[0], dict):
+            record = got if isinstance(got, dict) else {}
+            missing += [k.lstrip("*") for k in required(shape) if _is_empty(_field(record, k))]
+        elif isinstance(shape, list) and shape and isinstance(shape[0], dict) and required(shape[0]):
             rows = [r for r in got if isinstance(r, dict)] if isinstance(got, list) else []
-            for k in shape[0]:
-                if k.startswith("*") and not k.startswith("**") and rows:
-                    empty = sum(_is_empty(r.get(k)) for r in rows)
-                    if empty:
-                        missing.append(f"{k.lstrip('*')} ({empty} of {len(rows)} samples)")
-    return missing
+            if not rows:
+                missing.append(f"{section} (no rows)")
+                continue
+            for k in required(shape[0]):
+                empty = sum(_is_empty(_field(r, k)) for r in rows)
+                if empty:
+                    missing.append(f"{k.lstrip('*')} ({empty} of {len(rows)} samples)")
+    return list(dict.fromkeys(missing))
 
 
 def _flag_required_left_empty(out, template: dict | None, canonical: str | None):

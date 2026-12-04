@@ -82,3 +82,32 @@ def test_the_geo_model_keeps_its_type_when_flagged():
         report_writer_fn=MagicMock(return_value=written), report_coder_fn=MagicMock(), log_dir="/tmp",
     )
     assert isinstance(out, ReportWriterOutputGEO) and "extract protocol" in out.narrative
+
+
+# ── review round 1 (12-04) ────────────────────────────────────────────────────────────────────────────────────────
+
+def test_a_field_written_under_its_bare_name_counts_as_filled():
+    """The exporters accept the key without its '*', so the flag must too."""
+    template = {"samples": [{"*library name": None}], "protocols": {"*extract protocol": None}}
+    missing = outmod._required_left_empty({"samples": [{"library name": "L1"}],
+                                           "protocols": {"extract protocol": "Total RNA."}}, template)
+    assert missing == []
+
+
+def test_a_placeholder_list_of_empty_terms_counts_as_empty():
+    """PRIDE's template seeds a term list whose every value is null; the exporter writes that cell blank."""
+    template = {"sample_metadata": [{"*species": [{"cv_label": None, "name": None}]}]}
+    report = {"sample_metadata": [{"*species": [{"cv_label": None, "accession": None, "name": None, "value": None}]},
+                                  {"*species": [{"cv_label": "NEWT", "name": "Homo sapiens"}]}]}
+    assert outmod._required_left_empty(report, template) == ["species (1 of 2 samples)"]
+
+
+def test_a_row_section_with_no_rows_is_named():
+    template = {"biosamples": [{"*sample_name": None, "sample_title": None}], "libraries": [{"title": None}]}
+    assert outmod._required_left_empty({"biosamples": []}, template) == ["biosamples (no rows)"]
+
+
+def test_a_field_listed_twice_in_a_template_is_named_once():
+    template = {"file_mapping": [{"*file_id": None}], "sample_metadata": [{"*file_id": None}]}
+    report = {"file_mapping": [{"*file_id": None}], "sample_metadata": [{"*file_id": None}]}
+    assert outmod._required_left_empty(report, template) == ["file_id (1 of 1 samples)"]

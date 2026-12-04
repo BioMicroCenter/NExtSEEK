@@ -118,3 +118,38 @@ def test_the_field_directory_names_a_field_on_a_second_entity_too():
     prompt = _run_coder_agent(metadata=md)
     line = next(ln for ln in prompt.splitlines() if ln.strip().startswith("Instrument "))
     assert "1/10" in line and "Orbitrap X" in line
+
+
+# ── review round 1 (12-04) ────────────────────────────────────────────────────────────────────────────────────────
+
+def test_only_a_404_is_called_not_found_and_any_other_failure_could_not_be_fetched():
+    prompt = _run_coder_agent(
+        metadata=_two_type_metadata(12, filled_child=3),
+        protocols={"P-GONE": {"ok": False, "status_code": 404},
+                   "P-SLOW": {"ok": False, "status_code": None, "error": "OUT_OF_TIME_NOT_SENT"},
+                   "P-DENY": {"ok": False, "status_code": 403}},
+    )
+    lines = {ref: next(ln for ln in prompt.splitlines() if ln.startswith(f"- {ref}")) for ref in ("P-GONE", "P-SLOW", "P-DENY")}
+    assert "not found" in lines["P-GONE"]
+    for ref in ("P-SLOW", "P-DENY"):
+        assert "could not be fetched" in lines[ref] and "not found" not in lines[ref]
+
+
+def test_the_protocol_text_budget_is_shared_across_documents_not_spent_by_the_first():
+    big = "y" * 30_000
+    files = {f"P-{c}": [{"filename": f"{c}.pdf", "text": f"[{c}]" + big}] for c in "ABCD"}
+    prompt = _run_coder_agent(metadata=_two_type_metadata(12, filled_child=3),
+                              protocols={k: _sop(k) for k in files}, protocol_files=files)
+    for c in "ABCD":
+        assert f"[{c}]" in prompt  # every document's opening text is shown
+    import re
+    assert sum(len(run) for run in re.findall(r"y{100,}", prompt)) <= reporter_mod._CODER_PROTOCOL_TEXT_CAP
+
+
+def test_the_field_directory_leaves_out_fields_empty_everywhere_and_says_so():
+    md = {"data": {"data": [{"sample_type": "D.SEQ", "samples": [
+        {"metadata": {"UID": f"S-{i}", "Unused": "", "Kit": "K1"}} for i in range(4)]}]}}
+    prompt = _run_coder_agent(metadata=md)
+    directory = prompt[prompt.index("FIELD DIRECTORY"):]
+    assert "Unused" not in directory and "Kit 4/4" in directory
+    assert "empty on every sample" in directory
