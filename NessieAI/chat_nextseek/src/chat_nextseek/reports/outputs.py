@@ -264,7 +264,9 @@ def _produce_report_output(
                     retry = {"previous_error": previous_error} if previous_error else {}
                     coder_output = report_coder_fn(
                         config, user_query=user_query, report_type=report_type_value,
-                        template=template_for_llm, metadata=metadata, log_dir=log_dir, **retry,
+                        template=template_for_llm, metadata=metadata, log_dir=log_dir,
+                        protocols=(reporter_context or {}).get("protocols"),
+                        protocol_files=(reporter_context or {}).get("protocol_files"), **retry,
                     )
                 busy = False
                 result = report_code.execute_report_code(coder_output.extraction_code, metadata)

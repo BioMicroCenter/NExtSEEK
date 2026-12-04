@@ -364,6 +364,76 @@ def _strip_python_code_fences(code: str) -> str:
     return match.group(1).strip() if match else text
 
 
+_CODER_PROTOCOL_TEXT_CAP = 40_000  # chars of protocol text across all documents (each is already capped at extraction)
+_DIRECTORY_EXAMPLE_CHARS = 80
+
+
+def _protocol_title(payload) -> str | None:
+    data = payload.get("data") if isinstance(payload, dict) else None
+    data = data.get("data") if isinstance(data, dict) else None
+    attrs = data.get("attributes") if isinstance(data, dict) else None
+    return attrs.get("title") if isinstance(attrs, dict) else None
+
+
+def _protocol_block(protocols: dict | None, protocol_files: dict | None) -> str:
+    """The protocol documents the samples cite, for the coder: each one's title and extracted text, a reference the
+    catalog does not hold named as not found, a document with no extracted text said so. The text is capped in total;
+    every document is still named."""
+    if not protocols and not protocol_files:
+        return ""
+    lines = ["PROTOCOL DOCUMENTS the samples cite (keyed by the reference value found in the metadata):"]
+    budget = _CODER_PROTOCOL_TEXT_CAP
+    for ref in list(dict.fromkeys([*(protocols or {}), *(protocol_files or {})])):
+        payload = (protocols or {}).get(ref)
+        if isinstance(payload, dict) and payload.get("ok") is False:
+            lines.append(f"- {ref}: not found in the catalog; no document holds this reference.")
+            continue
+        title = _protocol_title(payload)
+        name = f"{ref} \"{title}\"" if title and title != ref else ref
+        texts = [f.get("text") for f in (protocol_files or {}).get(ref) or [] if isinstance(f, dict) and f.get("text")]
+        if not texts:
+            lines.append(f"- {name}: no text could be extracted from this document.")
+            continue
+        text = "\n".join(texts)
+        shown = text[:max(budget, 0)]
+        budget -= len(shown)
+        cut = "" if len(shown) == len(text) else " [text cut here: prompt budget]"
+        lines.append(f"- {name}: extracted text follows.{cut}\n{shown}" if shown
+                     else f"- {name}: text left out (prompt budget spent).")
+    return "\n".join(lines) + "\n\n"
+
+
+def _field_directory(metadata: dict | None) -> str:
+    """Every metadata field of every sample type: how many samples fill it and up to two filled examples. The
+    profile's examples are the first few samples only, so a field filled on some samples of a related type can
+    look empty there."""
+    groups = ((metadata or {}).get("data") or {}).get("data") if isinstance((metadata or {}).get("data"), dict) else None
+    if not isinstance(groups, list):
+        return ""
+    lines = ["FIELD DIRECTORY (per sample type: field filled/total, then up to two filled examples):"]
+    for group in groups:
+        if not isinstance(group, dict):
+            continue
+        samples = [s for s in group.get("samples") or [] if isinstance(s, dict)]
+        filled: dict[str, int] = {}
+        examples: dict[str, list[str]] = {}
+        for s in samples:
+            meta = s.get("metadata") if isinstance(s.get("metadata"), dict) else {}
+            for key, value in meta.items():
+                filled.setdefault(key, 0)
+                if value is None or value == "" or value == [] or value == {}:
+                    continue
+                filled[key] += 1
+                shown = str(value)[:_DIRECTORY_EXAMPLE_CHARS]
+                if shown not in examples.setdefault(key, []) and len(examples[key]) < 2:
+                    examples[key].append(shown)
+        lines.append(f"{group.get('sample_type')} ({len(samples)} samples):")
+        for key, n in filled.items():
+            ex = "; ".join(json.dumps(e) for e in examples.get(key, []))
+            lines.append(f"  {key} {n}/{len(samples)}" + (f" e.g. {ex}" if ex else ""))
+    return "\n".join(lines) + "\n\n"
+
+
 def report_coder_agent(
     config: ChatConfig,
     *,
@@ -373,6 +443,8 @@ def report_coder_agent(
     metadata: dict | None,
     log_dir: str | None = None,
     previous_error: str | None = None,
+    protocols: dict | None = None,
+    protocol_files: dict | None = None,
 ) -> ReportCoderOutput:
     """Write Python that builds the full report body from the metadata tree.
     General across report types: receives the template shape + a metadata profile and
@@ -396,6 +468,8 @@ def report_coder_agent(
                 f"{template_text}\n\n"
                 "Sample metadata PROFILE (skeleton + examples of the full `data` object):\n"
                 f"{profile_text}\n\n"
+                f"{_field_directory(metadata)}"
+                f"{_protocol_block(protocols, protocol_files)}"
                 f"Original user request: {user_query}\n\n"
                 "Write Python that reads `data` and assigns the full report body to `result`, "
                 "emitting one entry in the samples list for every sample of the target type."
