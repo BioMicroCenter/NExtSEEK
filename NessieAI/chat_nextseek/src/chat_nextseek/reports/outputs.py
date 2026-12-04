@@ -167,6 +167,45 @@ def _code_path_lead(canonical: str, metadata: dict | None, target_type: str, res
     return lead
 
 
+def _is_empty(value) -> bool:
+    return value is None or value == [] or value == {} or (isinstance(value, str) and not value.strip())
+
+
+def _required_left_empty(report: dict, template: dict | None) -> list[str]:
+    """The template's required fields (one leading ``*``; ``**`` is GEO's "at least one of") that the report left
+    empty: a section field by name, a row field with how many rows miss it. Read off the template, so GEO, SRA and
+    PRIDE all count."""
+    missing: list[str] = []
+    for section, shape in (template or {}).items():
+        got = (report or {}).get(section)
+        if isinstance(shape, dict):
+            missing += [k.lstrip("*") for k in shape
+                        if k.startswith("*") and not k.startswith("**") and _is_empty((got or {}).get(k) if isinstance(got, dict) else None)]
+        elif isinstance(shape, list) and shape and isinstance(shape[0], dict):
+            rows = [r for r in got if isinstance(r, dict)] if isinstance(got, list) else []
+            for k in shape[0]:
+                if k.startswith("*") and not k.startswith("**") and rows:
+                    empty = sum(_is_empty(r.get(k)) for r in rows)
+                    if empty:
+                        missing.append(f"{k.lstrip('*')} ({empty} of {len(rows)} samples)")
+    return missing
+
+
+def _flag_required_left_empty(out, template: dict | None, canonical: str | None):
+    """Name every required field the package left empty, in its narrative (the reply's lead) and its notes (which
+    the generate-submission op returns), so an empty required cell is never passed off in silence."""
+    if not hasattr(out, "model_dump"):
+        return out
+    dumped = out.model_dump()
+    missing = _required_left_empty(dumped.get("report") or {}, template)
+    if not missing:
+        return out
+    flag = f"Required {canonical or 'report'} fields left empty, to fill before submitting: {', '.join(missing)}."
+    narrative = f"{dumped.get('narrative')} {flag}" if dumped.get("narrative") else flag
+    notes = f"{dumped.get('notes')}\n{flag}" if dumped.get("notes") else flag
+    return out.model_copy(update={"narrative": narrative, "notes": notes})
+
+
 def _wrap_report_result(report_type_value, result: dict, coder_output, lead: str | None = None):
     canonical = normalize_report_type(report_type_value)
     narrative = lead or coder_output.result_description or None
@@ -235,7 +274,8 @@ def _produce_report_output(
                     if internal_notes is not None:
                         result, _ = scrub_public_report(result, internal_notes)
                     lead = _code_path_lead(canonical, metadata, target_type, result)
-                    return _wrap_report_result(report_type_value, result, coder_output, lead)
+                    out = _wrap_report_result(report_type_value, result, coder_output, lead)
+                    return _flag_required_left_empty(out, template_for_llm, canonical)
                 got = len(rows) if isinstance(rows, list) else "n/a"
                 previous_error = (f"row parity failed for '{row_key}': got {got}, want {count} "
                                   f"(one row per {target_type} sample)")
@@ -262,7 +302,7 @@ def _produce_report_output(
     out = report_writer_fn(config, user_query, report_writer_plan, template_for_llm)
     if internal_notes is not None and hasattr(out, "model_dump"):
         out = type(out).model_validate(scrub_public_report(out.model_dump(), internal_notes)[0])
-    return out
+    return _flag_required_left_empty(out, template_for_llm, canonical)
 
 
 def persist_report_file(
