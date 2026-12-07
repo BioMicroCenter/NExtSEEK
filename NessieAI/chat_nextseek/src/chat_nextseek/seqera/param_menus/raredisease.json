@@ -1,7 +1,7 @@
 {
   "pipeline": "raredisease",
-  "revision": "3.1.2",
-  "source": "nf-core/raredisease 3.1.2 nextflow_schema.json, nextflow.config, docs/usage.md and docs/output.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "revision": "4.0.0",
+  "source": "nf-core/raredisease 4.0.0 nextflow_schema.json, nextflow.config, docs/usage.md and docs/output.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
   "guidance": [
     "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
     "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
@@ -11,25 +11,31 @@
     "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them. Comma lists (skip_subworkflows, skip_tools) take bare names separated by commas, no spaces.",
     "Decide first how the DNA was sequenced: whole genome (wgs) or exome / targeted capture (wes), from LibraryStrategy, SequencingType and the protocol's kit. analysis_type must be set either way, and wes goes with target_bed (the kit's BED, asked of the user): configure_run refuses wes without it.",
     "Each sample's sex and affected status (phenotype), its family (case_id) and its parents are samplesheet columns set per row from the metadata, not parameters here. They drive the inheritance models and the sex and relatedness checks; configure_run checks the pedigree.",
+    "One family per run: raredisease 4.0.0 stops at start-up when the samplesheet holds more than one case_id, and configure_run refuses such a sheet. Several families, or unrelated patients, are one run each.",
     "This launch runs on the staged GRCh38 FASTA (human only, chr-named, so mito_name chrM matches). Annotation and ranking (VEP, vcfanno, CADD, GENMOD), repeat expansions, mobile elements, Gens and GermlineCNVCaller need references not staged on Luria: their names stay in skip_subworkflows and skip_tools, which configure_run enforces. Say plainly that no variant is annotated or ranked.",
     "Never skip a calling or QC step to save time: the run is on the HPC. Skip one only when the user asks or when it cannot give a meaningful result for these samples."
   ],
   "excluded": {
     "reference genome and the indexes built from it (Nessie sets genome GRCh38 and the staged FASTA; the pipeline builds the FASTA index, dictionary and aligner indexes; mito_name, mt_fasta and the mitochondrial coordinates match GRCh38's chrM)": [
-      "genome", "fasta", "fai", "bwa", "bwafastalign", "bwamem2", "bwameme", "sdf", "hisat2", "sequence_dictionary",
+      "genome", "fasta", "fai", "bwa", "bwafastalign", "bwamem2", "bwameme", "hisat2", "sequence_dictionary",
       "igenomes_base", "igenomes_ignore", "local_genomes", "mito_name", "mt_fasta", "mito_length",
       "heavy_strand_origin_start", "heavy_strand_origin_end", "light_strand_origin_start", "light_strand_origin_end"
     ],
-    "interval lists the 3.1.2 schema requires and the launch must supply from refs/ (not provisioned yet: configure_run reports them unset)": [
+    "interval lists the 4.0.0 schema requires and the launch must supply from refs/ (not provisioned yet: configure_run reports them unset)": [
       "intervals_wgs", "intervals_y"
     ],
-    "optional QC references not staged on Luria (DeepVariant's PAR regions; VerifyBamID2 contamination markers)": [
-      "par_bed", "verifybamid_svd_bed", "verifybamid_svd_mu", "verifybamid_svd_ud"
+    "optional QC references not staged on Luria; each step skips itself when its file is unset (DeepVariant's PAR regions; VerifyBamID2 contamination markers; GATK contamination sites; Somalier's sex and relatedness sites)": [
+      "par_bed", "verifybamid_svd_bed", "verifybamid_svd_mu", "verifybamid_svd_ud",
+      "contamination_sites", "contamination_sites_tbi", "somalier_sites_vcf"
+    ],
+    "replacements for files the pipeline ships, needed only for unusual references (peddy's bundled hg38 sites, the GLnexus and Manta configurations): the staged GRCh38 uses the shipped ones": [
+      "peddy_sites", "glnexus_config", "manta_config"
     ],
     "annotation, ranking, repeat-expansion, mobile-element, Gens and GermlineCNVCaller references and settings (not staged on Luria; their subworkflows and tools stay skipped, which configure_run enforces)": [
       "cadd_prescored", "cadd_resources", "gnomad_af", "gnomad_af_idx", "vcfanno_resources", "vcfanno_toml", "vcfanno_lua",
       "vcfanno_extra_resources", "run_vcfanno_db_sanity_check", "vep_cache", "vep_cache_version", "vep_plugin_files",
-      "vep_filters", "vep_filters_scout_fmt", "variant_consequences_snv", "variant_consequences_sv",
+      "vep_filters", "vep_filters_scout_fmt", "vep_gtf", "vep_gtf_tbi",
+      "pre_vep_snv_filter_expression", "sv_freq_filter_expression", "genmod_skip_plugin_check", "filter_expansionhunter",
       "score_config_snv", "score_config_sv", "score_config_mt", "reduced_penetrance",
       "svdb_query_dbs", "svdb_query_bedpedbs", "variant_catalog",
       "mobile_element_references", "mobile_element_svdb_annotations",
@@ -37,17 +43,20 @@
       "gcnvcaller_model", "ploidy_model", "readcount_intervals"
     ],
     "Sentieon settings (licensed tool the launch does not offer; DeepVariant is the SNV caller)": [
-      "variant_caller", "variant_type", "sentieon_dnascope_pcr_indel_model", "ml_model", "call_interval",
+      "variant_caller", "variant_type", "sentieon_dnascope_pcr_indel_model", "ml_model", "ml_prob_threshold",
       "known_dbsnp", "known_dbsnp_tbi"
+    ],
+    "kept unset so the case's SV VCF keeps the name reingest registers (set, raredisease publishes call_sv/<case>_sv_sizefiltered.vcf.gz instead of <case>_sv.vcf.gz)": [
+      "sv_size_threshold"
     ],
     "compute settings that do not change the calls": [
       "samtools_sort_threads", "mbuffer_mem", "scatter_count", "hisat2_build_memory"
     ],
     "run plumbing the launcher owns": [
       "input", "outdir", "email", "email_on_fail", "plaintext_email", "max_multiqc_email_size",
-      "monochrome_logs", "hook_url", "version", "publish_dir_mode", "validate_params",
+      "monochrome_logs", "version", "publish_dir_mode", "validate_params",
       "pipelines_testdata_base_path", "modules_testdata_base_path", "multiqc_config", "multiqc_logo",
-      "multiqc_methods_description", "multiqc_samples", "sample_id_map",
+      "multiqc_methods_description", "multiqc_samples",
       "custom_config_version", "custom_config_base", "config_profile_name", "config_profile_description",
       "config_profile_contact", "config_profile_url", "trace_report_suffix", "help", "help_full", "show_hidden"
     ]
@@ -87,20 +96,22 @@
     },
     "skip_subworkflows": {
       "type": "string", "default": "repeat_calling,repeat_annotation,snv_annotation,sv_annotation,mt_annotation,me_calling,me_annotation,generate_clinical_set", "upstream_default": null, "risk": "silent",
-      "does": "Comma list of subworkflows not run. Valid names: generate_clinical_set, me_annotation, me_calling, mt_annotation, mt_subsample, repeat_annotation, repeat_calling, snv_annotation, snv_calling, sv_annotation, sv_calling. The default is the set whose references are not staged on Luria and must stay: repeat_calling and repeat_annotation (variant_catalog), snv_annotation (vep_cache, gnomad_af, vcfanno_resources, rank models), sv_annotation (svdb_query_dbs, vep_cache), mt_annotation (vep_cache, vcfanno_resources), me_calling and me_annotation (mobile-element references), generate_clinical_set (vep_filters). configure_run refuses a list missing any of them.",
+      "does": "Comma list of subworkflows not run. Valid names: generate_clinical_set, me_annotation, me_calling, mt_annotation, mt_snv_calling, mt_subsample, mt_sv_calling, repeat_annotation, repeat_calling, snv_annotation, snv_calling, somalier_sex_check, sv_annotation, sv_calling. The default is the set whose references are not staged on Luria and must stay: repeat_calling and repeat_annotation (variant_catalog), snv_annotation (vep_cache, gnomad_af, vcfanno_resources, rank models), sv_annotation (svdb_query_dbs, vep_cache), mt_annotation (vep_cache, vcfanno_resources), me_calling and me_annotation (mobile-element references), generate_clinical_set (vep_filters). configure_run refuses a list missing any of them. somalier_sex_check needs somalier_sites_vcf, which is not staged; Somalier skips itself without it, so it need not be listed.",
       "change_when": [
         {"value": "repeat_calling,repeat_annotation,snv_annotation,sv_annotation,mt_annotation,me_calling,me_annotation,generate_clinical_set,mt_subsample", "when": "The user does not want the downsampled mitochondrial BAM (mt_subsample makes a lighter mtDNA alignment for viewing).", "evidence": "the question"},
         {"value": "repeat_calling,repeat_annotation,snv_annotation,sv_annotation,mt_annotation,me_calling,me_annotation,generate_clinical_set,sv_calling", "when": "The user explicitly asks for small variants only, with no structural-variant calling. Not to save time.", "evidence": "the question"},
-        {"value": "repeat_calling,repeat_annotation,snv_annotation,sv_annotation,mt_annotation,me_calling,me_annotation,generate_clinical_set,snv_calling", "when": "The user explicitly asks for structural variants only. Not to save time.", "evidence": "the question"}
+        {"value": "repeat_calling,repeat_annotation,snv_annotation,sv_annotation,mt_annotation,me_calling,me_annotation,generate_clinical_set,snv_calling", "when": "The user explicitly asks for structural variants only. Not to save time.", "evidence": "the question"},
+        {"value": "repeat_calling,repeat_annotation,snv_annotation,sv_annotation,mt_annotation,me_calling,me_annotation,generate_clinical_set,mt_snv_calling,mt_sv_calling", "when": "The user explicitly does not want mitochondrial variants called (wgs analyses chrM by default). Not to save time.", "evidence": "the question"}
       ],
       "keep_default_when": "Always keep every default name; add one only for a reason above."
     },
     "skip_tools": {
       "type": "string", "default": "gens,germlinecnvcaller", "upstream_default": null, "risk": "silent",
-      "does": "Comma list of tools not run. Valid names: fastp, fastqc, gens, germlinecnvcaller, mitosalt, ngsbits, peddy, smncopynumbercaller, vcf2cytosure. The default keeps out the two whose references are not staged: gens (its panels of normals) and germlinecnvcaller (a GATK ploidy model and gCNV models); configure_run refuses a list missing either. peddy checks reported relationships and sexes against the genotypes, ngsbits infers each sample's sex, smncopynumbercaller calls SMN1/SMN2 copy number (spinal muscular atrophy), vcf2cytosure makes CGH-style CNV files, mitosalt finds mtDNA deletions and duplications.",
+      "does": "Comma list of tools not run. Valid names: cnvnator, fastp, fastqc, gatkcontamination, gens, germlinecnvcaller, manta, mitosalt, ngsbits, peddy, smncopynumbercaller, tiddit, vcf2cytosure, verifybamid, vep_sv. The default keeps out the two whose references are not staged: gens (its panels of normals) and germlinecnvcaller (a GATK ploidy model and gCNV models); configure_run refuses a list missing either. peddy checks reported relationships and sexes against the genotypes, ngsbits infers each sample's sex, smncopynumbercaller calls SMN1/SMN2 copy number (spinal muscular atrophy), vcf2cytosure makes CGH-style CNV files, mitosalt finds mtDNA deletions and duplications. manta, tiddit and cnvnator are the nuclear SV callers (tiddit and cnvnator run on wgs only): with sv_calling not skipped, at least one must stay (manta on wes), or raredisease stops at start-up and configure_run refuses it. gatkcontamination and verifybamid skip themselves without their references; vep_sv only matters with sv_annotation, which stays skipped. Keep ngsbits when sex_source is auto or estimated.",
       "change_when": [
         {"value": "gens,germlinecnvcaller,fastp", "when": "The FASTQs were already adapter- and quality-trimmed before delivery and the user wants them aligned as they are.", "evidence": "the protocol (trimmed reads delivered), the question"},
-        {"value": "gens,germlinecnvcaller,mitosalt", "when": "The user explicitly does not want mtDNA structural variants. Not to save time.", "evidence": "the question"}
+        {"value": "gens,germlinecnvcaller,mitosalt", "when": "The user explicitly does not want mtDNA structural variants. Not to save time.", "evidence": "the question"},
+        {"value": "gens,germlinecnvcaller,cnvnator", "when": "analysis_type is wgs and the user explicitly asks for structural variants from Manta and TIDDIT only, without CNVnator's read-depth calls.", "evidence": "the question"}
       ],
       "keep_default_when": "Keep gens and germlinecnvcaller always; run every other check unless the user asks otherwise."
     },
@@ -187,11 +198,43 @@
         {"value": "DNBSEQ", "when": "The libraries were sequenced on an MGI or DNBSEQ instrument.", "evidence": "the instrument in the metadata or protocol"}
       ]
     },
-    "skip_split_multiallelics": {
-      "type": "boolean", "default": false, "risk": "silent",
-      "does": "Skips splitting multiallelic sites (bcftools norm --multiallelics -both) after DeepVariant. Upstream recommends it for single-interval runs, where the split can degrade indel quality.",
+    "normalize_multiallelics": {
+      "type": "boolean", "default": true, "risk": "silent",
+      "does": "Splits multiallelic sites into biallelic records (bcftools norm --multiallelics -both) after DeepVariant and ExpansionHunter. Indels are left-aligned either way; false only keeps multiallelic records whole. Upstream notes the split can degrade indel quality on single-interval runs (its issue 813).",
       "change_when": [
-        {"value": true, "when": "A small single-interval run (one gene or region), or the user asks to keep multiallelic records whole.", "evidence": "target_bed or restrict_to_contigs covering one region, the question"}
+        {"value": false, "when": "A small single-interval run (one gene or region), or the user asks to keep multiallelic records whole.", "evidence": "target_bed, snv_call_region or restrict_to_contigs covering one region, the question"}
+      ]
+    },
+    "duplicates_marker": {
+      "type": "enum", "allowed": ["markduplicates", "fastdup"], "default": "markduplicates", "risk": "output",
+      "does": "Tool that marks duplicate reads after alignment: Picard MarkDuplicates, or FastDup, a faster tool using the same algorithm. Both write alignment/<sample>_sorted_md.bam.",
+      "change_when": [
+        {"value": "fastdup", "when": "The user asks for FastDup.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Unless the user asks: Picard MarkDuplicates is upstream's default and its metrics feed MultiQC."
+    },
+    "qc_metrics_tool": {
+      "type": "enum", "allowed": ["picard", "riker"], "default": "picard", "risk": "output",
+      "does": "Tool that collects the alignment QC metrics (alignment summary, insert size, GC bias, WGS coverage, hybrid-capture metrics with target_bed): Picard, or one Riker multi run. Both feed MultiQC.",
+      "change_when": [
+        {"value": "riker", "when": "The user asks for Riker.", "evidence": "the question"}
+      ],
+      "keep_default_when": "Unless the user asks."
+    },
+    "sex_source": {
+      "type": "enum", "allowed": ["samplesheet", "auto", "estimated"], "default": "samplesheet", "risk": "silent",
+      "does": "Where the sex used by sex-dependent steps (DeepVariant, ExpansionHunter, vcf2cytosure, Gens, GENMOD's X-linked models) comes from. samplesheet: the sex column. auto: the ngs-bits estimate for samples whose sex is 0 or other, the sex column for the rest. estimated: the ngs-bits estimate for every sample (a parent whose estimate contradicts the pedigree keeps its declared sex). peddy and Somalier always check against the sex column. auto and estimated need ngsbits, which must not be in skip_tools: configure_run refuses that.",
+      "change_when": [
+        {"value": "auto", "when": "Some samples' sex is unknown (0 or other) in the metadata and the user wants their calls made with the sex inferred from the reads.", "evidence": "Sex in the metadata, the question"},
+        {"value": "estimated", "when": "The user doubts the recorded sexes and asks for the inferred sex to be used for every sample.", "evidence": "the question"}
+      ],
+      "keep_default_when": "The recorded sexes are known: the samplesheet's sex is what the analysis uses and what the checks compare against."
+    },
+    "snv_call_region": {
+      "type": "path", "ask_only": true, "default": null, "risk": "silent",
+      "does": "BED or Picard interval list restricting DeepVariant's SNV calling. Unset, wes calls within the padded target_bed and wgs calls the whole genome.",
+      "change_when": [
+        {"value": "ask", "when": "The user wants SNVs called only in certain regions of a whole genome, or in regions other than the exome kit's targets: ask for the BED or interval list.", "evidence": "the question"}
       ]
     },
     "homoplasmy_af_threshold": {
@@ -236,18 +279,18 @@
         {"value": 1, "when": "The user wants a different seed, for example to match an earlier run.", "evidence": "the question"}
       ]
     },
-    "manta_call_regions": {
+    "sv_call_region": {
       "type": "path", "ask_only": true, "default": null, "risk": "silent",
-      "does": "bgzipped BED (.bed.gz) restricting Manta's structural-variant calling, wgs only (for wes Manta uses target_bed). Upstream suggests it on GRCh38 to limit calling to the primary chromosomes. Needs manta_call_regions_tbi with it.",
+      "does": "bgzipped BED (.bed.gz) restricting Manta's structural-variant calling, wgs only (for wes Manta uses target_bed; TIDDIT and CNVnator ignore it). Upstream suggests it on GRCh38 to limit calling to the primary chromosomes. Needs sv_call_region_tbi with it.",
       "change_when": [
         {"value": "ask", "when": "The user wants whole-genome SV calling limited to certain regions (for example primary chromosomes): ask for the bgzipped BED and its index.", "evidence": "the question"}
       ]
     },
-    "manta_call_regions_tbi": {
+    "sv_call_region_tbi": {
       "type": "path", "ask_only": true, "default": null, "risk": "fails",
-      "does": "Tabix index of manta_call_regions; both or neither.",
+      "does": "Tabix index of sv_call_region (.bed.gz.tbi); both or neither.",
       "change_when": [
-        {"value": "ask", "when": "manta_call_regions is given: ask for its .tbi.", "evidence": "the question"}
+        {"value": "ask", "when": "sv_call_region is given: ask for its .tbi.", "evidence": "the question"}
       ]
     },
     "sambamba_regions": {
@@ -262,20 +305,6 @@
       "does": "Optional BED of regions vcf2cytosure leaves out of its CGH-style CNV files.",
       "change_when": [
         {"value": "ask", "when": "The user has a lab blacklist for CNV review and wants it applied: ask for its path.", "evidence": "the question"}
-      ]
-    },
-    "run_rtgvcfeval": {
-      "type": "boolean", "default": false, "risk": "output",
-      "does": "Evaluates the SNV calls against truth VCFs with RTG Tools vcfeval (precision and recall). Needs rtg_truthvcfs.",
-      "change_when": [
-        {"value": true, "when": "The samples include a reference sample with a truth set (Genome in a Bottle, NA12878/HG001, HG002) and the question is about call accuracy. Ask for rtg_truthvcfs with it.", "evidence": "sample names or descriptions naming a GIAB sample, the question"}
-      ]
-    },
-    "rtg_truthvcfs": {
-      "type": "path", "ask_only": true, "default": null, "risk": "fails",
-      "does": "CSV listing the truth VCFs for vcfeval: samplename,vcf,bedregions,evaluationregions, one row per evaluated sample.",
-      "change_when": [
-        {"value": "ask", "when": "run_rtgvcfeval is set: ask for the CSV of truth VCFs and their confident regions.", "evidence": "the question"}
       ]
     },
     "save_reference": {

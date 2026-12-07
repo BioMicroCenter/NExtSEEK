@@ -554,7 +554,7 @@ PINNED_SCHEMAS = sorted(p.name.split(".")[0] for p in FIXTURES.glob("*.nextflow_
 #: n_haplotypes is chosen by choose_params (from the assembly's GenomeCount, or asked at
 #: configure_run), which launched() does not run.
 UNSET_REQUIRED = {"rnafusion": ["genomes_base"], "pangenome": ["n_haplotypes"],
-                  # raredisease 3.1.2's interval lists of the genome and of chrY: not staged.
+                  # raredisease 4.0.0's interval lists of the genome and of chrY: not staged.
                   "raredisease": ["intervals_wgs", "intervals_y"],
                   # variantbenchmarking 1.6.1 requires analysis and variant_type, with no default:
                   # choose_params reads them from the A.VCF Software or the user is asked, so a
