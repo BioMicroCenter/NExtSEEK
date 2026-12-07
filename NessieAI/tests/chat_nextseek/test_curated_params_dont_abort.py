@@ -511,7 +511,7 @@ PINS = {"atacseq": "2.1.2", "chipseq": "2.1.0", "methylseq": "4.2.0",  # Task 3 
         "fastquorum": "2.0.0", "variantbenchmarking": "1.6.1", "oncoanalyser": "3.0.0",
         "createpanelrefs": "1.1.0", "rnadnavar": "1.0.0",
         "mag": "5.5.0", "ampliseq": "2.10.0",   # made choosable 2026-12-02 at their catalog pins
-        "hic": "2.1.0"}  # latest release on nf-co.re, 2026-12-02
+        "hic": "3.0.0"}  # latest release on nf-co.re, 2026-12-07
 # proteinfold 2.0.0 and pangenome 1.1.3 (no genome, so launched()'s GRCh38 bundle does not apply;
 # pangenome's required n_haplotypes comes from choose_params) are checked the same way in
 # test_proteinfold_pangenome.py.

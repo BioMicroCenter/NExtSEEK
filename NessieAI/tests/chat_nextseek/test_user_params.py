@@ -76,24 +76,30 @@ def test_hic_asks_for_digestion_by_default():
     assert [s["name"] for s in missing_user_params("hic", {})] == ["digestion"]
 
 
-def test_dnase_hic_escapes_the_digestion_question():
-    """DNase Hi-C has no enzyme digestion. `dnase` is a separate boolean, not a
-    member of the digestion enum, so it must be expressible as an escape."""
+def test_no_digestion_hic_escapes_the_digestion_question():
+    """DNase Hi-C and Micro-C have no enzyme digestion. `no_digestion` is a separate
+    boolean, not a member of the digestion enum, so it must be expressible as an escape."""
     for truthy in (True, "true", "True"):
-        assert missing_user_params("hic", {"dnase": truthy}) == [], truthy
+        assert missing_user_params("hic", {"no_digestion": truthy}) == [], truthy
 
 
-def test_dnase_false_still_requires_digestion():
-    assert [s["name"] for s in missing_user_params("hic", {"dnase": False})] == ["digestion"]
+def test_no_digestion_false_still_requires_digestion():
+    assert [s["name"] for s in missing_user_params("hic", {"no_digestion": False})] == ["digestion"]
 
 
-def test_dnase_is_not_a_valid_digestion_value():
-    """It would fail nf-schema: the enum is hindiii|mboi|dpnii|arima."""
-    assert validate_user_params("hic", {"digestion": "dnase"})
+def test_no_digestion_is_not_a_valid_digestion_value():
+    """It would fail nf-schema: the enum is hindiii|mboi|dpnii|arima|arimaV2."""
+    assert validate_user_params("hic", {"digestion": "no_digestion"})
+
+
+def test_the_retired_dnase_flag_no_longer_escapes_the_digestion_question():
+    """3.0.0 renamed 2.1.0's `dnase` to `no_digestion`; the old name is not a param of the run."""
+    assert [s["name"] for s in missing_user_params("hic", {"dnase": True})] == ["digestion"]
 
 
 def test_hic_accepts_a_real_enzyme():
     assert validate_user_params("hic", {"digestion": "arima"}) == []
+    assert validate_user_params("hic", {"digestion": "arimaV2"}) == []  # 3.0.0's four-enzyme kit
 
 
 # --- the question the user actually sees ---------------------------------------
