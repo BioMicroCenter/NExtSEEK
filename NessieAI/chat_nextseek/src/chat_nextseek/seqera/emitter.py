@@ -654,7 +654,7 @@ def _vcf_from_meta(meta: Mapping[str, Any]) -> str:
     return sorted(found, key=lambda p: 0 if p.startswith("/") else 1)[0] if found else ""
 
 
-#: nf-core/oncoanalyser 3.0.0 long-format FASTQ row (usage.md "FASTQ"; lib/Utils.groovy parseInput).
+#: nf-core/oncoanalyser 3.0.1 long-format FASTQ row (usage.md "FASTQ"; lib/Utils.groovy parseInput).
 ONCOANALYSER_COLUMNS = ("group_id", "subject_id", "sample_id", "sample_type", "sequence_type",
                         "filetype", "info", "filepath")
 _LANE_TOKEN = re.compile(r"_L(\d{3})_", re.I)

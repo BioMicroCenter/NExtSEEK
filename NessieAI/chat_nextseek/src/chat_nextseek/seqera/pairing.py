@@ -11,9 +11,10 @@ asked about only when the run has a tumour tool or a tumour row.
 """
 from __future__ import annotations
 
-#: sarek 3.10.0 tools that need a tumour/normal pair. Their tumour-only modes are not offered.
-TUMOUR_TOOLS = frozenset({"ascat", "controlfreec", "msisensorpro", "muse", "mutect2",
-                          "sentieon_tnscope"})
+#: sarek 3.12.0 tools that need a tumour/normal pair. Their tumour-only modes are not offered.
+#: deepsomatic and parabricks_deepsomatic (3.11.0) are tumour/normal callers only.
+TUMOUR_TOOLS = frozenset({"ascat", "controlfreec", "deepsomatic", "msisensorpro", "muse", "mutect2",
+                          "parabricks_deepsomatic", "sentieon_tnscope"})
 _DECIDED = frozenset({"corroborated", "derived_uncorroborated"})
 _UNCLEAR = frozenset({"conflict", "absent"})
 _LABEL = {"0": "normal", "1": "tumour"}

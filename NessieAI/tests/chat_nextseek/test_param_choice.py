@@ -268,6 +268,9 @@ def test_a_must_choose_param_left_unset_is_named():
     assert [n for n, _ in pm.unchosen("rnaseq", {})] == ["extra_salmon_quant_args"]
     assert pm.unchosen("rnaseq", {"extra_salmon_quant_args": ""}) == []
     assert pm.unchosen("rnaseq", {"extra_salmon_quant_args": "--noLengthCorrection"}) == []
+    # rnafusion 4.2.0 defaults genomes_base to an S3 copy: the run must name the Luria bundle.
+    assert [n for n, _ in pm.unchosen("rnafusion", {})] == ["genomes_base"]
+    assert pm.unchosen("rnafusion", {"genomes_base": "/net/refs/rnafusion"}) == []
 
 
 def test_blank_is_a_choice_must_be_a_boolean(tmp_path, monkeypatch):
@@ -313,6 +316,18 @@ def test_configure_run_asks_for_an_unchosen_must_choose_param(tmp_path, hermetic
                         ["S1,,,1,H3K27ac,,"])
     out = json.loads(at.tool_configure_run(_Cfg({}), state, {"pipeline_key": "chipseq"}, str(tmp_path)))
     assert out["ok"] is False and out["needs_user_input"] == ["read_length"]
+
+
+def test_configure_run_asks_where_rnafusions_reference_bundle_is(tmp_path, hermetic_schema):
+    """rnafusion 4.2.0's genomes_base defaults to the public S3 copy, which a Luria job would
+    download on every run; configure_run asks for the Luria copy until one is sent."""
+    state = _menu_state(tmp_path, "rnafusion", "sample,fastq_1,fastq_2,strandedness", ["S1,,,reverse"])
+    out = json.loads(at.tool_configure_run(_Cfg({}), state, {"pipeline_key": "rnafusion"}, str(tmp_path)))
+    assert out["ok"] is False and out["needs_user_input"] == ["genomes_base"], out
+    assert "S3" in out["ask_the_user"] and out["ask_the_user"].endswith("Where is it on Luria?")
+    out = json.loads(at.tool_configure_run(_Cfg({}), state, {
+        "pipeline_key": "rnafusion", "params": {"genomes_base": "/net/refs/rnafusion"}}, str(tmp_path)))
+    assert "genomes_base" not in (out.get("needs_user_input") or []), out
 
 
 def test_chosen_numbers_and_booleans_reach_params_yml_typed(tmp_path, hermetic_schema):

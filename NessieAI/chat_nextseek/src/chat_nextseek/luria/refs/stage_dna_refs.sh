@@ -3,7 +3,7 @@
 # The owner runs this on Luria; Claude never does (it may only run bash -n).
 #   bash stage_dna_refs.sh <refs_root>        # <refs_root> = <LURIA_WORKING_PATH>/refs
 # Downloads nf-core's public iGenomes copy of the GATK GRCh38 bundle (the files
-# nf-core/sarek 3.10.0's own 'GATK.GRCh38' entry names) into <refs_root>/GATK.GRCh38/,
+# nf-core/sarek 3.10.0 to 3.12.0's own 'GATK.GRCh38' entry names) into <refs_root>/GATK.GRCh38/,
 # skips files already finished, and prints a sha256 manifest to paste back.
 # About 17 GB, the prebuilt BWA index included. Names must match run_script.LURIA_GENOMES
 # and LURIA_GENOME_RESOURCES.
