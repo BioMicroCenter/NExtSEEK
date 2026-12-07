@@ -1,6 +1,6 @@
 {
   "report_type": "NFCORE_VIRALMETAGENOME_SAMPLESHEET",
-  "description": "nf-core/viralmetagenome samplesheet context, aligned to the pinned 1.1.3 nextflow_schema.json and assets/schema_input.json. Untargeted viral genome reconstruction with iSNV detection.",
+  "description": "nf-core/viralmetagenome samplesheet context, aligned to the pinned 1.2.0 nextflow_schema.json and assets/schema_input.json. Untargeted viral genome reconstruction with iSNV detection.",
   "params": {
     "multiqc_title": {"type": "string", "default": null, "steerable": true},
     "save_intermediate_reads": {"type": "bool", "default": false, "steerable": true}
@@ -14,22 +14,22 @@
     "core_rule": "Columns are sample, fastq_1, fastq_2. sample and fastq_1 are required.",
     "required_columns": ["sample", "fastq_1"],
     "optional_columns": ["fastq_2"],
-    "reference_requirement": "NONE. The 1.1.3 schema declares no genome/fasta/gtf parameter — reconstruction is de novo, which is the point: it finds viruses without being told which to look for."
+    "reference_requirement": "NONE. The 1.2.0 schema declares no genome/fasta/gtf parameter — reconstruction is de novo, which is the point: it finds viruses without being told which to look for."
   },
   "samplesheet_template": [{"sample": null, "fastq_1": null, "fastq_2": null}],
   "examples": {
     "paired_metagenome": {"sample": "D.SEQ-260711ENG-12-PUB", "fastq_1": "/net/bmc-pub10/data1/bmc/fastq/mg_R1.fastq.gz", "fastq_2": "/net/bmc-pub10/data1/bmc/fastq/mg_R2.fastq.gz"}
   },
   "validation_rules": [
-    "Do NOT pass --genome, --fasta or --gtf: the 1.1.3 schema declares none of them.",
+    "Do NOT pass --genome, --fasta or --gtf: the 1.2.0 schema declares none of them.",
     "Use this when the virus is UNKNOWN. If the target virus is known, viralrecon gives a better-constrained answer.",
     "Input should be a shotgun metagenomic library. An amplicon library sent here reconstructs only what the primers targeted, which is not what the output implies."
   ],
   "notes": "NO MATCHING DATA IN NExtSEEK as of 2026-08-05: no registered viral or viral-metagenomic cohorts (19 viral mentions across 51,359 samples, none a sequencing cohort). Catalogued for future data.",
   "sources": [
     {"label": "nf-core/viralmetagenome usage docs", "url": "https://nf-co.re/viralmetagenome/latest/docs/usage/", "notes": "Workflow overview."},
-    {"label": "nf-core/viralmetagenome nextflow_schema.json @ 1.1.3", "url": "https://raw.githubusercontent.com/nf-core/viralmetagenome/1.1.3/nextflow_schema.json", "notes": "Authoritative: no required params beyond input/outdir; no genome/fasta/gtf."},
-    {"label": "nf-core/viralmetagenome assets/schema_input.json @ 1.1.3", "url": "https://raw.githubusercontent.com/nf-core/viralmetagenome/1.1.3/assets/schema_input.json", "notes": "Authoritative columns: sample and fastq_1 required."}
+    {"label": "nf-core/viralmetagenome nextflow_schema.json @ 1.2.0", "url": "https://raw.githubusercontent.com/nf-core/viralmetagenome/1.2.0/nextflow_schema.json", "notes": "Authoritative: no required params beyond input/outdir; no genome/fasta/gtf."},
+    {"label": "nf-core/viralmetagenome assets/schema_input.json @ 1.2.0", "url": "https://raw.githubusercontent.com/nf-core/viralmetagenome/1.2.0/assets/schema_input.json", "notes": "Authoritative columns: sample and fastq_1 required."}
   ],
   "schema": {
     "sections": {

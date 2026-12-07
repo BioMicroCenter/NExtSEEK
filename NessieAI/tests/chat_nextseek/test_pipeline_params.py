@@ -200,7 +200,7 @@ def test_seqinspector_is_registered_everywhere_a_pipeline_key_must_be():
         get_report_template_basename, nfcore_pipeline_from_report_type, normalize_report_type,
     )
     entry = get_pipeline_entry("seqinspector")
-    assert entry["default_revision"] == "1.1.0"
+    assert entry["default_revision"] == "1.1.2"
     assert entry["accepted_leaf_sample_types"] == ["D.SEQ"]
     assert entry["samplesheet_input_kind"] == "fastq"
     assert entry["default_genome"] is None

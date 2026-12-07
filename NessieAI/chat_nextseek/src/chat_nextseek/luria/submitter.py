@@ -24,7 +24,8 @@ try:
 except Exception:  # pragma: no cover
     _yaml = None
 
-from .run_script import (fill_samplesheet_refs, luria_params_overrides, luria_resource_params,
+from .run_script import (FETCHNGS_PRESTAGE_REVISION, fill_samplesheet_refs,
+                         luria_params_overrides, luria_resource_params,
                          luria_run_genome, pipeline_catalog_key, render_run_script,
                          render_luria_config, render_process_config, sanitize_job_name,
                          validate_resources)
@@ -269,7 +270,8 @@ def _submit_one(entry, idx, parent, working, luria_env, resources, job_name, key
         return None
     nextflow_version = catalog_entry.get("nextflow_version")
     fastq_cache = f"{working}/fastq_cache"
-    fetchngs_rev = NFCORE_PIPELINE_CATALOG.get("fetchngs", {}).get("default_revision", "1.12.0")
+    # The pre-stage's own pin, not the catalog's fetchngs entry (see FETCHNGS_PRESTAGE_REVISION).
+    fetchngs_rev = FETCHNGS_PRESTAGE_REVISION
     # One validated allocation fills both run.sh's #SBATCH -n/--mem and luria.config's
     # executor limits, so Nextflow never schedules more than SLURM gave the job.
     res = validate_resources(resources)

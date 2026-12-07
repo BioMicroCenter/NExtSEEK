@@ -303,6 +303,21 @@ def test_submit_stages_helper_and_sets_needs_fetch_for_srr_sheet(monkeypatch, tm
     assert captured["needs_fetch"] is True
     assert captured["fastq_cache"] == "/work/fastq_cache"
     assert any(name == "fetchngs_helpers.py" for name, _ in scps)   # helper staged
+    # The pre-stage runs its own pinned fetchngs (the release its limits and /etc bind were
+    # verified with), not whatever the catalog's fetchngs entry has moved to.
+    assert captured["fetchngs_revision"] == "1.12.0"
+
+
+def test_the_fetchngs_pre_stage_pin_is_its_own(monkeypatch):
+    """The catalog's fetchngs entry may move ahead; the pre-stage follows only its own pin."""
+    from chat_nextseek.luria.run_script import FETCHNGS_PRESTAGE_REVISION
+    from chat_nextseek.seqera.catalog import NFCORE_PIPELINE_CATALOG
+    monkeypatch.setitem(NFCORE_PIPELINE_CATALOG["fetchngs"], "default_revision", "9.9.9")
+    assert FETCHNGS_PRESTAGE_REVISION == "1.12.0"
+    import inspect
+    assert inspect.signature(sub.render_run_script).parameters["fetchngs_revision"].default \
+        == FETCHNGS_PRESTAGE_REVISION
+    assert 'NFCORE_PIPELINE_CATALOG.get("fetchngs"' not in inspect.getsource(sub)
 
 
 def test_submit_no_fetch_for_all_local_sheet(monkeypatch, tmp_path):

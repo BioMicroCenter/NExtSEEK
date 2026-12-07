@@ -1,6 +1,6 @@
 {
   "report_type": "NFCORE_DETAXIZER_SAMPLESHEET",
-  "description": "nf-core/detaxizer samplesheet context, aligned to the pinned 1.3.0 schemas. Identifies and optionally removes contaminating sequences from raw data.",
+  "description": "nf-core/detaxizer samplesheet context, aligned to the pinned 1.4.0 schemas. Identifies and optionally removes contaminating sequences from raw data.",
   "params": {
     "classification_bbduk": {
       "type": "bool",
@@ -56,7 +56,7 @@
     "repository": "https://github.com/nf-core/detaxizer",
     "documentation_url": "https://nf-co.re/detaxizer/latest/docs/usage/",
     "input_file_type": "csv",
-    "core_rule": "Columns are sample, short_reads_fastq_1, short_reads_fastq_2, long_reads_fastq_1. NOTE the non-standard read column names: this pipeline does NOT use fastq_1/fastq_2. The 1.3.0 schema marks none of them strictly required, but a row with no reads does nothing.",
+    "core_rule": "Columns are sample, short_reads_fastq_1, short_reads_fastq_2, long_reads_fastq_1. NOTE the non-standard read column names: this pipeline does NOT use fastq_1/fastq_2. The 1.4.0 schema marks none of them strictly required, but a row with no reads does nothing.",
     "required_columns": [
       "sample",
       "short_reads_fastq_1",
@@ -65,7 +65,7 @@
     "optional_columns": [
       "long_reads_fastq_1"
     ],
-    "reference_requirement": "A HUMAN (or other contaminant) reference is required in practice, and which one depends on the classifier. With the curated bbduk path it is the local Luria GRCh38 FASTA via fasta_bbduk \u2014 no download. The Kraken2 path instead needs a Kraken2 database (schema default: a 64 GB remote tarball) and is NOT provisioned on Luria. Only `genome` is declared among the usual reference flags at 1.3.0; there is no fasta or gtf param."
+    "reference_requirement": "A HUMAN (or other contaminant) reference is required in practice, and which one depends on the classifier. With the curated bbduk path it is the local Luria GRCh38 FASTA via fasta_bbduk \u2014 no download. The Kraken2 path instead needs a Kraken2 database (schema default: a 64 GB remote tarball) and is NOT provisioned on Luria. Only `genome` is declared among the usual reference flags at 1.4.0; there is no fasta or gtf param."
   },
   "samplesheet_template": [
     {
@@ -80,7 +80,7 @@
     "KRAKEN2 IS THE DEFAULT CLASSIFIER. workflows/detaxizer.nf gates it on `(!classification_kraken2 && !classification_bbduk) || classification_kraken2` \u2014 so with both flags off it still runs, and stages params.kraken2db, a 64 GB S3 tarball. Setting classification_kraken2=false alone does NOT disable it. Verified the hard way: a run was cancelled 4.2 GB into that download on 2026-08-05.",
     "Keep classification_bbduk true and fasta_bbduk pointed at a local FASTA. That is what keeps Kraken2 out of the DAG.",
     "Do NOT leave fasta_bbduk empty while bbduk is on \u2014 the workflow then falls back to getGenomeAttribute('fasta'), i.e. iGenomes on S3.",
-    "Do NOT pass --fasta or --gtf: the 1.3.0 schema declares neither.",
+    "Do NOT pass --fasta or --gtf: the 1.4.0 schema declares neither.",
     "Keep enable_filter false on a first pass. Identification is reversible; filtering the reads is not.",
     "long_reads_fastq_1 is for long-read libraries; NExtSEEK holds none, so leave it blank."
   ],
@@ -92,18 +92,18 @@
       "notes": "Workflow overview and samplesheet layout."
     },
     {
-      "label": "nf-core/detaxizer nextflow_schema.json @ 1.3.0",
-      "url": "https://raw.githubusercontent.com/nf-core/detaxizer/1.3.0/nextflow_schema.json",
+      "label": "nf-core/detaxizer nextflow_schema.json @ 1.4.0",
+      "url": "https://raw.githubusercontent.com/nf-core/detaxizer/1.4.0/nextflow_schema.json",
       "notes": "Authoritative: no required params beyond input/outdir; only `genome` declared among the reference options."
     },
     {
-      "label": "nf-core/detaxizer assets/schema_input.json @ 1.3.0",
-      "url": "https://raw.githubusercontent.com/nf-core/detaxizer/1.3.0/assets/schema_input.json",
+      "label": "nf-core/detaxizer assets/schema_input.json @ 1.4.0",
+      "url": "https://raw.githubusercontent.com/nf-core/detaxizer/1.4.0/assets/schema_input.json",
       "notes": "Authoritative columns: sample, short_reads_fastq_1, short_reads_fastq_2, long_reads_fastq_1; the schema marks none as strictly required."
     },
     {
-      "label": "nf-core/detaxizer workflows/detaxizer.nf @ 1.3.0",
-      "url": "https://raw.githubusercontent.com/nf-core/detaxizer/1.3.0/workflows/detaxizer.nf",
+      "label": "nf-core/detaxizer workflows/detaxizer.nf @ 1.4.0",
+      "url": "https://raw.githubusercontent.com/nf-core/detaxizer/1.4.0/workflows/detaxizer.nf",
       "notes": "Authoritative on classifier selection: line ~136 stages the Kraken2 database whenever both classifier flags are unset."
     }
   ],

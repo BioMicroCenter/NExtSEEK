@@ -620,6 +620,13 @@ def render_executor_config(resources: dict | None, nextflow_version: str | None 
 # the job failed with 0 of 6 samples. wget runs with -T 60 -t 5, so a stalled transfer still
 # fails within minutes; the longer limit only lets a slow, live one finish. Three attempts of
 # 24, 48 and 72 h stay inside the 14-day limit the job ran under. A retry starts the file over.
+# The pre-stage's own fetchngs release, pinned apart from the catalog's fetchngs entry: the
+# limits above and render_fetchngs_config's /etc bind were read from, and verified on Luria
+# with, this tag. 1.13.0 keeps the process names and the fastq/ and metadata/ layout, but
+# swaps SRA_FASTQ_FTP's wget container for a Seqera Wave image and loads two plugins
+# (nf-core-utils, nf-schema 2.7.3) at start-up; neither has run on Luria. Move this only after
+# a Luria download run at the new tag.
+FETCHNGS_PRESTAGE_REVISION = "1.12.0"
 _FETCHNGS_DOWNLOAD_PROCESSES = ("SRA_FASTQ_FTP", "SRATOOLS_PREFETCH", "SRATOOLS_FASTERQDUMP",
                                 "ASPERA_CLI")
 _FETCHNGS_DOWNLOAD_HOURS = 24
@@ -703,7 +710,7 @@ def render_run_script(*, job_name: str, pipeline: str, revision: str, run_dir: s
                       resources: dict | None, refs_root: str | None = None,
                       aligner: str | None = None, working: str | None = None,
                       needs_fetch: bool = False, fastq_cache: str | None = None,
-                      fetchngs_revision: str = "1.12.0",
+                      fetchngs_revision: str = FETCHNGS_PRESTAGE_REVISION,
                       reference_cli_flags: Sequence[str] | None = None,
                       input_arg: str = "samplesheet.csv",
                       nextflow_version: str | None = None) -> str:

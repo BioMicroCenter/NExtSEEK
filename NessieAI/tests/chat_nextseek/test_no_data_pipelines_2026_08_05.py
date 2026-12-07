@@ -26,14 +26,14 @@ TEMPLATES = CHAT_NEXTSEEK_DIR / "src/chat_nextseek/reports/templates/nfcore"
 
 # key: (revision, reference_cli_flags, required_columns, samplesheet_input_kind)
 CENSUS_BATCH = {
-    "bacass":          ("2.6.1", [],                          ["ID", "R1", "R2"],            "fastq"),
+    "bacass":          ("2.7.0", [],                          ["ID", "R1", "R2"],            "fastq"),
     "bactmap":         ("1.0.0", [],                          ["sample", "fastq_1", "fastq_2"], "fastq"),
-    "pacvar":          ("1.1.0", ["genome", "fasta"],         ["sample", "bam"],             "bam"),
+    "pacvar":          ("1.2.0", ["genome", "fasta"],         ["sample", "bam"],             "bam"),
     "viralrecon":      ("3.0.0", ["genome", "fasta"],         ["sample", "fastq_1", "fastq_2"], "fastq"),
-    "viralmetagenome": ("1.1.3", [],                          ["sample", "fastq_1"],         "fastq"),
+    "viralmetagenome": ("1.2.0", [],                          ["sample", "fastq_1"],         "fastq"),
     "viralintegration": ("0.1.1", ["genome", "fasta", "gtf"], ["sample", "fastq_1"],         "fastq"),
-    "magmap":          ("1.1.0", [],                          ["sample", "fastq_1"],         "fastq"),
-    "metatdenovo":     ("1.4.0", [],                          ["sample", "fastq_1"],         "fastq"),
+    "magmap":          ("1.3.1", [],                          ["sample", "fastq_1"],         "fastq"),
+    "metatdenovo":     ("2.0.0", [],                          ["sample", "fastq_1"],         "fastq"),
 }
 
 

@@ -72,13 +72,16 @@ def test_mag_keeps_the_gtdb_database_unstaged():
         "neither skip_binqc nor skip_gtdbtk is set — mag will stage the GTDB-Tk database")
 
 
-# --- bacass: assembly_type has no default and error()s ------------------------
+# --- bacass: assembly_type is chosen, not left to the pipeline ----------------
 
 def test_bacass_sets_assembly_type():
-    """bacass declares no default for assembly_type and error()s without one."""
+    """bacass before 2.7.0 had no default for assembly_type and error()ed without one; 2.7.0
+    defaults to 'auto', which routes by the filled read columns and suffixes output ids. The
+    curated value stays an explicit read type, so a run never depends on either."""
     p = curated("bacass")
     assert p.get("assembly_type") in ("short", "long", "hybrid"), (
-        "bacass has no default assembly_type and aborts at validation without it")
+        "bacass's assembly_type is left to the pipeline: an abort before 2.7.0, auto-routing "
+        "with relabelled ids from 2.7.0")
 
 
 def test_bacass_skips_both_database_steps():
