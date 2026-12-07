@@ -375,7 +375,7 @@ def test_nanoseq_aligns_because_its_reference_goes_in_each_row():
 
 
 def test_mag_read_columns_are_renamed_by_the_existing_alias_hook():
-    """mag wants short_reads_1/2, not fastq_1/2 — the same mechanism ampliseq uses,
+    """mag wants short_reads_1/2, not fastq_1/2 — the same mechanism bacass uses,
     so this needed no emitter change beyond a dict entry."""
     from chat_nextseek.seqera.emitter import PIPELINE_COLUMN_ALIASES
     assert PIPELINE_COLUMN_ALIASES["mag"] == {"fastq_1": "short_reads_1",

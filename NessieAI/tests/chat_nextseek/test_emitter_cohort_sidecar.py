@@ -1,10 +1,17 @@
+import csv
 import json
+
+
+def _sheet_header(out_dir):
+    with (out_dir / "samplesheet.csv").open(newline="") as fh:
+        return next(csv.reader(fh))
 
 
 def test_the_sidecar_survives_a_pipeline_that_renames_sample_away(tmp_path):
     """Regression for the post-remap sidecar bug.
 
-    ampliseq renames `sample` -> `sampleID` on the CSV (PIPELINE_COLUMN_ALIASES).
+    bacass renames `sample` -> `ID` on the CSV (PIPELINE_COLUMN_ALIASES). ampliseq did
+    (`sampleID`) until 3.0.0 moved it to the standard columns.
     Before the fix, emit_nfcore_artifacts built the sidecar from the post-remap
     rows, so `row.get("sample")` was always missing and every nfcore_sample came
     out "" — silently converting "this run processed these samples" into "this
@@ -17,14 +24,14 @@ def test_the_sidecar_survives_a_pipeline_that_renames_sample_away(tmp_path):
     rows = [{"sample": "REAL_SAMPLE_A", "accession": "D.SEQ-EXAMPLE-9"}]
     meta = {"D.SEQ-EXAMPLE-9": {"Link_PrimaryData": "/net/bmc-lab/REAL_SAMPLE_A_R1.fastq.gz",
                                 "Link_SecondaryData": "/net/bmc-lab/REAL_SAMPLE_A_R2.fastq.gz"}}
-    res = emit_nfcore_artifacts(tmp_path, pipeline="ampliseq", samplesheet_rows=rows,
+    res = emit_nfcore_artifacts(tmp_path, pipeline="bacass", samplesheet_rows=rows,
                                 resolutions=[], accession_metadata=meta, launch_plan=None,
                                 tower_env={}, selector_rationale="t")
 
     # Confirm this actually exercised the aliased path: the CSV really did rename
     # `sample` away, and the real name is nowhere in the CSV headers/columns.
-    sheet_text = (tmp_path / "samplesheet.csv").read_text()
-    assert "sampleID" in sheet_text
+    header = _sheet_header(tmp_path)
+    assert "ID" in header and "sample" not in header
 
     cohort = json.loads((tmp_path / "cohort.json").read_text())
     assert len(cohort) == 1
@@ -128,8 +135,8 @@ def test_ena_fanout_cohort_entry_keeps_the_real_sample_name(tmp_path):
 
     Dormant on the Luria path (resolutions=[] there), but reachable directly by
     constructing a non-missing ENAResolution/ENARun, which is plain dataclass
-    construction — no network. Pipeline ampliseq is reused so the alias rename
-    (`sample` -> `sampleID`) is also exercised in this branch.
+    construction — no network. Pipeline bacass is reused so the alias rename
+    (`sample` -> `ID`) is also exercised in this branch.
     """
     from chat_nextseek.seqera.emitter import emit_nfcore_artifacts
     from chat_nextseek.seqera.ena import ENAResolution, ENARun
@@ -141,12 +148,12 @@ def test_ena_fanout_cohort_entry_keeps_the_real_sample_name(tmp_path):
                fastq_2="https://ftp.sra.ebi.ac.uk/SRR0000001_2.fastq.gz",
                layout="PAIRED"),
     ])]
-    res = emit_nfcore_artifacts(tmp_path, pipeline="ampliseq", samplesheet_rows=rows,
+    res = emit_nfcore_artifacts(tmp_path, pipeline="bacass", samplesheet_rows=rows,
                                 resolutions=resolutions, accession_metadata={}, launch_plan=None,
                                 tower_env={}, selector_rationale="t")
 
-    sheet_text = (tmp_path / "samplesheet.csv").read_text()
-    assert "sampleID" in sheet_text
+    header = _sheet_header(tmp_path)
+    assert "ID" in header and "sample" not in header
 
     cohort = json.loads((tmp_path / "cohort.json").read_text())
     assert len(cohort) == 1

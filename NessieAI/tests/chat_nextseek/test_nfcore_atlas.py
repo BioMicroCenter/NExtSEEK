@@ -413,7 +413,7 @@ def test_a_one_sample_per_library_3prime_tag_library_stays_rnaseq():
 
 
 # ---------------------------------------------------------------------------
-# Microbial communities: amplicon (ampliseq 2.10.0) against shotgun (mag 5.5.0)
+# Microbial communities: amplicon (ampliseq 3.1.0) against shotgun (mag 5.5.0)
 #
 # Both read the DNA of a community and both answer "which microbes are here", so the
 # library prep is the only thing that tells them apart: PCR of one marker gene, or all
@@ -428,8 +428,8 @@ def test_amplicon_and_shotgun_metagenomes_ask_which_prep_both_ways():
 
 
 def test_ampliseq_names_the_primers_and_the_marker_gene_it_needs():
-    """FW_primer and RV_primer abort the run unless skip_cutadapt (the template's required_user_params);
-    the marker gene sets dada_ref_taxonomy (nextflow_schema.json 2.10.0, docs/usage.md)."""
+    """primer_fwd and primer_rev abort the run unless skip_cutadapt (the template's required_user_params);
+    the marker gene sets dada_ref_taxonomy (nextflow_schema.json 3.1.0, docs/usage.md)."""
     entry = load_atlas()["pipelines"]["ampliseq"]
     need = entry["input_you_must_have"]
     assert "primer" in need and "skip_cutadapt" in need and "dada_ref_taxonomy" in need

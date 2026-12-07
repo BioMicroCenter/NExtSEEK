@@ -501,15 +501,16 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "ampliseq": {
         "repo": "https://github.com/nf-core/ampliseq",
-        "default_revision": "2.10.0",
+        "default_revision": "3.1.0",
         "description": "Amplicon (16S/ITS) microbial profiling.",
         "common_assays": ["16S", "ITS", "amplicon", "microbiome"],
         "default_genome": None,
         "default_profile": "docker",
         "reference_cli_flags": [],
-        # reverseReads is optional in 2.10.0's assets/schema_input.json (single-end runs leave
-        # it out); the emitter still writes it for every paired-end row.
-        "required_columns": ["sampleID", "forwardReads"],
+        # 3.0.0 renamed the columns to the standard sample/fastq_1/fastq_2. fastq_2 is
+        # optional in 3.1.0's assets/schema_input.json (single-end runs leave it out); the
+        # emitter still writes it for every paired-end row.
+        "required_columns": ["sample", "fastq_1"],
         "samplesheet_input_kind": "fastq",
         "accepted_leaf_sample_types": ["D.SEQ"],
         "accepted_assay_patterns": [
@@ -712,7 +713,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
         "reference_cli_flags": [],
         "default_profile": "singularity",
         # NOT fastq_1/fastq_2 — mag names them short_reads_1/2. PIPELINE_COLUMN_ALIASES
-        # in the emitter does the rename, the same mechanism ampliseq already uses.
+        # in the emitter does the rename.
         "required_columns": ["sample", "group"],
         "samplesheet_input_kind": "fastq",
         "accepted_leaf_sample_types": ["D.SEQ"],

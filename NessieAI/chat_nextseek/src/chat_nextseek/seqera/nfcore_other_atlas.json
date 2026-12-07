@@ -173,10 +173,10 @@
       }
     },
     "ampliseq": {
-      "revision": "2.10.0",
-      "answers": "Which microbes are in each sample, and in what relative proportions, from amplicon sequencing of a marker gene (16S rRNA for bacteria and archaea, ITS for fungi, 18S for other eukaryotes, COI for animals): reads are primer-trimmed (Cutadapt) and denoised into amplicon sequence variants (DADA2), each variant is given a taxonomy from a reference database (SILVA by default), and the run writes count and relative-abundance tables per taxonomic level, alpha and beta diversity and, with a metadata sheet of sample groups, diversity and differential-abundance comparisons (QIIME2, ANCOM-BC).",
-      "assumes_prep": "PCR amplification of one marker-gene region with known primers (515F/806R for the 16S V4 region, 341F/785R for V3-V4, ITS1F/ITS2 for fungi), then Illumina paired-end sequencing; single-end Illumina, PacBio and Ion Torrent reads run with their own flag. Not shotgun metagenomes, which have no primer and are assembled by mag; not an isolate genome.",
-      "input_you_must_have": "Gzipped FASTQ per sample (sample names must start with a letter; the launch rewrites NExtSEEK UIDs to fit and keeps the link). The forward and reverse PCR primer sequences, a bench fact NExtSEEK does not record, unless the reads are already primer-trimmed (then skip_cutadapt). Which marker gene was amplified, since it sets the taxonomy database (dada_ref_taxonomy) and, for paired-end ITS, illumina_pe_its. Optionally a metadata sheet of sample groups for the diversity and differential-abundance tests.",
+      "revision": "3.1.0",
+      "answers": "Which microbes are in each sample, and in what relative proportions, from amplicon sequencing of a marker gene (16S rRNA for bacteria and archaea, ITS for fungi, 18S for other eukaryotes, COI for animals): reads are primer-trimmed (Cutadapt) and denoised into amplicon sequence variants (DADA2, pooling all samples; Savont for Oxford Nanopore reads), each variant is given a taxonomy from a reference database (SBDI-GTDB, a curated GTDB 16S database, by default), and the run writes count and relative-abundance tables per taxonomic level, alpha and beta diversity and, with a metadata sheet of sample groups, diversity and differential-abundance comparisons (QIIME2, ANCOM-BC).",
+      "assumes_prep": "PCR amplification of one marker-gene region with known primers (515F/806R for the 16S V4 region, 341F/785R for V3-V4, ITS1F/ITS2 for fungi), then Illumina paired-end sequencing; single-end Illumina, PacBio HiFi, Ion Torrent and Oxford Nanopore reads run with their own sequencing_type. Not shotgun metagenomes, which have no primer and are assembled by mag; not an isolate genome.",
+      "input_you_must_have": "Gzipped FASTQ per sample (sample names must start with a letter; the launch rewrites NExtSEEK UIDs to fit and keeps the link). The forward and reverse PCR primer sequences, a bench fact NExtSEEK does not record, unless the reads are already primer-trimmed (then skip_cutadapt). Which marker gene was amplified, since it sets the taxonomy database (dada_ref_taxonomy) and, for paired-end ITS, illumina_pe_readthrough. Optionally a metadata sheet of sample groups for the diversity and differential-abundance tests.",
       "data_signals": {
         "library_strategy": [
           "AMPLICON",
@@ -201,7 +201,7 @@
           "Earth Microbiome Project"
         ]
       },
-      "species_constraint": "The sample is a community, so no reference genome is needed, but the marker gene must have a taxonomy database: 16S (bacteria and archaea: SILVA, GTDB, RDP), ITS (fungi: UNITE), 18S (PR2) or COI (COIDB, MIDORI2). An amplicon of another gene is denoised but cannot be classified.",
+      "species_constraint": "The sample is a community, so no reference genome is needed, but the marker gene must have a taxonomy database: 16S (bacteria and archaea: SILVA, GTDB, RDP), ITS (fungi: UNITE, GloSED), 18S (PR2) or COI (COIDB; MIDORI2 through SINTAX or VSEARCH-LCA only). An amplicon of another gene is denoised but cannot be classified.",
       "versus": {
         "mag": {
           "differs_by": "mag assembles shotgun metagenomes into contigs and genomes (bins); ampliseq denoises PCR amplicons of one marker gene into sequence variants and gives their taxonomy and relative abundance. A question about which taxa are present and how their proportions differ between groups fits ampliseq on amplicon data; it fits mag only when the libraries are shotgun.",

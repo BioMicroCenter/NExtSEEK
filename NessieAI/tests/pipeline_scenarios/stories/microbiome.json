@@ -19,8 +19,8 @@
       "launch": {
         "built": true,
         "must_match": {
-          "FW_primer": "GTGYCAGCMGCCGCGGTAA",
-          "RV_primer": "GGACTACNVGGGTWTCTAAT"
+          "primer_fwd": "GTGYCAGCMGCCGCGGTAA",
+          "primer_rev": "GGACTACNVGGGTWTCTAAT"
         }
       },
       "history": [],
@@ -52,8 +52,8 @@
       "launch": {
         "built": true,
         "must_match": {
-          "FW_primer": "GTGYCAGCMGCCGCGGTAA",
-          "RV_primer": "GGACTACNVGGGTWTCTAAT"
+          "primer_fwd": "GTGYCAGCMGCCGCGGTAA",
+          "primer_rev": "GGACTACNVGGGTWTCTAAT"
         }
       },
       "history": [],
@@ -85,8 +85,8 @@
       "launch": {
         "built": true,
         "must_match": {
-          "FW_primer": "GTGYCAGCMGCCGCGGTAA",
-          "RV_primer": "GGACTACNVGGGTWTCTAAT"
+          "primer_fwd": "GTGYCAGCMGCCGCGGTAA",
+          "primer_rev": "GGACTACNVGGGTWTCTAAT"
         }
       },
       "history": [],
@@ -118,8 +118,8 @@
       "launch": {
         "built": true,
         "must_match": {
-          "FW_primer": "GTGYCAGCMGCCGCGGTAA",
-          "RV_primer": "GGACTACNVGGGTWTCTAAT"
+          "primer_fwd": "GTGYCAGCMGCCGCGGTAA",
+          "primer_rev": "GGACTACNVGGGTWTCTAAT"
         }
       },
       "history": [],

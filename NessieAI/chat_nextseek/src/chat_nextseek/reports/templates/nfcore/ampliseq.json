@@ -2,17 +2,17 @@
   "report_type": "NFCORE_AMPLISEQ_SAMPLESHEET",
   "description": "nf-core/ampliseq samplesheet context for 16S/ITS/amplicon microbial profiling.",
   "params": {
-    "FW_primer": {
+    "primer_fwd": {
       "type": "string",
       "default": null,
       "steerable": true,
-      "help": "Forward primer sequence. REQUIRED unless skip_cutadapt is set \u2014 ampliseq error()s without it."
+      "help": "Forward primer sequence (FW_primer before 3.0.0). REQUIRED unless skip_cutadapt is set \u2014 ampliseq error()s without it."
     },
-    "RV_primer": {
+    "primer_rev": {
       "type": "string",
       "default": null,
       "steerable": true,
-      "help": "Reverse primer sequence. Same requirement as FW_primer."
+      "help": "Reverse primer sequence (RV_primer before 3.0.0). Same requirement as primer_fwd."
     },
     "skip_cutadapt": {
       "type": "bool",
@@ -25,18 +25,23 @@
       "allowed": [
         "coidb",
         "coidb=221216",
+        "glosed",
+        "glosed=1.0.0",
+        "greengenes2",
+        "greengenes2=2024.09",
         "gtdb",
         "gtdb=R05-RS95",
         "gtdb=R06-RS202",
         "gtdb=R07-RS207",
         "gtdb=R08-RS214",
         "gtdb=R09-RS220",
-        "midori2-co1",
-        "midori2-co1=gb250",
+        "gtdb=R10-RS226",
+        "gtdb=R11-RS232",
         "pr2",
         "pr2=4.13.0",
         "pr2=4.14.0",
         "pr2=5.0.0",
+        "pr2=5.1.0",
         "rdp",
         "rdp=18",
         "sbdi-gtdb",
@@ -44,23 +49,31 @@
         "sbdi-gtdb=R06-RS202-3",
         "sbdi-gtdb=R07-RS207-1",
         "sbdi-gtdb=R08-RS214-1",
+        "sbdi-gtdb=R09-RS220-1",
+        "sbdi-gtdb=R09-RS220-2",
+        "sbdi-gtdb=R10-RS226-2",
+        "sbdi-gtdb=R11-RS232-1",
         "silva",
         "silva=132",
         "silva=138",
+        "silva=138.2",
+        "silva=144",
         "unite-alleuk",
+        "unite-alleuk=10.0",
         "unite-alleuk=8.2",
         "unite-alleuk=8.3",
         "unite-alleuk=9.0",
         "unite-fungi",
+        "unite-fungi=10.0",
         "unite-fungi=8.2",
         "unite-fungi=8.3",
         "unite-fungi=9.0",
         "zehr-nifh",
         "zehr-nifh=2.5.0"
       ],
-      "default": "silva=138",
+      "default": "sbdi-gtdb=R11-RS232-1",
       "steerable": true,
-      "help": "Taxonomic reference for DADA2, set from the marker gene amplified. silva=138 (the 2.10.0 default, ~200 MB across two files, downloaded on first use) for 16S rRNA of bacteria and archaea; gtdb or rdp are alternatives for 16S. Change from the default when the amplicon is not 16S: unite-fungi for fungal ITS, unite-alleuk for ITS of all eukaryotes, pr2 for 18S rRNA, coidb or midori2-co1 for COI, zehr-nifh for nifH. A 16S database on an ITS amplicon classifies nothing."
+      "help": "Taxonomic reference for DADA2, set from the marker gene amplified. sbdi-gtdb=R11-RS232-1 (upstream's default since 2.18.0, SBDI's curated GTDB 16S, downloaded on first use; ranks start at Domain) for 16S rRNA of bacteria and archaea; silva (SILVA 144), silva=138, gtdb, rdp or greengenes2 are alternatives for 16S. Change from the default when the amplicon is not 16S: unite-fungi for fungal ITS, unite-alleuk or glosed for ITS of all eukaryotes, pr2 for 18S rRNA, coidb for COI, zehr-nifh for nifH. midori2-co1 is not a DADA2 database since 3.1.0 (it is offered for SINTAX and VSEARCH-LCA). A 16S database on an ITS amplicon classifies nothing. ampliseq also takes a comma list of databases; this template offers one."
     },
     "skip_taxonomy": {
       "type": "bool",
@@ -72,19 +85,38 @@
       "type": "bool",
       "default": false,
       "steerable": true,
-      "help": "Trims the reference to the amplicon region. Needs primers \u2014 ampliseq error()s if set without them."
+      "help": "Trims the reference to the amplicon region. Needs primer_fwd and primer_rev \u2014 ampliseq error()s if set without them."
     },
     "skip_qiime": {
       "type": "bool",
       "default": false,
       "steerable": true,
-      "help": "QIIME2 downstream analysis. Note qiime_ref_taxonomy also needs primers when enabled."
+      "help": "QIIME2 downstream analysis. Note qiime_ref_taxonomy also needs primer_fwd and primer_rev when enabled."
     },
-    "illumina_pe_its": {
+    "sequencing_type": {
+      "type": "enum",
+      "allowed": [
+        "illumina_pe",
+        "illumina_se",
+        "iontorrent",
+        "pacbio",
+        "nanopore"
+      ],
+      "default": "illumina_pe",
+      "steerable": true,
+      "help": "Set from the data: the sequencing technology. illumina_pe (the default) for paired-end Illumina; illumina_se when the Illumina reads are single-end (no read 2); pacbio for PacBio HiFi (typically full-length 16S); iontorrent for Ion Torrent; nanopore for Oxford Nanopore R10.4, which ampliseq denoises with Savont instead of DADA2. Replaces 2.10.0's single_end, pacbio and iontorrent."
+    },
+    "illumina_pe_readthrough": {
       "type": "bool",
       "default": false,
       "steerable": true,
-      "help": "Set from the data: true for paired-end Illumina ITS amplicons, or any region whose length varies so much that the reads cannot be truncated to one length (DADA2 then trims by quality instead). Leave false (the default) for 16S and other fixed-length amplicons."
+      "help": "Set from the data: true for paired-end Illumina ITS amplicons, or any region whose length varies so much that the reads cannot be truncated to one length (DADA2 then trims by quality instead). Leave false (the default) for 16S and other fixed-length amplicons. Renamed from 2.10.0's illumina_pe_its."
+    },
+    "binned_quality": {
+      "type": "string",
+      "default": null,
+      "steerable": true,
+      "help": "Set from the data: the comma-separated quality bins of an instrument that writes binned quality scores (NovaSeq X v1.3: 2,9,24,40; MiSeq i100 v1.1 and later: 2,9,23,38), so DADA2's error model fits them. Leave unset for unbinned data; ampliseq stops early on reads that look binned and lists their scores. Replaces 2.10.0's illumina_novaseq. Not with sequencing_type pacbio."
     },
     "metadata": {
       "type": "string",
@@ -96,30 +128,6 @@
       "type": "string",
       "default": null,
       "steerable": true
-    },
-    "single_end": {
-      "type": "bool",
-      "default": false,
-      "steerable": true,
-      "help": "Set from the data: true when the Illumina reads are single-end (no read 2). ampliseq errors on single-end input without it. Default false (paired-end)."
-    },
-    "pacbio": {
-      "type": "bool",
-      "default": false,
-      "steerable": true,
-      "help": "Set from the data: true for PacBio (typically full-length 16S) reads, which changes the error model and filtering. Default false (Illumina)."
-    },
-    "iontorrent": {
-      "type": "bool",
-      "default": false,
-      "steerable": true,
-      "help": "Set from the data: true for Ion Torrent reads. Default false (Illumina)."
-    },
-    "illumina_novaseq": {
-      "type": "bool",
-      "default": false,
-      "steerable": true,
-      "help": "Set from the data: true when the reads come from a NovaSeq or another instrument with binned quality scores, which DADA2's default error model fits poorly. Default false."
     },
     "cut_its": {
       "type": "enum",
@@ -137,13 +145,13 @@
       "type": "int",
       "default": null,
       "steerable": true,
-      "help": "Length to truncate forward reads to before denoising. Leave unset (the default) and ampliseq picks it from the median quality (trunc_qmin); set it only when the user gives a value from their own quality profiles. Never set it for ITS (illumina_pe_its)."
+      "help": "Length to truncate forward reads to before denoising. Leave unset (the default) and ampliseq picks it from the median quality (trunc_qmin); set it only when the user gives a value from their own quality profiles. Never set it for ITS (illumina_pe_readthrough)."
     },
     "trunclenr": {
       "type": "int",
       "default": null,
       "steerable": true,
-      "help": "Length to truncate reverse reads to; as trunclenf. Too short a pair fails to merge, so leave unset unless the user gives it."
+      "help": "Length to truncate reverse reads to; as trunclenf. For paired-end reads set both or neither: ampliseq stops when only one is set. Too short a pair fails to merge, so leave unset unless the user gives it."
     },
     "exclude_taxa": {
       "type": "string",
@@ -174,32 +182,33 @@
   "pipeline": {
     "name": "nf-core/ampliseq",
     "repository": "https://github.com/nf-core/ampliseq",
-    "documentation_url": "https://nf-co.re/ampliseq/latest/docs/usage/",
+    "documentation_url": "https://nf-co.re/ampliseq/3.1.0/docs/usage/",
     "input_file_type": "tsv-or-csv",
-    "core_rule": "Required columns (samplesheet mode): sampleID, forwardReads; reverseReads for paired-end reads (2.10.0's assets/schema_input.json requires only the first two). Single-end runs leave reverseReads out or blank and set single_end.",
+    "core_rule": "Required columns (samplesheet mode): sample, fastq_1; fastq_2 for paired-end reads (3.1.0's assets/schema_input.json requires only the first two). Single-end runs leave fastq_2 out or blank and set sequencing_type (illumina_se, iontorrent, pacbio or nanopore).",
     "required_columns": [
-      "sampleID",
-      "forwardReads"
+      "sample",
+      "fastq_1"
     ],
     "optional_columns": [
-      "reverseReads",
+      "fastq_2",
       "run"
     ],
-    "reference_requirement": "No genome. A TAXONOMIC reference is downloaded instead \u2014 dada_ref_taxonomy, default SILVA 138.1 (~200 MB across two files) at this revision. Skippable via skip_taxonomy, which makes the run a plumbing test rather than an analysis. The 2.10.0 schema declares none of genome/fasta/gtf."
+    "reference_requirement": "No genome. A TAXONOMIC reference is downloaded instead \u2014 dada_ref_taxonomy, default SBDI-GTDB R11-RS232-1 at this revision. Skippable via skip_taxonomy, which makes the run a plumbing test rather than an analysis. The 3.1.0 schema declares none of genome/fasta/gtf."
   },
   "samplesheet_template": [
     {
-      "sampleID": null,
-      "forwardReads": null,
-      "reverseReads": null
+      "sample": null,
+      "fastq_1": null,
+      "fastq_2": null
     }
   ],
   "validation_rules": [
-    "The sample column is sampleID and the read columns are forwardReads / reverseReads \u2014 not sample/fastq_1/fastq_2.",
-    "FW_primer and RV_primer are REQUIRED unless skip_cutadapt is set. utils_nfcore_ampliseq_pipeline/main.nf error()s on `(!FW_primer || !RV_primer) && !skip_cutadapt`, so an unanswered primer aborts the run at validation before anything else happens.",
+    "The sample column is sample and the read columns are fastq_1 / fastq_2 (3.0.0 dropped the legacy sampleID / forwardReads / reverseReads sheet). Sample names must start with a letter and hold only letters, digits and underscores.",
+    "primer_fwd and primer_rev are REQUIRED unless skip_cutadapt is set. utils_nfcore_ampliseq_pipeline/main.nf error()s on `!multiregion && !input_fasta && (!primer_fwd || !primer_rev) && !skip_cutadapt`, so an unanswered primer aborts the run at validation before anything else happens.",
     "Only set skip_cutadapt when the reads are genuinely pre-trimmed. It silences the primer requirement but leaves primer sequence in the data if they are not.",
     "cut_dada_ref_taxonomy and qiime_ref_taxonomy ALSO require primers \u2014 ampliseq error()s on either without them, even when skip_cutadapt is set.",
-    "Do NOT pass --genome, --fasta or --gtf: the 2.10.0 schema declares none of them. This was the bug that made ampliseq unlaunchable for months.",
+    "sequencing_type must match the reads: illumina_pe (the default) needs fastq_2 on every row, and ampliseq stops on a row without one; any other sequencing_type reads fastq_1 only.",
+    "Do NOT pass --genome, --fasta or --gtf: the 3.1.0 schema declares none of them. This was the bug that made ampliseq unlaunchable for months.",
     "Verify the cohort is genuinely amplicon. 1,179 of our 2,057 D.SEQ are, which makes this the best-represented pipeline in the catalog."
   ],
   "report_writer_guidance": {
@@ -210,7 +219,7 @@
   },
   "required_user_params": [
     {
-      "name": "FW_primer",
+      "name": "primer_fwd",
       "scope": "run",
       "definition": "The forward PCR primer sequence used to amplify this library, written 5'->3' and WITHOUT any adapter. It is trimmed off the reads before anything else; leaving primer sequence in inflates the number of apparent variants. It is a bench fact and is not recorded in NExtSEEK. If the reads were already trimmed, say so and I will set skip_cutadapt instead.",
       "example": "GTGYCAGCMGCCGCGGTAA   (515F, the common 16S V4 forward primer)",
@@ -221,7 +230,7 @@
       }
     },
     {
-      "name": "RV_primer",
+      "name": "primer_rev",
       "scope": "run",
       "definition": "The reverse PCR primer sequence, 5'->3' and without adapter.",
       "example": "GGACTACNVGGGTWTCTAAT   (806R, the matching 16S V4 reverse primer)",
@@ -232,5 +241,5 @@
       }
     }
   ],
-  "notes": "The single best-represented library type we hold: 1,179 of 2,057 D.SEQ records are amplicon. It is also the pipeline that had never once run successfully \u2014 it was sent three reference flags it does not declare, which aborted every attempt until 2026-08-04. Primers are the second gate: they are a bench fact, so they are elicited rather than guessed."
+  "notes": "The single best-represented library type we hold: 1,179 of 2,057 D.SEQ records are amplicon. It is also the pipeline that had never once run successfully \u2014 it was sent three reference flags it does not declare, which aborted every attempt until 2026-08-04. Primers are the second gate: they are a bench fact, so they are elicited rather than guessed. At 3.1.0: 3.0.0 renamed the samplesheet columns to sample/fastq_1/fastq_2, the primers to primer_fwd/primer_rev and the platform flags to sequencing_type, made DADA2 pool samples by default (sample_inference pooled) and names the top rank Domain for 16S databases."
 }

@@ -29,7 +29,8 @@ from .tower_datasets import upload_samplesheet_as_dataset
 # pipelines require different names — map them here so the final samplesheet
 # matches the pipeline's expected schema.
 PIPELINE_COLUMN_ALIASES: dict[str, dict[str, str]] = {
-    "ampliseq": {"sample": "sampleID", "fastq_1": "forwardReads", "fastq_2": "reverseReads"},
+    # ampliseq needs no entry since 3.0.0: its samplesheet moved from sampleID/forwardReads/
+    # reverseReads to the standard sample/fastq_1/fastq_2.
     # mag names the short-read columns short_reads_1/2 and additionally requires a
     # `group` column (co-assembly grouping), which the row builder supplies.
     "mag": {"fastq_1": "short_reads_1", "fastq_2": "short_reads_2"},
@@ -214,7 +215,8 @@ def _upload_to_tower_dataset(
 #
 # We use the NExtSEEK UID as the sample name, which is the right default: it makes
 # every result traceable to a record. Most nf-core pipelines allow it — their id
-# pattern is `^\S+$`. ampliseq does not: it demands `^[a-zA-Z][a-zA-Z0-9_]+$`, and a
+# pattern is `^\S+$`. ampliseq does not: it demands `^[a-zA-Z][a-zA-Z0-9_]+$` for
+# `sample` (named `sampleID` before 3.0.0, the same pattern at 3.1.0), and a
 # UID like `D.SEQ-230512FOR-287-PUB` fails on both the dot and the hyphens. That
 # aborts the run at samplesheet validation, AFTER the reads have been downloaded.
 #
@@ -226,7 +228,7 @@ def _upload_to_tower_dataset(
 # reserved word gets a trailing '_'. Keep this map minimal rather than sanitising
 # globally — a mangled id that did not need mangling is a traceability loss for no gain.
 PIPELINE_SAMPLE_ID_RULES: dict[str, dict[str, Any]] = {
-    "ampliseq": {"column": "sampleID", "pattern": r"^[a-zA-Z][a-zA-Z0-9_]+$"},
+    "ampliseq": {"column": "sample", "pattern": r"^[a-zA-Z][a-zA-Z0-9_]+$"},
     "rnasplice": {"column": "sample", "pattern": r"^[a-zA-Z][a-zA-Z0-9._]*$",
                   # The words of the schema's `not` enum that the pattern lets through.
                   "reserved": frozenset({
