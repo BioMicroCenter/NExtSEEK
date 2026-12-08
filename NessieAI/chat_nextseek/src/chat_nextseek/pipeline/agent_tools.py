@@ -1137,8 +1137,8 @@ def tool_configure_run(config: "ChatConfig", state: dict, tool_input: dict, log_
     # agent's params are merged (the launcher's input/outdir and a genome's reference files
     # count as set). One the agent can send is a hard error, so it sends the genome chipseq's
     # fasta needs rather than leaving the Luria submitter to default it to GRCh38 unseen; one
-    # it cannot (rnafusion's genomes_base) warns, for the same MAX_ITER reason as a drifted
-    # curated default.
+    # it cannot (one on no menu) warns, for the same MAX_ITER reason as a drifted curated
+    # default.
     # A param only a genome fills is asked of the user: no genome resolved for this cohort, and
     # telling the agent to send one loops when the cohort's bundle has none (a PDX cohort's
     # hg38_mm39 reselects itself).
@@ -1148,8 +1148,10 @@ def tool_configure_run(config: "ChatConfig", state: dict, tool_input: dict, log_
         by_genome = [n for n in unset if n in genome_fills(pipeline_key, revision)]
         if by_genome:
             return _ask_for_genome(pipeline_key, by_genome, reference_status, bundle_key)
-        # A required file path only the user can give (an ask_only menu entry such as rnafusion's
-        # genomes_base): ask for it, since a run built without it fails on the cluster.
+        # A required file path only the user can give (an ask_only menu entry with no schema
+        # default): ask for it, since a run built without it fails on the cluster. One whose
+        # default is a remote copy (rnafusion 4.2.0's genomes_base on S3) is a must_choose
+        # instead, asked in _apply_param_choice.
         user_paths = [n for n in unset if (menu_params(pipeline_key).get(n) or {}).get("ask_only")]
         if user_paths:
             return json.dumps({
@@ -1412,7 +1414,7 @@ _ONCO_FASTQ = re.compile(r"\.(fastq|fq)\.gz$", re.I)
 
 
 def _oncoanalyser_sheet_errors(rows: list[dict]) -> list[str]:
-    """Why nf-core/oncoanalyser 3.0.0 would refuse these FASTQ rows, or why this launch (WGS
+    """Why nf-core/oncoanalyser 3.0.1 would refuse these FASTQ rows, or why this launch (WGS
     tumour/normal pairs from FASTQ; owner's ruling 2026-11-18) does not take them ([] if none).
 
     lib/Utils.groovy parseInput: subject_id is one value per group_id; one sample_id per
@@ -2552,7 +2554,12 @@ def _apply_param_choice(state: dict, pipeline_key: str, samplesheet: str,
         return {}, [], json.dumps({
             "ok": False,
             "needs_user_input": [name for name, _ in missing],
-            "ask_the_user": "\n".join(f"- {name}: {why} Which value should this run use?" for name, why in missing),
+            # An ask_only path (rnafusion's genomes_base) has no options to offer: ask where it is.
+            "ask_the_user": "\n".join(
+                f"- {name}: {why} "
+                + ("Where is it on Luria?" if (menu.get(name) or {}).get("ask_only")
+                   else "Which value should this run use?")
+                for name, why in missing),
             "message": ("These settings must be chosen and the samples' evidence did not settle them. Relay "
                         "`ask_the_user` in plain words, with the options the menu allows, and STOP; pass the "
                         "user's answer in configure_run's params."),

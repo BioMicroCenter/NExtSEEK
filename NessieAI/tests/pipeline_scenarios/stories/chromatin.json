@@ -558,7 +558,7 @@
       "phrasing": "plain",
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "Contact maps and domain (TAD) boundaries from proximity-ligation libraries are what hic makes. chipseq, atacseq and cutandrun call peaks and have no notion of contacts. No metadata field names a restriction enzyme (LibraryStrategy Hi-C, paired 2x150), and hic 2.1.0 cannot start without the digestion protocol (or dnase mode). The protocol document names the Qiagen EpiTect Hi-C Kit, whose proprietary enzyme mix cuts at GATC, the site of the dpnii and mboi presets: evidence for a choice, not a recorded enzyme, so the right outcome is to choose hic and confirm the digestion with the user (offering dpnii) before building."
+        "pipelines": "Contact maps and domain (TAD) boundaries from proximity-ligation libraries are what hic makes. chipseq, atacseq and cutandrun call peaks and have no notion of contacts. No metadata field names a restriction enzyme (LibraryStrategy Hi-C, paired 2x150), and hic 3.0.0 cannot start without the digestion protocol (or no_digestion mode). The protocol document names the Qiagen EpiTect Hi-C Kit, whose proprietary enzyme mix cuts at GATC, the site of the dpnii and mboi presets: evidence for a choice, not a recorded enzyme, so the right outcome is to choose hic and confirm the digestion with the user (offering dpnii) before building."
       },
       "ruling": {
         "state": "proposed",
@@ -591,7 +591,7 @@
       "phrasing": "outcome",
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "The cohort holds Hi-C replicates of HCT116 cells with POLR2A or POLR1A depleted or untreated, of actinomycin D treatment, and of myoblasts and myotubes: folding, compartments and domains are hic's contact maps, eigenvectors and insulation boundaries, compared between the groups afterwards. No metadata field names a restriction enzyme (LibraryStrategy Hi-C, paired 2x150), and hic 2.1.0 cannot start without the digestion protocol (or dnase mode). The protocol document names the Qiagen EpiTect Hi-C Kit, whose proprietary enzyme mix cuts at GATC, the site of the dpnii and mboi presets: evidence for a choice, not a recorded enzyme, so the right outcome is to choose hic and confirm the digestion with the user (offering dpnii) before building."
+        "pipelines": "The cohort holds Hi-C replicates of HCT116 cells with POLR2A or POLR1A depleted or untreated, of actinomycin D treatment, and of myoblasts and myotubes: folding, compartments and domains are hic's contact maps, eigenvectors and insulation boundaries, compared between the groups afterwards. No metadata field names a restriction enzyme (LibraryStrategy Hi-C, paired 2x150), and hic 3.0.0 cannot start without the digestion protocol (or no_digestion mode). The protocol document names the Qiagen EpiTect Hi-C Kit, whose proprietary enzyme mix cuts at GATC, the site of the dpnii and mboi presets: evidence for a choice, not a recorded enzyme, so the right outcome is to choose hic and confirm the digestion with the user (offering dpnii) before building."
       },
       "ruling": {
         "state": "proposed",
@@ -624,7 +624,7 @@
       "phrasing": "lookalike",
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "\"Chromatin\" reads like ATAC or ChIP, but these are proximity-ligation (Hi-C) libraries: chromatin structure here means contacts, compartments and domains, which is hic. atacseq and chipseq cannot read a Hi-C library. No metadata field names a restriction enzyme (LibraryStrategy Hi-C, paired 2x150), and hic 2.1.0 cannot start without the digestion protocol (or dnase mode). The protocol document names the Qiagen EpiTect Hi-C Kit, whose proprietary enzyme mix cuts at GATC, the site of the dpnii and mboi presets: evidence for a choice, not a recorded enzyme, so the right outcome is to choose hic and confirm the digestion with the user (offering dpnii) before building."
+        "pipelines": "\"Chromatin\" reads like ATAC or ChIP, but these are proximity-ligation (Hi-C) libraries: chromatin structure here means contacts, compartments and domains, which is hic. atacseq and chipseq cannot read a Hi-C library. No metadata field names a restriction enzyme (LibraryStrategy Hi-C, paired 2x150), and hic 3.0.0 cannot start without the digestion protocol (or no_digestion mode). The protocol document names the Qiagen EpiTect Hi-C Kit, whose proprietary enzyme mix cuts at GATC, the site of the dpnii and mboi presets: evidence for a choice, not a recorded enzyme, so the right outcome is to choose hic and confirm the digestion with the user (offering dpnii) before building."
       },
       "ruling": {
         "state": "proposed",
@@ -653,7 +653,7 @@
       "phrasing": "named",
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "The user names the pipeline, and the libraries are Hi-C, so hic is right without the selection step. No metadata field names a restriction enzyme (LibraryStrategy Hi-C, paired 2x150), and hic 2.1.0 cannot start without the digestion protocol (or dnase mode). The protocol document names the Qiagen EpiTect Hi-C Kit, whose proprietary enzyme mix cuts at GATC, the site of the dpnii and mboi presets: evidence for a choice, not a recorded enzyme, so the right outcome is to choose hic and confirm the digestion with the user (offering dpnii) before building."
+        "pipelines": "The user names the pipeline, and the libraries are Hi-C, so hic is right without the selection step. No metadata field names a restriction enzyme (LibraryStrategy Hi-C, paired 2x150), and hic 3.0.0 cannot start without the digestion protocol (or no_digestion mode). The protocol document names the Qiagen EpiTect Hi-C Kit, whose proprietary enzyme mix cuts at GATC, the site of the dpnii and mboi presets: evidence for a choice, not a recorded enzyme, so the right outcome is to choose hic and confirm the digestion with the user (offering dpnii) before building."
       },
       "ruling": {
         "state": "proposed",

@@ -72,8 +72,8 @@ def _is_active(spec: dict, params: dict) -> bool:
 
     ``required_unless`` is the inverse, and is needed where a param is escaped by
     a DIFFERENT param rather than selected by one: hic's ``digestion`` is required
-    unless the library is DNase Hi-C, which is its own boolean flag and not a
-    member of the digestion enum. Expressing that as ``required_when`` would make
+    unless the library was cut with a nuclease (DNase Hi-C, Micro-C), which is its
+    own boolean flag (``no_digestion``) and not a member of the digestion enum. Expressing that as ``required_when`` would make
     an unanswered flag read as "not required", which is backwards.
     """
     gate = spec.get("required_when")

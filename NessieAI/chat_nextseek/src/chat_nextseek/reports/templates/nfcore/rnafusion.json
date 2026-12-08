@@ -1,6 +1,6 @@
 {
   "report_type": "NFCORE_RNAFUSION_SAMPLESHEET",
-  "description": "nf-core/rnafusion context, aligned to the pinned 4.1.3 schema. Gene-fusion detection from RNA-seq (human).",
+  "description": "nf-core/rnafusion context, aligned to the pinned 4.2.0 schema. Gene-fusion detection from RNA-seq (human).",
   "params": {
     "tools":        {"type": "string",  "default": "arriba,starfusion,fusioncatcher", "steerable": true, "help": "Comma list of fusion callers to run (arriba, starfusion, fusioncatcher, stringtie, all). Lab default runs the three main callers."},
     "tools_cutoff": {"type": "integer", "default": 1,     "steerable": true, "help": "Minimum number of callers that must agree to report a fusion."},
@@ -16,15 +16,15 @@
   "pipeline": {
     "name": "nf-core/rnafusion",
     "repository": "https://github.com/nf-core/rnafusion",
-    "documentation_url": "https://nf-co.re/rnafusion/4.1.3/docs/usage/",
+    "documentation_url": "https://nf-co.re/rnafusion/4.2.0/docs/usage/",
     "input_file_type": "csv",
     "core_rule": "Columns: sample, fastq_1, fastq_2, strandedness. Human only. References are a large prebuilt bundle provisioned via genomes_base — not per-resource here.",
     "required_columns": ["sample", "fastq_1", "fastq_2", "strandedness"],
     "optional_columns": []
   },
-  "notes": "rnafusion is human-only (species=homo_sapiens, GRCh38). References are heavy (arriba/STAR-Fusion/FusionCatcher/COSMIC) and provisioned via genomes_base; reference_resources is [] because they are not the simple per-file bundle. If no local reference is configured, configure_run reports reference_status honestly rather than implying the run is ready.",
+  "notes": "rnafusion is human-only (species=homo_sapiens, GRCh38). References are heavy (arriba/STAR-Fusion/FusionCatcher/COSMIC) and provisioned via genomes_base; reference_resources is [] because they are not the simple per-file bundle. If no local reference is configured, configure_run reports reference_status honestly rather than implying the run is ready. From 4.2.0 genomes_base defaults to the public S3 copy (s3://ngi-igenomes/nf-core/pipelines/rnafusion/references); configure_run still asks for the bundle's directory on Luria (the menu's must_choose), so no run downloads it from S3.",
   "sources": [
-    {"label": "nf-core/rnafusion nextflow_schema.json @ 4.1.3", "url": "https://raw.githubusercontent.com/nf-core/rnafusion/4.1.3/nextflow_schema.json", "notes": "param names, types, defaults for the pinned revision."},
-    {"label": "nf-core/rnafusion assets/schema_input.json @ 4.1.3", "url": "https://raw.githubusercontent.com/nf-core/rnafusion/4.1.3/assets/schema_input.json", "notes": "required samplesheet columns: sample + strandedness required, fastq/bam/cram alternatives."}
+    {"label": "nf-core/rnafusion nextflow_schema.json @ 4.2.0", "url": "https://raw.githubusercontent.com/nf-core/rnafusion/4.2.0/nextflow_schema.json", "notes": "param names, types, defaults for the pinned revision."},
+    {"label": "nf-core/rnafusion assets/schema_input.json @ 4.2.0", "url": "https://raw.githubusercontent.com/nf-core/rnafusion/4.2.0/assets/schema_input.json", "notes": "required samplesheet columns: sample + strandedness required, fastq/bam/cram alternatives."}
   ]
 }

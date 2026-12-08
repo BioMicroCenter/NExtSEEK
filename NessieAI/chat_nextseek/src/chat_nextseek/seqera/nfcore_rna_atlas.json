@@ -227,7 +227,7 @@
       "species_constraint": "HUMAN ONLY. HLA is the human MHC; OptiType maps reads against a reference of known human MHC class I alleles. Macaque (Mamu), mouse (H-2) and other species have no HLA to type. Class I only by default -- class II needs HLA-HD, which requires a separate local install."
     },
     "rnafusion": {
-      "revision": "4.1.3",
+      "revision": "4.2.0",
       "answers": "Are any two genes fused into a single chimeric transcript?",
       "assumes_prep": "Bulk RNA library, usually from tumour tissue. Paired-end is strongly preferred \u2014 fusion callers rely on split and discordant reads.",
       "input_you_must_have": "FASTQ, ideally paired-end. Also needs a prebuilt reference bundle and an explicit list of fusion callers.",
@@ -263,7 +263,7 @@
       "species_constraint": "HUMAN ONLY. nextflow.config pins genome = 'GRCh38' and the README states plainly \"GRCh38 is the only supported reference\". The fusion callers depend on human-specific databases (CTAT, FusionCatcher). A mouse, macaque or any other non-human cohort cannot be run, however good its RNA is."
     },
     "rnasplice": {
-      "revision": "2.0.0",
+      "revision": "2.0.1",
       "answers": "Which isoforms or splicing events changed between two named groups of samples?",
       "assumes_prep": "Bulk RNA library, paired-end preferred, with at least two distinguishable sample groups and replicates within each.",
       "input_you_must_have": "FASTQ, plus a condition assigned to every sample (a name starting with a letter, with no spaces or hyphens) and an explicit contrast naming which two conditions to compare.",
