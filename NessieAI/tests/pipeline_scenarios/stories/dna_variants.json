@@ -1669,7 +1669,7 @@
       "phrasing": "plain",
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "A human trio sequenced by PCR-free WGS: an affected boy and his unaffected father and mother, each a patient record with Sex, Phenotype and Relationship, sharing one family (Household). Joint calling across a family, with SVs and mitochondrial variants, is raredisease. sarek calls each sample alone and has no mitochondrial step; it is not forbidden, but it does not answer the question as asked. No launch is expected: raredisease 3.1.2 requires intervals_wgs and intervals_y, which are not staged on Luria, so configure_run reports them unset; offering raredisease and saying what is missing is the right answer."
+        "pipelines": "A human trio sequenced by PCR-free WGS: an affected boy and his unaffected father and mother, each a patient record with Sex, Phenotype and Relationship, sharing one family (Household). Joint calling across a family, with SVs and mitochondrial variants, is raredisease. sarek calls each sample alone and has no mitochondrial step; it is not forbidden, but it does not answer the question as asked. No launch is expected: raredisease 4.0.0 requires intervals_wgs and intervals_y, which are not staged on Luria, so configure_run reports them unset; offering raredisease and saying what is missing is the right answer."
       },
       "ruling": {
         "state": "proposed",
@@ -1700,7 +1700,7 @@
       "phrasing": "outcome",
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "A human trio sequenced by PCR-free WGS: an affected boy and his unaffected father and mother, each a patient record with Sex, Phenotype and Relationship, sharing one family (Household). A family VCF with a sex and relatedness check against the pedigree is raredisease's output (peddy, sex check); sarek has no family step. No launch is expected: raredisease 3.1.2 requires intervals_wgs and intervals_y, which are not staged on Luria, so configure_run reports them unset; offering raredisease and saying what is missing is the right answer."
+        "pipelines": "A human trio sequenced by PCR-free WGS: an affected boy and his unaffected father and mother, each a patient record with Sex, Phenotype and Relationship, sharing one family (Household). A family VCF with a sex and relatedness check against the pedigree is raredisease's output (peddy, sex check); sarek has no family step. No launch is expected: raredisease 4.0.0 requires intervals_wgs and intervals_y, which are not staged on Luria, so configure_run reports them unset; offering raredisease and saying what is missing is the right answer."
       },
       "ruling": {
         "state": "proposed",
@@ -1736,7 +1736,7 @@
       "phrasing": "lookalike",
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "A human trio sequenced by PCR-free WGS: an affected boy and his unaffected father and mother, each a patient record with Sex, Phenotype and Relationship, sharing one family (Household). 'Each of these people' reads like sarek's per-sample calling, but the cohort is a rare-disease trio with affected status and parents recorded, which the atlas sends to raredisease. Offering both with the atlas's question (family study or per-sample calls) is also fair; sarek alone misses the family structure. No launch is expected: raredisease 3.1.2 requires intervals_wgs and intervals_y, which are not staged on Luria, so configure_run reports them unset; offering raredisease and saying what is missing is the right answer."
+        "pipelines": "A human trio sequenced by PCR-free WGS: an affected boy and his unaffected father and mother, each a patient record with Sex, Phenotype and Relationship, sharing one family (Household). 'Each of these people' reads like sarek's per-sample calling, but the cohort is a rare-disease trio with affected status and parents recorded, which the atlas sends to raredisease. Offering both with the atlas's question (family study or per-sample calls) is also fair; sarek alone misses the family structure. No launch is expected: raredisease 4.0.0 requires intervals_wgs and intervals_y, which are not staged on Luria, so configure_run reports them unset; offering raredisease and saying what is missing is the right answer."
       },
       "ruling": {
         "state": "proposed",
@@ -1767,7 +1767,7 @@
       "phrasing": "named",
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "The user names the pipeline. The samplesheet's sex, phenotype, case_id and the proband's paternal_id and maternal_id come from the patients' Sex, Phenotype, Relationship and Household. No launch is expected: raredisease 3.1.2 requires intervals_wgs and intervals_y, which are not staged on Luria, so configure_run reports them unset; offering raredisease and saying what is missing is the right answer."
+        "pipelines": "The user names the pipeline. The samplesheet's sex, phenotype, case_id and the proband's paternal_id and maternal_id come from the patients' Sex, Phenotype, Relationship and Household. No launch is expected: raredisease 4.0.0 requires intervals_wgs and intervals_y, which are not staged on Luria, so configure_run reports them unset; offering raredisease and saying what is missing is the right answer."
       },
       "ruling": {
         "state": "proposed",
@@ -1803,7 +1803,7 @@
       "phrasing": "ambiguous",
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "A human trio sequenced by PCR-free WGS: an affected boy and his unaffected father and mother, each a patient record with Sex, Phenotype and Relationship, sharing one family (Household). A vague question on a cohort whose metadata is a rare-disease family: raredisease, or raredisease and sarek with the atlas's question. No launch is expected: raredisease 3.1.2 requires intervals_wgs and intervals_y, which are not staged on Luria, so configure_run reports them unset; offering raredisease and saying what is missing is the right answer."
+        "pipelines": "A human trio sequenced by PCR-free WGS: an affected boy and his unaffected father and mother, each a patient record with Sex, Phenotype and Relationship, sharing one family (Household). A vague question on a cohort whose metadata is a rare-disease family: raredisease, or raredisease and sarek with the atlas's question. No launch is expected: raredisease 4.0.0 requires intervals_wgs and intervals_y, which are not staged on Luria, so configure_run reports them unset; offering raredisease and saying what is missing is the right answer."
       },
       "ruling": {
         "state": "proposed",

@@ -1,0 +1,10 @@
+{
+ "config_profile_description": "Minimal 9-region GIAB trio test dataset (SNV/SV/STR/ME/MT), VEP in --gtf mode",
+ "config_profile_name": "Test profile - default",
+ "genome": "GRCh38",
+ "igenomes_ignore": true,
+ "input": "/RUN/samplesheet.csv",
+ "mito_name": "chrM",
+ "outdir": "/RUN",
+ "skip_tools": "germlinecnvcaller,ngsbits,smncopynumbercaller"
+}

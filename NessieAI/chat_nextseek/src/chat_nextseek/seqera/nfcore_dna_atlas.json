@@ -597,10 +597,10 @@
       }
     },
     "raredisease": {
-      "revision": "3.1.2",
-      "answers": "For a human family (trio or larger) or a single patient with a suspected rare inherited disease: which germline SNVs and indels, structural variants, copy-number variants and mitochondrial variants does each family carry, called jointly across the family, and do the samples' sex and relatedness match the pedigree?",
+      "revision": "4.0.0",
+      "answers": "For a human family (trio or larger) or a single patient with a suspected rare inherited disease: which germline SNVs and indels, structural variants, copy-number variants and mitochondrial variants does the family carry, called jointly across it (one family per run), and do the samples' sex and relatedness match the pedigree?",
       "assumes_prep": "Short-read paired-end Illumina human DNA: whole genome (PCR-free or not) or whole exome / targeted capture, from blood, saliva or tissue of patients and their relatives.",
-      "input_you_must_have": "Paired-end FASTQ per sample, each sample's sex and affected status (from its metadata, or asked), the family (case) it belongs to, and which samples are its father and mother when they are sequenced. For exome or capture, the kit's target BED on the cluster. Variant annotation and ranking (VEP cache, gnomAD, vcfanno resources, rank models), repeat expansions (a variant catalog) and the genome interval lists it requires are not staged on Luria, so a run cannot start until intervals_wgs and intervals_y are staged, and it never annotates or ranks variants until the rest are.",
+      "input_you_must_have": "Paired-end FASTQ per sample, each sample's sex and affected status (from its metadata, or asked), the family (case) it belongs to, and which samples are its father and mother when they are sequenced. All rows of a samplesheet share one case_id: several families or unrelated patients are one run each. For exome or capture, the kit's target BED on the cluster. Variant annotation and ranking (VEP cache, gnomAD, vcfanno resources, rank models), repeat expansions (a variant catalog) and the genome interval lists it requires are not staged on Luria, so a run cannot start until intervals_wgs and intervals_y are staged, and it never annotates or ranks variants until the rest are.",
       "data_signals": {
         "library_strategy": [
           "WGS",
@@ -620,7 +620,7 @@
           "whole genome"
         ]
       },
-      "species_constraint": "HUMAN ONLY. 3.1.2 takes genome GRCh37 or GRCh38 and its annotation, ranking and repeat resources are human; on Luria only the GRCh38 FASTA is staged, and the interval lists the schema requires are not.",
+      "species_constraint": "HUMAN ONLY. 4.0.0 takes genome GRCh37 or GRCh38 and its annotation, ranking and repeat resources are human; on Luria only the GRCh38 FASTA is staged, and the interval lists the schema requires are not.",
       "versus": {
         "sarek": {
           "differs_by": "raredisease calls a family together and needs a pedigree (sex, affected status, parents, case); it adds mitochondrial variants, CNVs and a sex and relatedness check, for germline rare-disease questions in humans. sarek calls each sample alone, germline or somatic, with the callers you choose, and needs no pedigree; it is the route for tumour/normal pairs and for germline calls without family structure.",

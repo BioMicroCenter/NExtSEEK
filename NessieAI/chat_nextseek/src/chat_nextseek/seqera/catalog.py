@@ -470,11 +470,11 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "raredisease": {
         "repo": "https://github.com/nf-core/raredisease",
-        "default_revision": "3.1.2",
-        "description": "Germline rare-disease variant calling for human families (trios) or "
-                       "singletons from WGS or WES.",
+        "default_revision": "4.0.0",
+        "description": "Germline rare-disease variant calling for one human family (a trio) "
+                       "or singleton per run, from WGS or WES.",
         "common_assays": ["WGS", "WES", "rare disease", "trio", "germline", "clinical genetics"],
-        # 3.1.2's genome enum is GRCh37 or GRCh38 only.
+        # 4.0.0's genome enum is GRCh37 or GRCh38 only.
         "default_genome": "GRCh38",
         "default_profile": "singularity",
         "reference_cli_flags": ["genome", "fasta"],
@@ -495,6 +495,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
         "pipeline_kind_description": (
             "Germline variant calling for rare-disease families: a family (case) is called "
             "together, with each sample's sex, affected status and parents in the samplesheet. "
+            "One case per run: several families or unrelated singletons are one run each. "
             "Human only (GRCh37/GRCh38). Variant annotation and ranking, repeat expansions and "
             "mobile elements need references not staged on Luria."
         ),

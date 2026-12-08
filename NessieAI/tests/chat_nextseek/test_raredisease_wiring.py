@@ -1,4 +1,4 @@
-"""nf-core/raredisease 3.1.2, wired end to end: catalog, pedigree columns, template, atlases.
+"""nf-core/raredisease 4.0.0, wired end to end: catalog, pedigree columns, template, atlases.
 
 The pedigree columns are data: sex and phenotype are derived from each sample's metadata by
 the param atlas (corroborated, asked when absent), and case_id, paternal_id and maternal_id,
@@ -31,9 +31,9 @@ def _input_schema():
 
 # --- catalog and columns ------------------------------------------------------------------------
 
-def test_the_catalog_pins_3_1_2_for_fastq_from_d_seq():
+def test_the_catalog_pins_4_0_0_for_fastq_from_d_seq():
     entry = NFCORE_PIPELINE_CATALOG["raredisease"]
-    assert entry["default_revision"] == "3.1.2"
+    assert entry["default_revision"] == "4.0.0"
     assert entry["samplesheet_input_kind"] == "fastq"
     assert entry["accepted_leaf_sample_types"] == ["D.SEQ"]
     assert entry["reference_cli_flags"] == ["genome", "fasta"]
@@ -167,6 +167,19 @@ def test_lanes_of_one_sample_must_agree_on_its_pedigree():
     assert any("disagree" in e for e in _errors(rows))
 
 
+@pytest.mark.parametrize("extra", [
+    [{"sample": "D.SEQ-S", "lane": "1", "sex": "2", "phenotype": "2", "case_id": "S1"}],
+    [{**row, "sample": row["sample"] + "2", "case_id": "FAM2",
+      "paternal_id": row["paternal_id"] and row["paternal_id"] + "2",
+      "maternal_id": row["maternal_id"] and row["maternal_id"] + "2"} for row in TRIO],
+], ids=["trio_and_singleton", "two_trios"])
+def test_a_sheet_of_two_cases_is_refused_because_4_0_0_runs_one_case(extra):
+    """utils.nf createCaseChannel stops a 4.0.0 run whose samplesheet holds two case_ids."""
+    errors = _errors(TRIO + extra)
+    assert any("one case per run" in e for e in errors), errors
+    assert not any("one case per run" in e for e in _errors(extra)), "each case alone passes"
+
+
 # --- template -----------------------------------------------------------------------------------
 
 UNPROVISIONED_SUBWORKFLOWS = {"repeat_calling", "repeat_annotation", "snv_annotation",
@@ -180,14 +193,14 @@ def test_curated_defaults_pass_the_pinned_schema():
     from chat_nextseek.seqera.schema_check import check_params
     merged, errors, _ = build_run_params("raredisease", {}, "GRCh38")
     assert errors == []
-    errors, skipped = check_params("raredisease", "3.1.2", merged, required=False,
+    errors, skipped = check_params("raredisease", "4.0.0", merged, required=False,
                                    schema_getter=lambda _p, _r: {"nextflow_schema": _schema()})
     assert skipped is None and errors == []
 
 
 def test_every_menu_param_is_one_the_pinned_schema_declares():
     from chat_nextseek.seqera.schema_check import check_params
-    errors, skipped = check_params("raredisease", "3.1.2", {n: None for n in _template()["params"]},
+    errors, skipped = check_params("raredisease", "4.0.0", {n: None for n in _template()["params"]},
                                    required=False,
                                    schema_getter=lambda _p, _r: {"nextflow_schema": _schema()})
     assert skipped is None and errors == []
@@ -209,6 +222,34 @@ def test_a_launch_that_would_need_unstaged_references_is_refused(params, needle)
     from chat_nextseek.seqera.pipeline_params import build_run_params
     _, errors, _ = build_run_params("raredisease", params, "GRCh38")
     assert errors and any(needle in e for e in errors), errors
+
+
+@pytest.mark.parametrize("params,needle", [
+    ({"sex_source": "auto", "skip_tools": "gens,germlinecnvcaller,ngsbits"}, "ngsbits"),
+    ({"sex_source": "estimated", "skip_tools": "gens,germlinecnvcaller,ngsbits"}, "ngsbits"),
+    ({"skip_tools": "gens,germlinecnvcaller,manta,tiddit,cnvnator"}, "SV caller"),
+    ({"analysis_type": "wes", "target_bed": "/net/bmc-pub/refs/kit.bed",
+      "skip_tools": "gens,germlinecnvcaller,manta"}, "SV caller"),
+])
+def test_a_launch_4_0_0_stops_at_start_up_is_refused(params, needle):
+    """utils.nf validateSexSource, and main.nf's check that some nuclear SV caller runs."""
+    from chat_nextseek.seqera.pipeline_params import build_run_params
+    _, errors, _ = build_run_params("raredisease", params, "GRCh38")
+    assert errors and any(needle in e for e in errors), errors
+
+
+@pytest.mark.parametrize("params", [
+    {"sex_source": "auto"},
+    {"skip_tools": "gens,germlinecnvcaller,manta,tiddit"},
+    {"skip_tools": "gens,germlinecnvcaller,manta,tiddit,cnvnator",
+     "skip_subworkflows": ",".join(sorted(UNPROVISIONED_SUBWORKFLOWS | {"sv_calling"}))},
+    {"analysis_type": "wes", "target_bed": "/net/bmc-pub/refs/kit.bed",
+     "skip_tools": "gens,germlinecnvcaller,tiddit,cnvnator"},
+])
+def test_a_launch_with_a_caller_left_or_sv_calling_off_builds(params):
+    from chat_nextseek.seqera.pipeline_params import build_run_params
+    _, errors, _ = build_run_params("raredisease", params, "GRCh38")
+    assert errors == []
 
 
 def test_more_skips_and_an_exome_with_its_bed_still_build():
@@ -238,7 +279,7 @@ def test_every_optional_param_says_what_question_or_data_calls_for_it():
 def test_raredisease_is_a_human_only_dna_atlas_pipeline():
     from chat_nextseek.seqera.nfcore_atlas import DNA_ATLAS_PATH, load_atlas
     entry = load_atlas(DNA_ATLAS_PATH)["pipelines"]["raredisease"]
-    assert entry["revision"] == "3.1.2"
+    assert entry["revision"] == "4.0.0"
     assert "HUMAN ONLY" in entry["species_constraint"]
 
 
@@ -251,4 +292,7 @@ def test_raredisease_and_sarek_point_at_each_other_with_a_question():
 
 def test_the_map_covers_the_pinned_release():
     from NessieAI.ns.reingest import maps
-    assert maps.load("raredisease").covers_revision("3.1.2")
+    raredisease = maps.load("raredisease")
+    assert raredisease.covers_revision("4.0.0")
+    # The 3.1.2 fixture stays, so the map still covers the release it was written for.
+    assert raredisease.covers_revision("3.1.2")

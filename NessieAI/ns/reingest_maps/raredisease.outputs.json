@@ -1,7 +1,7 @@
 {
   "map_version": 2,
   "pipeline": "nf-core/raredisease",
-  "applies_to_versions": ">=3.1.2,<3.2",
+  "applies_to_versions": ">=3.1.2,<4.1",
   "accepts_parent_types": ["D.SEQ"],
   "claims_every_file": true,
   "inventory_globs": [
@@ -75,7 +75,7 @@
       "companions": [{"glob": "call_sv/*_sv.vcf.gz.tbi"}],
       "attributes": {
         "Scientist": "@nextseek_user",
-        "Software": "SVDB merge of Manta, TIDDIT and CNVnator calls, plus GATK GermlineCNVCaller unless skipped (nf-core/raredisease)",
+        "Software": "SVDB merge of the Manta, TIDDIT and CNVnator calls (each unless skipped; TIDDIT and CNVnator on wgs only), plus GATK GermlineCNVCaller unless skipped (nf-core/raredisease)",
         "FilterMethod": "None: the structural-variant and copy-number calls merged by SVDB, including mitochondrial SVs. One VCF per case_id"
       }
     }
@@ -115,6 +115,12 @@
     {"glob": "pedigree/*", "why": "The PED file raredisease writes from the samplesheet's pedigree columns: the run's input restated, not a result."},
     {"glob": "repeat_expansions/*", "why": "ExpansionHunter and Stranger repeat-expansion calls and BAMlets: repeat_calling is skipped in Luria launches (variant_catalog is not staged). README lists them."},
     {"glob": "smncopynumbercaller/*", "why": "SMNCopyNumberCaller's SMN1 and SMN2 copy numbers for the case: no sample type means them yet. README lists them."},
-    {"glob": "vcf2cytosure/*", "why": "Per-sample CGH files for the CytoSure viewer, a rendering of the registered SV calls, not a call set of their own."}
+    {"glob": "vcf2cytosure/*", "why": "Per-sample CGH files for the CytoSure viewer, a rendering of the registered SV calls, not a call set of their own."},
+    {"glob": "call_snv/genome/*_deepvar.visual_report.html", "why": "DeepVariant's per-sample visual report (4.0.0): QC of the calls that the registered case VCF joint-genotypes, not a call set."},
+    {"glob": "call_snv/concatenated_calls/*", "why": "With concatenate_snv_calls (4.0.0's folder), one VCF per case joining the registered nuclear and mitochondrial SNV VCFs: a copy of two registered call sets, not a third."},
+    {"glob": "contamination/*", "why": "GATK CalculateContamination and VerifyBamID2 estimates (4.0.0): each runs only with contamination_sites or verifybamid_svd_*, which Luria launches do not stage; D.SEQ has no contamination attribute. README lists them."},
+    {"glob": "somalier/*", "why": "Somalier's sex and relatedness checks (4.0.0): they run only with somalier_sites_vcf, which Luria launches do not stage, and no sample type or attribute holds them yet. README lists them."},
+    {"glob": "gens/*", "why": "Gens coverage and B-allele tracks for CNV viewing: gens is in skip_tools in Luria launches (its panels of normals are not staged), and a track has no sample type."},
+    {"glob": "{references,processed_references}/*", "why": "With save_reference, the FASTA index, dictionary and aligner indexes the run built: reference files, not results of the samples."}
   ]
 }

@@ -1,0 +1,2122 @@
+[
+ {
+  "path": "alignment/ACC13778A1_mt_subsample.bam",
+  "bytes": 0
+ },
+ {
+  "path": "alignment/ACC13778A1_mt_subsample.bam.bai",
+  "bytes": 0
+ },
+ {
+  "path": "alignment/ACC13778A1_sorted_md.bam",
+  "bytes": 0
+ },
+ {
+  "path": "alignment/ACC13778A1_sorted_md.bam.bai",
+  "bytes": 0
+ },
+ {
+  "path": "alignment/ACC13778A1_sorted_md.metrics.txt",
+  "bytes": 0
+ },
+ {
+  "path": "alignment/ACC13778A2_mt_subsample.bam",
+  "bytes": 0
+ },
+ {
+  "path": "alignment/ACC13778A2_mt_subsample.bam.bai",
+  "bytes": 0
+ },
+ {
+  "path": "alignment/ACC13778A2_sorted_md.bam",
+  "bytes": 0
+ },
+ {
+  "path": "alignment/ACC13778A2_sorted_md.bam.bai",
+  "bytes": 0
+ },
+ {
+  "path": "alignment/ACC13778A2_sorted_md.metrics.txt",
+  "bytes": 0
+ },
+ {
+  "path": "alignment/ACC13778A3_mt_subsample.bam",
+  "bytes": 0
+ },
+ {
+  "path": "alignment/ACC13778A3_mt_subsample.bam.bai",
+  "bytes": 0
+ },
+ {
+  "path": "alignment/ACC13778A3_sorted_md.bam",
+  "bytes": 0
+ },
+ {
+  "path": "alignment/ACC13778A3_sorted_md.bam.bai",
+  "bytes": 0
+ },
+ {
+  "path": "alignment/ACC13778A3_sorted_md.metrics.txt",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_mobile_elements/amusingmarmoset_me_pli_clinical.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_mobile_elements/amusingmarmoset_me_pli_clinical.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_mobile_elements/amusingmarmoset_me_pli_research.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_mobile_elements/amusingmarmoset_me_pli_research.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_snv/genome/ACC13778A1_rhocallviz/ACC13778A1_rhocallviz.bed",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_snv/genome/ACC13778A1_rhocallviz/ACC13778A1_rhocallviz.bw",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_snv/genome/ACC13778A1_rhocallviz/ACC13778A1_rhocallviz.wig",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_snv/genome/ACC13778A2_rhocallviz/ACC13778A2_rhocallviz.bed",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_snv/genome/ACC13778A2_rhocallviz/ACC13778A2_rhocallviz.bw",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_snv/genome/ACC13778A2_rhocallviz/ACC13778A2_rhocallviz.wig",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_snv/genome/ACC13778A3_rhocallviz/ACC13778A3_rhocallviz.bed",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_snv/genome/ACC13778A3_rhocallviz/ACC13778A3_rhocallviz.bw",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_snv/genome/ACC13778A3_rhocallviz/ACC13778A3_rhocallviz.wig",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_snv/genome/amusingmarmoset_rhocall_filter_vep.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_snv/genome/amusingmarmoset_rhocall_filter_vep.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_snv/mitochondria/amusingmarmoset_mitochondria_vcfanno_vep.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_snv/mitochondria/amusingmarmoset_mitochondria_vcfanno_vep.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_sv/amusingmarmoset_svdbquery_vep.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_sv/amusingmarmoset_svdbquery_vep.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "annotate_sv/amusingmarmoset_svdbquery_vep.vcf.gz_summary.html",
+  "bytes": 0
+ },
+ {
+  "path": "call_mobile_elements/amusingmarmoset_mobile_elements.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "call_mobile_elements/amusingmarmoset_mobile_elements.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "call_snv/genome/ACC13778A1_deepvar.visual_report.html",
+  "bytes": 0
+ },
+ {
+  "path": "call_snv/genome/ACC13778A2_deepvar.visual_report.html",
+  "bytes": 0
+ },
+ {
+  "path": "call_snv/genome/ACC13778A3_deepvar.visual_report.html",
+  "bytes": 0
+ },
+ {
+  "path": "call_snv/genome/amusingmarmoset_snv.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "call_snv/genome/amusingmarmoset_snv.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "call_snv/mitochondria/amusingmarmoset_mitochondria.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "call_snv/mitochondria/amusingmarmoset_mitochondria.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "call_sv/ACC13778A1.saltshaker.png",
+  "bytes": 0
+ },
+ {
+  "path": "call_sv/ACC13778A1_mitochondria_deletions.txt",
+  "bytes": 0
+ },
+ {
+  "path": "call_sv/ACC13778A2.saltshaker.png",
+  "bytes": 0
+ },
+ {
+  "path": "call_sv/ACC13778A2_mitochondria_deletions.txt",
+  "bytes": 0
+ },
+ {
+  "path": "call_sv/ACC13778A3.saltshaker.png",
+  "bytes": 0
+ },
+ {
+  "path": "call_sv/ACC13778A3_mitochondria_deletions.txt",
+  "bytes": 0
+ },
+ {
+  "path": "call_sv/amusingmarmoset.saltshaker_classify.html",
+  "bytes": 0
+ },
+ {
+  "path": "call_sv/amusingmarmoset_sv.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "call_sv/amusingmarmoset_sv.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER1/ACC13778A1_LNUMBER1_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER1/ACC13778A1_LNUMBER1_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER1/ACC13778A1_LNUMBER1_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER1/ACC13778A1_LNUMBER1_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER2/ACC13778A1_LNUMBER2_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER2/ACC13778A1_LNUMBER2_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER2/ACC13778A1_LNUMBER2_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER2/ACC13778A1_LNUMBER2_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER3/ACC13778A1_LNUMBER3_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER3/ACC13778A1_LNUMBER3_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER3/ACC13778A1_LNUMBER3_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER3/ACC13778A1_LNUMBER3_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER4/ACC13778A1_LNUMBER4_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER4/ACC13778A1_LNUMBER4_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER4/ACC13778A1_LNUMBER4_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER4/ACC13778A1_LNUMBER4_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER5/ACC13778A1_LNUMBER5_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER5/ACC13778A1_LNUMBER5_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER5/ACC13778A1_LNUMBER5_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER5/ACC13778A1_LNUMBER5_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER6/ACC13778A1_LNUMBER6_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER6/ACC13778A1_LNUMBER6_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER6/ACC13778A1_LNUMBER6_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER6/ACC13778A1_LNUMBER6_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER7/ACC13778A1_LNUMBER7_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER7/ACC13778A1_LNUMBER7_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER7/ACC13778A1_LNUMBER7_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER7/ACC13778A1_LNUMBER7_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER8/ACC13778A1_LNUMBER8_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER8/ACC13778A1_LNUMBER8_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER8/ACC13778A1_LNUMBER8_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER8/ACC13778A1_LNUMBER8_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER9/ACC13778A1_LNUMBER9_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER9/ACC13778A1_LNUMBER9_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER9/ACC13778A1_LNUMBER9_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A1_LNUMBER9/ACC13778A1_LNUMBER9_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER10/ACC13778A2_LNUMBER10_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER10/ACC13778A2_LNUMBER10_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER10/ACC13778A2_LNUMBER10_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER10/ACC13778A2_LNUMBER10_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER11/ACC13778A2_LNUMBER11_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER11/ACC13778A2_LNUMBER11_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER11/ACC13778A2_LNUMBER11_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER11/ACC13778A2_LNUMBER11_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER12/ACC13778A2_LNUMBER12_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER12/ACC13778A2_LNUMBER12_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER12/ACC13778A2_LNUMBER12_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER12/ACC13778A2_LNUMBER12_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER13/ACC13778A2_LNUMBER13_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER13/ACC13778A2_LNUMBER13_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER13/ACC13778A2_LNUMBER13_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER13/ACC13778A2_LNUMBER13_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER14/ACC13778A2_LNUMBER14_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER14/ACC13778A2_LNUMBER14_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER14/ACC13778A2_LNUMBER14_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER14/ACC13778A2_LNUMBER14_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER15/ACC13778A2_LNUMBER15_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER15/ACC13778A2_LNUMBER15_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER15/ACC13778A2_LNUMBER15_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER15/ACC13778A2_LNUMBER15_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER16/ACC13778A2_LNUMBER16_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER16/ACC13778A2_LNUMBER16_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER16/ACC13778A2_LNUMBER16_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER16/ACC13778A2_LNUMBER16_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER17/ACC13778A2_LNUMBER17_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER17/ACC13778A2_LNUMBER17_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER17/ACC13778A2_LNUMBER17_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER17/ACC13778A2_LNUMBER17_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER18/ACC13778A2_LNUMBER18_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER18/ACC13778A2_LNUMBER18_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER18/ACC13778A2_LNUMBER18_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A2_LNUMBER18/ACC13778A2_LNUMBER18_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER19/ACC13778A3_LNUMBER19_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER19/ACC13778A3_LNUMBER19_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER19/ACC13778A3_LNUMBER19_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER19/ACC13778A3_LNUMBER19_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER20/ACC13778A3_LNUMBER20_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER20/ACC13778A3_LNUMBER20_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER20/ACC13778A3_LNUMBER20_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER20/ACC13778A3_LNUMBER20_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER21/ACC13778A3_LNUMBER21_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER21/ACC13778A3_LNUMBER21_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER21/ACC13778A3_LNUMBER21_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER21/ACC13778A3_LNUMBER21_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER22/ACC13778A3_LNUMBER22_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER22/ACC13778A3_LNUMBER22_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER22/ACC13778A3_LNUMBER22_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER22/ACC13778A3_LNUMBER22_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER23/ACC13778A3_LNUMBER23_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER23/ACC13778A3_LNUMBER23_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER23/ACC13778A3_LNUMBER23_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER23/ACC13778A3_LNUMBER23_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER24/ACC13778A3_LNUMBER24_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER24/ACC13778A3_LNUMBER24_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER24/ACC13778A3_LNUMBER24_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER24/ACC13778A3_LNUMBER24_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER25/ACC13778A3_LNUMBER25_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER25/ACC13778A3_LNUMBER25_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER25/ACC13778A3_LNUMBER25_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER25/ACC13778A3_LNUMBER25_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER26/ACC13778A3_LNUMBER26_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER26/ACC13778A3_LNUMBER26_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER26/ACC13778A3_LNUMBER26_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER26/ACC13778A3_LNUMBER26_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER27/ACC13778A3_LNUMBER27_1_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER27/ACC13778A3_LNUMBER27_1_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER27/ACC13778A3_LNUMBER27_2_fastqc.html",
+  "bytes": 0
+ },
+ {
+  "path": "fastqc/ACC13778A3_LNUMBER27/ACC13778A3_LNUMBER27_2_fastqc.zip",
+  "bytes": 0
+ },
+ {
+  "path": "gens/ACC13778A1_gens.baf.bed.gz",
+  "bytes": 0
+ },
+ {
+  "path": "gens/ACC13778A1_gens.baf.bed.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "gens/ACC13778A1_gens.cov.bed.gz",
+  "bytes": 0
+ },
+ {
+  "path": "gens/ACC13778A1_gens.cov.bed.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "gens/ACC13778A2_gens.baf.bed.gz",
+  "bytes": 0
+ },
+ {
+  "path": "gens/ACC13778A2_gens.baf.bed.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "gens/ACC13778A2_gens.cov.bed.gz",
+  "bytes": 0
+ },
+ {
+  "path": "gens/ACC13778A2_gens.cov.bed.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "gens/ACC13778A3_gens.baf.bed.gz",
+  "bytes": 0
+ },
+ {
+  "path": "gens/ACC13778A3_gens.baf.bed.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "gens/ACC13778A3_gens.cov.bed.gz",
+  "bytes": 0
+ },
+ {
+  "path": "gens/ACC13778A3_gens.cov.bed.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/llms-full.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/mosdepth-coverage-per-contig-multi.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/mosdepth-cumcoverage-dist-id.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/mosdepth_cov_dist.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/mosdepth_cumcov_dist.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/mosdepth_perchrom.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc.log",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc.parquet",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_citations.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_data.json",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_fastp.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_fastqc.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_general_stats.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_peddy.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_picard_AlignmentSummaryMetrics.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_picard_HsMetrics.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_picard_baseContent.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_picard_dups.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_picard_insertSize.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_picard_quality_by_cycle.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_picard_quality_score_distribution.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_picard_wgsmetrics.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_software_versions.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/multiqc_sources.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/peddy_het_check_plot.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/peddy_relatedness_plot.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_MarkIlluminaAdapters_histogram.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_MeanQualityByCycle_histogram.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_MeanQualityByCycle_histogram_1.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_QualityScoreDistribution_histogram.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_alignment_readlength_plot.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_alignment_summary_Aligned_Bases.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_alignment_summary_Aligned_Reads.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_base_distribution_by_cycle__Adenine.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_base_distribution_by_cycle__Cytosine.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_base_distribution_by_cycle__Guanine.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_base_distribution_by_cycle__Thymine.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_base_distribution_by_cycle__Undetermined.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_deduplication.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_hsmetrics_table.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_hybrid_selection_penalty.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_insert_size_Counts.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_insert_size_Percentages.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_percentage_target_bases.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_quality_by_cycle.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_quality_score_distribution.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_wgs_metrics_bases.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_wgs_metrics_histogram_Counts_Histogram.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_data/picard_wgs_metrics_histogram_Percentage_Drop-Off.txt",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_plots/pdf",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_plots/png",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_plots/svg",
+  "bytes": 0
+ },
+ {
+  "path": "multiqc/multiqc_report.html",
+  "bytes": 0
+ },
+ {
+  "path": "peddy/amusingmarmoset.het_check.csv",
+  "bytes": 0
+ },
+ {
+  "path": "peddy/amusingmarmoset.html",
+  "bytes": 0
+ },
+ {
+  "path": "peddy/amusingmarmoset.ped_check.csv",
+  "bytes": 0
+ },
+ {
+  "path": "peddy/amusingmarmoset.peddy.ped",
+  "bytes": 0
+ },
+ {
+  "path": "peddy/amusingmarmoset.vs.html",
+  "bytes": 0
+ },
+ {
+  "path": "pedigree/amusingmarmoset.ped",
+  "bytes": 0
+ },
+ {
+  "path": "pedigree/amusingmarmoset_resolved.ped",
+  "bytes": 0
+ },
+ {
+  "path": "pipeline_info/nf_core_raredisease_software_mqc_versions.yml",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_hsmetrics.CollectHsMetrics.coverage_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_mosdepth.mosdepth.global.dist.txt",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_mosdepth.mosdepth.summary.txt",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_mosdepth.per-base.bed.gz",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_mosdepth.per-base.bed.gz.csi",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_multiplemetrics.CollectMultipleMetrics.alignment_summary_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_multiplemetrics.CollectMultipleMetrics.base_distribution_by_cycle.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_multiplemetrics.CollectMultipleMetrics.base_distribution_by_cycle_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_multiplemetrics.CollectMultipleMetrics.insert_size_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_multiplemetrics.CollectMultipleMetrics.insert_size_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_multiplemetrics.CollectMultipleMetrics.quality_by_cycle.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_multiplemetrics.CollectMultipleMetrics.quality_by_cycle_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_multiplemetrics.CollectMultipleMetrics.quality_distribution.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_multiplemetrics.CollectMultipleMetrics.quality_distribution_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_multiplemetrics.CollectMultipleMetrics.read_length_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_sambamba_depth.bed",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov.bw",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov.wig",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr1.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr10.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr11.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr12.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr13.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr14.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr15.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr16.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr17.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr18.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr19.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr2.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr20.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr21.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr22.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr3.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr4.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr5.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr6.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr7.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr8.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chr9.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chrM.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chrX.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_tidditcov_chrY.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_wgsmetrics.CollectWgsMetrics.coverage_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A1_wgsmetrics_y.CollectWgsMetrics.coverage_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_hsmetrics.CollectHsMetrics.coverage_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_mosdepth.mosdepth.global.dist.txt",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_mosdepth.mosdepth.summary.txt",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_mosdepth.per-base.bed.gz",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_mosdepth.per-base.bed.gz.csi",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_multiplemetrics.CollectMultipleMetrics.alignment_summary_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_multiplemetrics.CollectMultipleMetrics.base_distribution_by_cycle.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_multiplemetrics.CollectMultipleMetrics.base_distribution_by_cycle_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_multiplemetrics.CollectMultipleMetrics.insert_size_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_multiplemetrics.CollectMultipleMetrics.insert_size_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_multiplemetrics.CollectMultipleMetrics.quality_by_cycle.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_multiplemetrics.CollectMultipleMetrics.quality_by_cycle_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_multiplemetrics.CollectMultipleMetrics.quality_distribution.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_multiplemetrics.CollectMultipleMetrics.quality_distribution_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_multiplemetrics.CollectMultipleMetrics.read_length_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_sambamba_depth.bed",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov.bw",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov.wig",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr1.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr10.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr11.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr12.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr13.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr14.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr15.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr16.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr17.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr18.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr19.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr2.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr20.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr21.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr22.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr3.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr4.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr5.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr6.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr7.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr8.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chr9.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chrM.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chrX.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_tidditcov_chrY.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_wgsmetrics.CollectWgsMetrics.coverage_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A2_wgsmetrics_y.CollectWgsMetrics.coverage_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_hsmetrics.CollectHsMetrics.coverage_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_mosdepth.mosdepth.global.dist.txt",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_mosdepth.mosdepth.summary.txt",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_mosdepth.per-base.bed.gz",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_mosdepth.per-base.bed.gz.csi",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_multiplemetrics.CollectMultipleMetrics.alignment_summary_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_multiplemetrics.CollectMultipleMetrics.base_distribution_by_cycle.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_multiplemetrics.CollectMultipleMetrics.base_distribution_by_cycle_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_multiplemetrics.CollectMultipleMetrics.insert_size_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_multiplemetrics.CollectMultipleMetrics.insert_size_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_multiplemetrics.CollectMultipleMetrics.quality_by_cycle.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_multiplemetrics.CollectMultipleMetrics.quality_by_cycle_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_multiplemetrics.CollectMultipleMetrics.quality_distribution.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_multiplemetrics.CollectMultipleMetrics.quality_distribution_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_multiplemetrics.CollectMultipleMetrics.read_length_histogram.pdf",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_sambamba_depth.bed",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov.bw",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov.wig",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr1.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr10.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr11.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr12.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr13.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr14.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr15.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr16.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr17.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr18.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr19.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr2.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr20.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr21.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr22.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr3.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr4.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr5.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr6.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr7.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr8.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chr9.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chrM.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chrX.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_tidditcov_chrY.png",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_wgsmetrics.CollectWgsMetrics.coverage_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "qc_bam/ACC13778A3_wgsmetrics_y.CollectWgsMetrics.coverage_metrics",
+  "bytes": 0
+ },
+ {
+  "path": "rank_and_filter/amusingmarmoset_mt_ranked_clinical.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "rank_and_filter/amusingmarmoset_mt_ranked_clinical.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "rank_and_filter/amusingmarmoset_mt_ranked_research.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "rank_and_filter/amusingmarmoset_mt_ranked_research.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "rank_and_filter/amusingmarmoset_snv_ranked_clinical.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "rank_and_filter/amusingmarmoset_snv_ranked_clinical.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "rank_and_filter/amusingmarmoset_snv_ranked_research.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "rank_and_filter/amusingmarmoset_snv_ranked_research.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "rank_and_filter/amusingmarmoset_sv_ranked_clinical.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "rank_and_filter/amusingmarmoset_sv_ranked_clinical.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "rank_and_filter/amusingmarmoset_sv_ranked_research.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "rank_and_filter/amusingmarmoset_sv_ranked_research.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "repeat_expansions/ACC13778A1_exphunter_sorted.bam",
+  "bytes": 0
+ },
+ {
+  "path": "repeat_expansions/ACC13778A1_exphunter_sorted.bam.bai",
+  "bytes": 0
+ },
+ {
+  "path": "repeat_expansions/ACC13778A1_repeat_expansion.vcf",
+  "bytes": 0
+ },
+ {
+  "path": "repeat_expansions/ACC13778A2_exphunter_sorted.bam",
+  "bytes": 0
+ },
+ {
+  "path": "repeat_expansions/ACC13778A2_exphunter_sorted.bam.bai",
+  "bytes": 0
+ },
+ {
+  "path": "repeat_expansions/ACC13778A2_repeat_expansion.vcf",
+  "bytes": 0
+ },
+ {
+  "path": "repeat_expansions/ACC13778A3_exphunter_sorted.bam",
+  "bytes": 0
+ },
+ {
+  "path": "repeat_expansions/ACC13778A3_exphunter_sorted.bam.bai",
+  "bytes": 0
+ },
+ {
+  "path": "repeat_expansions/ACC13778A3_repeat_expansion.vcf",
+  "bytes": 0
+ },
+ {
+  "path": "repeat_expansions/amusingmarmoset_repeat_expansion_stranger.vcf.gz",
+  "bytes": 0
+ },
+ {
+  "path": "repeat_expansions/amusingmarmoset_repeat_expansion_stranger.vcf.gz.tbi",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER1.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER1.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER1.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER1_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER1_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER2.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER2.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER2.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER2_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER2_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER3.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER3.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER3.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER3_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER3_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER4.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER4.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER4.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER4_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER4_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER5.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER5.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER5.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER5_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER5_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER6.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER6.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER6.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER6_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER6_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER7.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER7.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER7.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER7_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER7_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER8.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER8.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER8.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER8_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER8_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER9.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER9.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER9.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER9_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A1_LNUMBER9_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER10.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER10.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER10.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER10_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER10_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER11.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER11.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER11.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER11_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER11_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER12.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER12.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER12.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER12_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER12_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER13.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER13.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER13.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER13_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER13_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER14.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER14.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER14.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER14_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER14_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER15.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER15.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER15.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER15_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER15_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER16.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER16.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER16.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER16_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER16_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER17.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER17.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER17.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER17_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER17_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER18.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER18.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER18.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER18_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A2_LNUMBER18_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER19.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER19.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER19.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER19_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER19_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER20.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER20.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER20.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER20_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER20_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER21.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER21.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER21.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER21_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER21_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER22.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER22.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER22.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER22_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER22_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER23.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER23.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER23.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER23_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER23_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER24.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER24.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER24.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER24_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER24_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER25.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER25.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER25.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER25_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER25_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER26.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER26.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER26.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER26_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER26_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER27.fastp.html",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER27.fastp.json",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER27.fastp.log",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER27_R1.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "trimming/ACC13778A3_LNUMBER27_R2.fastp.fastq.gz",
+  "bytes": 0
+ },
+ {
+  "path": "vcf2cytosure/ACC13778A1.cgh",
+  "bytes": 0
+ },
+ {
+  "path": "vcf2cytosure/ACC13778A2.cgh",
+  "bytes": 0
+ },
+ {
+  "path": "vcf2cytosure/ACC13778A3.cgh",
+  "bytes": 0
+ }
+]

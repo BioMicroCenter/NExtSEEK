@@ -89,7 +89,7 @@ def _eager_params(params: Mapping[str, Any]) -> list[str]:
     return errors
 
 
-# --- nf-core/raredisease 3.1.2 (assets/schema_input.json, docs/usage.md) --------------------------
+# --- nf-core/raredisease 4.0.0 (assets/schema_input.json, docs/usage.md, utils.nf, main.nf) ------
 
 _SEX = ("0", "1", "2", "other")
 _PHENOTYPE = ("0", "1", "2")
@@ -143,6 +143,12 @@ def _raredisease_rows(rows: Sequence[Mapping[str, Any]],
             if other["sex"] != sex:
                 errors.append(f"row {uid}: its {word} {parent} has sex {other['sex']!r}, not "
                               f"{sex!r}; check the pedigree with the user.")
+    # utils.nf createCaseChannel: 4.0.0 stops at start-up on a sheet with two case_ids.
+    cases = sorted({cells["case_id"] for cells in by_sample.values() if cells["case_id"]})
+    if len(cases) > 1:
+        errors.append(f"the samplesheet holds {len(cases)} cases ({', '.join(cases)}); raredisease "
+                      "analyses one case per run and stops at start-up otherwise. Build one run "
+                      "per family (unrelated singletons are one run each), and tell the user so.")
     return errors
 
 
@@ -162,10 +168,14 @@ _SKIPPED_TOOLS = {
 }
 
 
+def _skip_list(params: Mapping[str, Any], param: str) -> set[str]:
+    return {s.strip() for s in str(params.get(param) or "").split(",") if s.strip()}
+
+
 def _raredisease_params(params: Mapping[str, Any]) -> list[str]:
     errors: list[str] = []
     for param, needed in (("skip_subworkflows", _SKIPPED_SUBWORKFLOWS), ("skip_tools", _SKIPPED_TOOLS)):
-        given = {s.strip() for s in str(params.get(param) or "").split(",") if s.strip()}
+        given = _skip_list(params, param)
         for name, refs in needed.items():
             if name not in given:
                 errors.append(f"{param} must keep {name}: it needs {refs}, which are not staged on "
@@ -173,6 +183,23 @@ def _raredisease_params(params: Mapping[str, Any]) -> list[str]:
     if str(params.get("analysis_type") or "wgs") == "wes" and not str(params.get("target_bed") or "").strip():
         errors.append("analysis_type wes needs target_bed: the capture kit's target BED as a path on "
                       "the cluster.")
+    tools = _skip_list(params, "skip_tools")
+    # utils.nf validateSexSource.
+    sex_source = str(params.get("sex_source") or "samplesheet")
+    if sex_source != "samplesheet" and "ngsbits" in tools:
+        errors.append(f"sex_source {sex_source} needs the ngs-bits sex estimate, but skip_tools lists "
+                      "ngsbits; raredisease stops at start-up. Drop ngsbits from skip_tools, or keep "
+                      "sex_source samplesheet.")
+    # main.nf "SV caller priority": tiddit and cnvnator run on wgs only, and germlinecnvcaller
+    # stays skipped here (its models are not staged), so manta is the only caller left on wes.
+    analysis = str(params.get("analysis_type") or "wgs")
+    if "sv_calling" not in _skip_list(params, "skip_subworkflows") and analysis != "mito":
+        callers = ("manta", "tiddit", "cnvnator") if analysis == "wgs" else ("manta",)
+        if all(c in tools for c in callers):
+            errors.append(f"skip_tools skips every nuclear SV caller this {analysis} run has "
+                          f"({', '.join(callers)}, with germlinecnvcaller skipped), but sv_calling "
+                          "runs; raredisease stops at start-up. Keep one of them, or add sv_calling "
+                          "to skip_subworkflows.")
     return errors
 
 

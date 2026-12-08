@@ -374,7 +374,8 @@ What blocks each row:
 | raredisease | mobile elements: `call_mobile_elements/<case>_mobile_elements.vcf.gz`, `annotate_mobile_elements/` (skipped: `mobile_element_references` not staged) | A.VCF | choice |
 | raredisease | repeat expansions: `repeat_expansions/<case>_repeat_expansion_stranger.vcf.gz`, each sample's `_repeat_expansion.vcf` and `_exphunter_sorted.bam` (skipped: `variant_catalog` not staged) | none | type: an STR genotype is not an A.VCF of variant calls |
 | raredisease | mitochondrial deletions: `call_sv/<case>_saltshaker.vcf.gz`, `call_sv/<sample>.saltshaker*`, `call_sv/<sample>_mitochondria_deletions.txt` | none | type |
-| raredisease | `peddy/` (pedigree, sex and relatedness checks), `ngsbits_samplegender/` (inferred sex), `smncopynumbercaller/` (SMN1/SMN2 copy number), `gens/` (skipped) | none | type |
+| raredisease | `peddy/` and, from 4.0.0, `somalier/` (pedigree, sex and relatedness checks; Somalier only with `somalier_sites_vcf`, not staged), `ngsbits_samplegender/` (inferred sex), `smncopynumbercaller/` (SMN1/SMN2 copy number), `gens/` (skipped) | none | type |
+| raredisease | `contamination/gatk/` and `contamination/verifybamid/` (4.0.0; each only with its sites or SVD files, not staged) | D.SEQ? | type: no contamination attribute |
 | raredisease | MultiQC general-stats QC (mosdepth coverage, Picard alignment and duplication metrics, VerifyBamID contamination) | A.ALN, D.SEQ | the run fixture is an nf-test snapshot, which holds no MultiQC values, so no key is confirmed |
 | riboseq | `alignment/star/sorted/<sample>.transcriptome.sorted.bam` (+ `.bai`) | A.ALN | ready: a companion of the genome BAM's row |
 | riboseq | `alignment/star/deduplicated/<sample>.umi_dedup.genome.sorted.bam` (with `--with_umi`, or 2.0.0's per-library `with_umi` samplesheet column; unconfirmed name) | A.ALN | ready: a first candidate, ahead of the sorted BAM |
@@ -498,7 +499,7 @@ samplesheet names a row's sequence `id` (`samplesheet_sample_column`).
 
 ### raredisease: one VCF per family
 
-nf-core/raredisease 3.1.2 joint-genotypes each family: its SNV, mitochondrial and SV VCFs are named
+nf-core/raredisease (3.1.2 and 4.0.0) joint-genotypes each family: its SNV, mitochondrial and SV VCFs are named
 after the samplesheet's `case_id` (`call_snv/genome/<case>_snv.vcf.gz`,
 `call_snv/mitochondria/<case>_mitochondria.vcf.gz`, `call_sv/<case>_sv.vcf.gz`), so each is a
 `per_file` A.VCF row parented by every sample of that case (`parents_by_samplesheet: case_id`).
@@ -506,7 +507,12 @@ The fixture `3.1.2` is the release's own nf-test snapshot (`tests/default.nf.tes
 run of one trio), and it disagrees with output.md: the merged SV VCF is `call_sv/<case>_sv.vcf.gz`,
 not `call_sv/genome/<case>_sv_merge.vcf.gz`. The map claims every file; what it leaves out is in
 its `unmapped_files`, and `test_raredisease_map.py` checks the case rows' parents. Each sample's
-`alignment/<sample>_sorted_md.bam` is its A.ALN row.
+`alignment/<sample>_sorted_md.bam` is its A.ALN row. The map covers 4.0.0 too (`>=3.1.2,<4.1`):
+the fixture `4.0.0` is that release's default nf-test snapshot, a real run of one trio (with
+annotation on), and its row shape is the same as 3.1.2's. Its new folders (`contamination/`, `somalier/`, `call_snv/concatenated_calls/`,
+DeepVariant's `*_deepvar.visual_report.html`) are in `unmapped_files`. 4.0.0 analyses one case per
+run, so a run has one case VCF of each kind. With `sv_size_threshold` set, the SV VCF is published
+as `call_sv/<case>_sv_sizefiltered.vcf.gz`, which no rule reads; the params menu keeps it unset.
 
 ### eager: rules from main.nf, with no fixture
 

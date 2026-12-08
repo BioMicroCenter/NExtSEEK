@@ -558,7 +558,7 @@ PINNED_SCHEMAS = sorted(p.name.split(".")[0] for p in FIXTURES.glob("*.nextflow_
 #: does not run. (rnafusion's genomes_base left this list at 4.2.0, which defaults it to an S3
 #: copy; its menu's must_choose asks for the Luria copy, tested in test_param_choice.py.)
 UNSET_REQUIRED = {"pangenome": ["n_haplotypes"],
-                  # raredisease 3.1.2's interval lists of the genome and of chrY: not staged.
+                  # raredisease 4.0.0's interval lists of the genome and of chrY: not staged.
                   "raredisease": ["intervals_wgs", "intervals_y"],
                   # variantbenchmarking 1.6.1 requires analysis and variant_type, with no default:
                   # choose_params reads them from the A.VCF Software or the user is asked, so a
