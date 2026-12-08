@@ -125,27 +125,27 @@ def test_seqinspector_skips_fastqscreen_until_references_are_curated():
 # --- ampliseq: primers, or an explicit skip --------------------------------------
 
 def test_ampliseq_elicits_primers_rather_than_defaulting_them():
-    """utils_nfcore_ampliseq_pipeline/main.nf:
+    """utils_nfcore_ampliseq_pipeline/main.nf (3.1.0; FW_primer and RV_primer before 3.0.0):
 
-        if ( ... && (!params.FW_primer || !params.RV_primer) && !params.skip_cutadapt )
-            error("`--FW_primer` and `--RV_primer` are required for primer trimming.")
+        if ( ... && (!params.primer_fwd || !params.primer_rev) && !params.skip_cutadapt )
+            error("Incompatible parameters: `--primer_fwd` and `--primer_rev` are required for primer trimming. ...")
 
     Primers are a bench fact, so they are asked for. Leaving them null with no
     elicitation -- which is how the template shipped -- aborts the run."""
     from chat_nextseek.seqera.user_params import missing_user_params
     asked = {s["name"] for s in missing_user_params("ampliseq", {})}
-    assert asked == {"FW_primer", "RV_primer"}
+    assert asked == {"primer_fwd", "primer_rev"}
     # skip_cutadapt is the pipeline's own escape hatch and must satisfy the gate.
     assert missing_user_params("ampliseq", {"skip_cutadapt": True}) == []
 
 
 def test_ampliseq_primer_validation_rejects_junk():
     from chat_nextseek.seqera.user_params import validate_user_params
-    assert validate_user_params("ampliseq", {"FW_primer": "GTGY CAGC"})      # spaces
-    assert validate_user_params("ampliseq", {"FW_primer": "GTGYCAGC-MGCC"})  # punctuation
+    assert validate_user_params("ampliseq", {"primer_fwd": "GTGY CAGC"})      # spaces
+    assert validate_user_params("ampliseq", {"primer_fwd": "GTGYCAGC-MGCC"})  # punctuation
     assert validate_user_params(
-        "ampliseq", {"FW_primer": "GTGYCAGCMGCCGCGGTAA",
-                     "RV_primer": "GGACTACNVGGGTWTCTAAT"}) == []             # IUPAC is fine
+        "ampliseq", {"primer_fwd": "GTGYCAGCMGCCGCGGTAA",
+                     "primer_rev": "GGACTACNVGGGTWTCTAAT"}) == []             # IUPAC is fine
 
 
 # --- the standing rule --------------------------------------------------------
@@ -173,7 +173,7 @@ def test_detaxizer_still_avoids_the_kraken2_default():
 # --- sample ids the pipeline will actually accept -----------------------------
 
 def test_ampliseq_sample_ids_are_sanitised_and_traceable(tmp_path):
-    """ampliseq demands ^[a-zA-Z][a-zA-Z0-9_]+$ for sampleID. A NExtSEEK UID
+    """ampliseq demands ^[a-zA-Z][a-zA-Z0-9_]+$ for sample (sampleID before 3.0.0). A NExtSEEK UID
     (D.SEQ-230512FOR-287-PUB) fails on the dot and the hyphens, and the run aborts at
     samplesheet validation — AFTER the reads have been downloaded. Found on a real
     Luria run, 2026-08-05."""
@@ -189,12 +189,13 @@ def test_ampliseq_sample_ids_are_sanitised_and_traceable(tmp_path):
         accession_metadata={uid: {"Link_PrimaryData": "/net/x/a_R1.fastq.gz"}})
     row = next(iter(csv.DictReader((tmp_path / "samplesheet.csv").open(newline=""))))
     pattern = PIPELINE_SAMPLE_ID_RULES["ampliseq"]["pattern"]
-    assert _re.fullmatch(pattern, row["sampleID"]), row["sampleID"]
+    assert _re.fullmatch(pattern, row["sample"]), row["sample"]
     # The original must survive, or a result cannot be traced back to its record.
     assert row[SAMPLE_ID_PROVENANCE_COLUMN] == uid
 
 
-_ID_RULES_CONFIRMED_BY_HAND = {"ampliseq"}
+# ampliseq's rule predates the fixtures and was confirmed by hand at 2.10.0; its 3.1.0 fixture now proves it.
+_ID_RULES_CONFIRMED_BY_HAND: set[str] = set()
 # Rules that use the stricter half of their schema's pattern on purpose (the emitter's comment
 # above PIPELINE_SAMPLE_ID_RULES says why): what they write must still pass the schema's own.
 _ID_RULES_NARROWER_THAN_SCHEMA = {"rnasplice"}
@@ -212,7 +213,6 @@ def test_only_pipelines_that_need_it_get_their_ids_rewritten(tmp_path):
         # A rule must be needed: a NExtSEEK UID breaks the pipeline's own id pattern ...
         assert not _re.fullmatch(rule["pattern"], uid), f"{key}'s id rule would rewrite nothing"
         # ... and that pattern is the pinned schema's, read off its committed fixture
-        # (ampliseq's rule predates the fixtures and was confirmed by hand).
         if key in _ID_RULES_CONFIRMED_BY_HAND:
             continue
         fixture = FIXTURES / f"{key}.schema_input.json"
@@ -513,7 +513,8 @@ PINS = {"atacseq": "2.1.2", "chipseq": "2.1.0", "methylseq": "4.2.0",  # Task 3 
         # latest releases on nf-co.re, 2026-11-18
         "fastquorum": "2.0.0", "variantbenchmarking": "1.6.1", "oncoanalyser": "3.0.1",
         "createpanelrefs": "1.1.0", "rnadnavar": "1.0.0",
-        "mag": "5.5.0", "ampliseq": "2.10.0",   # made choosable 2026-12-02 at their catalog pins
+        "mag": "5.5.0",   # made choosable 2026-12-02 at its catalog pin
+        "ampliseq": "3.1.0",  # made choosable 2026-12-02 at 2.10.0; latest release on nf-co.re, 2026-12-07
         "hic": "3.0.0"}  # latest release on nf-co.re, 2026-12-07
 # proteinfold 2.0.0 and pangenome 1.1.3 (no genome, so launched()'s GRCh38 bundle does not apply;
 # pangenome's required n_haplotypes comes from choose_params) are checked the same way in

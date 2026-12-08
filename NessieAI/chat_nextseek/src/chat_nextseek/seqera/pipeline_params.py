@@ -295,7 +295,8 @@ def agent_param_names(pipeline_key: str) -> set[str]:
 # send (lines cited from subworkflows/local/utils_nfcore_rnaseq_pipeline/main.nf at 3.28.0). Checked on the merged
 # params, so a curated empty default counts as empty. Bool-typed params may arrive as strings from the agent.
 # 3.18.0 also refused with_umi with aligner star_rsem; 3.23.0 made that combination work (nf-core/rnaseq PR #1707).
-_CROSS_CHECKED_PIPELINES = {"rnaseq"}
+# nf-core/ampliseq 3.1.0's validateInputParameters likewise: see _ampliseq_errors.
+_CROSS_CHECKED_PIPELINES = {"rnaseq", "ampliseq"}
 
 
 def _on(v: Any) -> bool:
@@ -309,6 +310,8 @@ def _blank(v: Any) -> bool:
 def _cross_param_errors(params: dict[str, Any], pipeline_key: str) -> list[str]:
     if pipeline_key not in _CROSS_CHECKED_PIPELINES:
         return []
+    if pipeline_key == "ampliseq":
+        return _ampliseq_errors(params)
     errors = _contaminant_screening_errors(params) + _lab_rule_errors(params)
     # main.nf:373-375
     if _on(params.get("use_rustqc")) and _on(params.get("skip_markduplicates")):
@@ -328,6 +331,57 @@ def _cross_param_errors(params: dict[str, Any], pipeline_key: str) -> list[str]:
             and params.get("umitools_grouping_method") not in ("directional", "adjacency", "cluster")):
         errors.append(f"umitools_grouping_method {params.get('umitools_grouping_method')!r} is unsupported for "
                       "umicollapse; use cluster, adjacency or directional.")
+    return errors
+
+
+def _ampliseq_errors(params: dict[str, Any]) -> list[str]:
+    """Combinations nf-core/ampliseq 3.1.0 stops on at start (lines cited from
+    subworkflows/local/utils_nfcore_ampliseq_pipeline/main.nf at 3.1.0). The primer checks
+    (main.nf:240, 341, 345) are left to required_user_params, which asks for the primers."""
+    errors = []
+    seq_type = params.get("sequencing_type") or "illumina_pe"
+    asv_calling = params.get("asv_calling") or "auto"
+    # main.nf:244-246
+    if not _blank(params.get("binned_quality")) and seq_type == "pacbio":
+        errors.append("binned_quality cannot be combined with sequencing_type pacbio: when PacBio data has "
+                      "binned quality scores, ampliseq takes binned_quality in place of sequencing_type pacbio.")
+    # main.nf:248-260
+    if asv_calling == "savont" or (asv_calling == "auto" and seq_type == "nanopore"):
+        if params.get("sample_inference") == "pseudo":
+            errors.append("sample_inference pseudo does not work with Savont (asv_calling savont, or auto "
+                          "with sequencing_type nanopore): use pooled or independent.")
+        if seq_type == "illumina_pe":
+            errors.append("asv_calling savont needs single-end data, but sequencing_type is illumina_pe: "
+                          "use asv_calling dada2 or auto for paired-end reads.")
+        if not _blank(params.get("multiregion")):
+            errors.append("multiregion needs DADA2, but Savont would call the ASVs (asv_calling savont, or "
+                          "auto with sequencing_type nanopore): set asv_calling dada2.")
+    # main.nf:270-272
+    if _on(params.get("double_primer")) and _on(params.get("retain_untrimmed")):
+        errors.append("double_primer and retain_untrimmed cannot be set together.")
+    # main.nf:278-280
+    if _on(params.get("skip_dada_quality")) and (params.get("trunclenf") is None or params.get("trunclenr") is None):
+        errors.append("skip_dada_quality needs trunclenf and trunclenr both set: without the quality "
+                      "profiles nothing else picks the truncation lengths.")
+    # main.nf:349-351
+    if not _blank(params.get("qiime_ref_taxonomy")) and not _blank(params.get("qiime_classifier")):
+        errors.append("qiime_ref_taxonomy trains a classifier and qiime_classifier gives one: use only one.")
+    # main.nf:373-375
+    if not _blank(params.get("filter_ssu")) and _on(params.get("skip_barrnap")):
+        errors.append("filter_ssu needs Barrnap: it cannot be combined with skip_barrnap.")
+    # main.nf:377-389: only GloSED, of the DADA2 databases, has no species-hypothesis files.
+    dada_dbs = [db.strip().split("=")[0] for db in str(params.get("dada_ref_taxonomy") or "").split(",")]
+    if _on(params.get("addsh")) and "glosed" in dada_dbs:
+        errors.append("addsh needs UNITE species-hypothesis files, which glosed does not have: use "
+                      "unite-fungi or unite-alleuk for dada_ref_taxonomy, or leave addsh off.")
+    # main.nf:401-416
+    if not _blank(params.get("multiregion")):
+        if (not _blank(params.get("dada_ref_taxonomy")) or not _blank(params.get("dada_ref_tax_custom"))) \
+                and not _on(params.get("skip_dada_taxonomy")):
+            errors.append("multiregion does not work with DADA2 taxonomy, and dada_ref_taxonomy always has "
+                          "a value: set skip_dada_taxonomy true (Sidle classifies the regions instead).")
+        if str(params.get("cut_its") or "none") != "none":
+            errors.append("multiregion does not work with cut_its: leave cut_its none.")
     return errors
 
 

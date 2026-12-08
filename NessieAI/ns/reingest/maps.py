@@ -436,8 +436,8 @@ class PipelineMap(BaseModel):
     #: `sample` on every row, keeping the original column for `$samplesheet` refs.
     samplesheet_sample_column: str = Field(default="sample", pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")
     #: Samplesheet columns that hold the reads under another name, as {"fastq_1": <column>,
-    #: "fastq_2": <column>}: nf-core/ampliseq's forwardReads and reverseReads, nf-core/mag's
-    #: short_reads_1 and short_reads_2. The harvest copies each into `fastq_1`/`fastq_2` on
+    #: "fastq_2": <column>}: nf-core/mag's short_reads_1 and short_reads_2 (nf-core/ampliseq's
+    #: forwardReads and reverseReads before 3.0.0). The harvest copies each into `fastq_1`/`fastq_2` on
     #: every row, the names the launch record and the parent lookup match a row by.
     samplesheet_read_columns: dict[Literal["fastq_1", "fastq_2"],
                                    Annotated[str, Field(pattern=r"^[A-Za-z_][A-Za-z0-9_]*$")]] = \
