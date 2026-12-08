@@ -1,4 +1,4 @@
-"""The pack drafter, on sarek 3.10.0's committed schemas and default nf-test snapshot."""
+"""The pack drafter, on sarek 3.12.0's committed schemas and default nf-test snapshot."""
 import json
 from pathlib import Path
 
@@ -28,12 +28,12 @@ def _fetch(url: str) -> bytes:
 
 @pytest.fixture
 def drafted():
-    return draft("sarek", "3.10.0", _fetch)
+    return draft("sarek", "3.12.0", _fetch)
 
 
 def test_catalog_row_comes_from_the_pinned_schemas(drafted):
     row = drafted["catalog_row"]
-    assert row["default_revision"] == "3.10.0"
+    assert row["default_revision"] == "3.12.0"
     assert row["reference_cli_flags"] == ["genome", "fasta"]
     assert row["required_columns"] == ["patient", "sample"]
     assert row["samplesheet_input_kind"] == "fastq"
@@ -41,7 +41,9 @@ def test_catalog_row_comes_from_the_pinned_schemas(drafted):
 
 def test_traps_flag_patterns_that_reject_gzip_and_remote_defaults(drafted):
     traps = drafted["traps"]
-    assert any(t.startswith("--intervals:") for t in traps), traps
+    # 3.12.0 dropped --intervals' .bed/.interval_list pattern (it also takes false); ascat's
+    # .zip pattern is still a gzip trap.
+    assert any(t.startswith("--ascat_alleles: pattern") and "gzipped" in t for t in traps), traps
     assert not any(t.startswith("--fasta:") for t in traps), traps
     assert any(t.startswith("--vep_cache: defaults to s3://") for t in traps), traps
 
@@ -113,7 +115,7 @@ def test_map_skeleton_accepts_a_dev_suffix_on_the_patch():
 
 def test_map_skeleton_pins_the_minor_release(drafted):
     skel = drafted["map_skeleton"]
-    assert skel["applies_to_versions"] == ">=3.10,<3.11"
+    assert skel["applies_to_versions"] == ">=3.12,<3.13"
     assert "variant_calling" in skel["_files_by_folder"]
 
 
@@ -122,8 +124,8 @@ def test_a_truncated_tree_is_an_error_not_a_short_snapshot_list():
         return json.dumps({"truncated": True, "tree": [{"path": "tests/default.nf.test.snap"}]}).encode()
 
     with pytest.raises(ValueError, match="truncated"):
-        list_snapshots("sarek", "3.10.0", truncated)
-    assert list_snapshots("sarek", "3.10.0", _fetch) == ["tests/default.nf.test.snap"]
+        list_snapshots("sarek", "3.12.0", truncated)
+    assert list_snapshots("sarek", "3.12.0", _fetch) == ["tests/default.nf.test.snap"]
 
 
 @pytest.mark.parametrize("properties, kind", [

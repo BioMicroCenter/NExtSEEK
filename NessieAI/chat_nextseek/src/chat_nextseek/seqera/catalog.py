@@ -51,7 +51,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "rnafusion": {
         "repo": "https://github.com/nf-core/rnafusion",
-        "default_revision": "4.1.3",
+        "default_revision": "4.2.0",
         "description": "Detect gene fusions (chimeric transcripts) from RNA-seq. Human-focused.",
         "common_assays": ["RNA-seq", "fusion", "cancer", "translocation"],
         "default_genome": "GRCh38",
@@ -71,7 +71,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "rnasplice": {
         "repo": "https://github.com/nf-core/rnasplice",
-        "default_revision": "2.0.0",
+        "default_revision": "2.0.1",
         "description": "Differential splicing / isoform usage between two named groups of samples.",
         "common_assays": ["RNA-seq", "splicing", "isoform", "alternative splicing"],
         "default_genome": "GRCh38",
@@ -210,7 +210,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "sarek": {
         "repo": "https://github.com/nf-core/sarek",
-        "default_revision": "3.10.0",
+        "default_revision": "3.12.0",
         "description": "Germline and somatic variant calling from WGS, WES or targeted DNA sequencing.",
         "common_assays": ["WGS", "WES", "DNA-seq", "variant", "exome", "targeted capture"],
         # sarek's own key for the GATK GRCh38 bundle; on Luria the launcher maps the
@@ -318,7 +318,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "oncoanalyser": {
         "repo": "https://github.com/nf-core/oncoanalyser",
-        "default_revision": "3.0.0",
+        "default_revision": "3.0.1",
         "description": "Whole cancer-genome analysis of WGS tumour/normal pairs (Hartwig WiGiTS): somatic SNVs, indels, SVs, copy number, purity and ploidy, drivers, HLA, signatures, HRD, tissue of origin and a report.",
         "common_assays": ["WGS", "tumour/normal", "tumor/normal", "cancer genome", "somatic", "purity", "ploidy"],
         # oncoanalyser's own key for the Hartwig GRCh38 bundle (lib/Constants.groovy
@@ -523,7 +523,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "fetchngs": {
         "repo": "https://github.com/nf-core/fetchngs",
-        "default_revision": "1.12.0",
+        "default_revision": "1.13.0",
         "description": "Download FASTQs from SRA/ENA/DDBJ/GEO accessions; emits a downstream-pipeline samplesheet.",
         "common_assays": [],
         "default_genome": None,
@@ -602,14 +602,15 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "hic": {
         "repo": "https://github.com/nf-core/hic",
-        "default_revision": "2.1.0",
-        "description": "Hi-C chromosome conformation capture: contact maps and TADs.",
+        "default_revision": "3.0.0",
+        "description": "Hi-C chromosome conformation capture: contact maps, compartments, TADs and loops.",
         "common_assays": ["Hi-C", "HiC", "chromosome conformation", "3C", "Micro-C"],
         "default_genome": "GRCh38",
-        # No gtf param in the 2.1.0 schema.
+        # No gtf param in the 3.0.0 schema.
         "reference_cli_flags": ["genome", "fasta"],
         "default_profile": "singularity",
-        "required_columns": ["sample", "fastq_1"],
+        # 3.0.0's assets/schema_input.json requires fastq_2 (2.1.0's left it optional).
+        "required_columns": ["sample", "fastq_1", "fastq_2"],
         "samplesheet_input_kind": "fastq",
         "accepted_leaf_sample_types": ["D.SEQ"],
         "accepted_assay_patterns": [
@@ -620,7 +621,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
         ],
         "pipeline_kind_description": (
             "Hi-C contact maps. Needs PAIRED FASTQ (the assay is paired by construction) "
-            "and a digestion protocol, or dnase mode."
+            "and a digestion protocol, or no_digestion mode for nuclease-cut libraries."
         ),
     },
     "rnavar": {
@@ -790,7 +791,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     # docs/nfcore-capability-expansion.md, where every one is marked "no data".
     "bacass": {
         "repo": "https://github.com/nf-core/bacass",
-        "default_revision": "2.6.1",
+        "default_revision": "2.7.0",
         "description": "Bacterial isolate assembly, annotation and QC (short, long or hybrid).",
         "common_assays": ["bacterial WGS", "isolate sequencing", "bacterial genome", "assembly"],
         "default_genome": None,
@@ -837,7 +838,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "pacvar": {
         "repo": "https://github.com/nf-core/pacvar",
-        "default_revision": "1.1.0",
+        "default_revision": "1.2.0",
         "description": "PacBio long-read processing for WGS and PureTarget repeat expansions.",
         "common_assays": ["PacBio", "HiFi", "long read", "long-read sequencing", "Revio", "Sequel"],
         "default_genome": None,
@@ -884,7 +885,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "viralmetagenome": {
         "repo": "https://github.com/nf-core/viralmetagenome",
-        "default_revision": "1.1.3",
+        "default_revision": "1.2.0",
         "description": "Untargeted viral genome reconstruction with iSNV detection from metagenomes.",
         "common_assays": ["viral metagenomics", "virome", "metagenomics", "shotgun metagenomics"],
         "default_genome": None,
@@ -917,7 +918,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "magmap": {
         "repo": "https://github.com/nf-core/magmap",
-        "default_revision": "1.1.0",
+        "default_revision": "1.3.1",
         "description": "Map metagenomic reads against a large, user-supplied collection of genomes.",
         "common_assays": ["metagenomics", "shotgun metagenomics", "microbiome", "metagenome"],
         "default_genome": None,
@@ -936,7 +937,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "metatdenovo": {
         "repo": "https://github.com/nf-core/metatdenovo",
-        "default_revision": "1.4.0",
+        "default_revision": "2.0.0",
         "description": "De novo assembly and annotation of metatranscriptomes and metagenomes.",
         "common_assays": ["metatranscriptomics", "metatranscriptome", "metagenomics", "microbiome"],
         "default_genome": None,
@@ -980,7 +981,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "detaxizer": {
         "repo": "https://github.com/nf-core/detaxizer",
-        "default_revision": "1.3.0",
+        "default_revision": "1.4.0",
         "description": "Identify and optionally remove contaminating sequences (host reads by default) from raw data.",
         "common_assays": ["contamination screening", "host removal", "decontamination", "QC"],
         "default_genome": None,
@@ -1000,7 +1001,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "fastqrepair": {
         "repo": "https://github.com/nf-core/fastqrepair",
-        "default_revision": "1.0.0",
+        "default_revision": "1.1.1",
         "description": "Recover corrupted gzipped FASTQ files: drop or fix non-compliant reads, resolve unpaired and desynchronised reads.",
         "common_assays": ["QC", "data repair", "corrupted FASTQ"],
         "default_genome": None,
@@ -1017,7 +1018,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "genomeassembler": {
         "repo": "https://github.com/nf-core/genomeassembler",
-        "default_revision": "1.1.0",
+        "default_revision": "2.0.1",
         "description": "Assembly and scaffolding of haploid / unphased genomes from long ONT or PacBio HiFi reads.",
         "common_assays": ["genome assembly", "long read", "Nanopore", "ONT", "PacBio", "HiFi"],
         "default_genome": None,
@@ -1150,7 +1151,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "seqinspector": {
         "repo": "https://github.com/nf-core/seqinspector",
-        "default_revision": "1.1.0",
+        "default_revision": "1.1.2",
         "description": "QC-only inspection of sequencing data (FastQC, seqfu, sequali, fastq_screen).",
         # Deliberately broad: seqinspector is assay-agnostic QC, so it is a valid
         # target for ANY D.SEQ cohort rather than one library type.

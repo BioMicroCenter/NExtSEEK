@@ -1,6 +1,6 @@
 {
   "report_type": "NFCORE_SEQINSPECTOR_SAMPLESHEET",
-  "description": "nf-core/seqinspector samplesheet context JSON template, aligned to the pinned 1.1.0 nextflow_schema.json and assets/samplesheet.csv. QC-only pipeline: no genome reference required.",
+  "description": "nf-core/seqinspector samplesheet context JSON template, aligned to the pinned 1.1.2 nextflow_schema.json and assets/samplesheet.csv. QC-only pipeline: no genome reference required.",
   "params": {
     "tools_bundle": {
       "type": "enum",
@@ -141,8 +141,8 @@
       "notes": "Samplesheet columns, optional-genome behaviour, default tool set."
     },
     {
-      "label": "nf-core/seqinspector nextflow_schema.json @ 1.1.0",
-      "url": "https://raw.githubusercontent.com/nf-core/seqinspector/1.1.0/nextflow_schema.json",
+      "label": "nf-core/seqinspector nextflow_schema.json @ 1.1.2",
+      "url": "https://raw.githubusercontent.com/nf-core/seqinspector/1.1.2/nextflow_schema.json",
       "notes": "Authoritative param names, types and defaults for the pinned revision; confirms no gtf param."
     },
     {

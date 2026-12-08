@@ -1,17 +1,18 @@
 {
   "report_type": "NFCORE_BACASS_SAMPLESHEET",
-  "description": "nf-core/bacass samplesheet context, aligned to the pinned 2.6.1 nextflow_schema.json and assets/schema_input.json. Bacterial ISOLATE assembly and annotation.",
+  "description": "nf-core/bacass samplesheet context, aligned to the pinned 2.7.0 nextflow_schema.json and assets/schema_input.json. Bacterial ISOLATE assembly and annotation.",
   "params": {
     "assembly_type": {
       "type": "enum",
       "allowed": [
         "short",
         "long",
-        "hybrid"
+        "hybrid",
+        "auto"
       ],
       "default": "short",
       "steerable": true,
-      "help": "REQUIRED \u2014 bacass has no default and error()s without it. 'short' is the curated value because NExtSEEK holds no long-read data at all; change it only for a genuinely long-read or hybrid cohort."
+      "help": "2.7.0 defaults to 'auto', which routes each sample by the read columns it fills and, with assembly_type_label, suffixes its output id with -short, -long or -hybrid. 'short' is the curated value because NExtSEEK holds no long-read data at all, so the run is the same short-read assembly as before 2.7.0 (which had no default and error()ed without one), with ids unchanged; change it only for a genuinely long-read or hybrid cohort."
     },
     "assembler": {
       "type": "string",
@@ -81,7 +82,7 @@
       "Fast5",
       "GenomeSize"
     ],
-    "reference_requirement": "NONE. It assembles de novo. The 2.6.1 schema declares no genome/fasta/gtf parameter at all; an optional reference_fasta/reference_gff pair exists for the liftoff annotation route only."
+    "reference_requirement": "NONE. It assembles de novo. The 2.7.0 schema declares no genome/fasta/gtf parameter at all; an optional reference_fasta/reference_gff pair exists for the liftoff annotation route only."
   },
   "samplesheet_template": [
     {
@@ -105,8 +106,8 @@
   },
   "validation_rules": [
     "The sample column is named ID; the read columns are R1 and R2. Emitting sample/fastq_1/fastq_2 will fail validation.",
-    "assembly_type must be set. bacass declares no default and aborts at validation without it; 'short' is curated here because we hold no long-read data.",
-    "Do NOT pass --genome, --fasta or --gtf: the 2.6.1 schema declares none of them.",
+    "assembly_type is curated to 'short' because we hold no long-read data. 2.7.0's own default, 'auto', would route each sample by the columns it fills and suffix the output ids; before 2.7.0 there was no default and the run aborted without one.",
+    "Do NOT pass --genome, --fasta or --gtf: the 2.7.0 schema declares none of them.",
     "Leave assembler at a single value. The pipeline's own default lists eight assemblers and would run every one of them.",
     "Keep skip_kraken2 and skip_kmerfinder true unless a database path is supplied \u2014 both fail with no database.",
     "This is for ISOLATES: one bacterial genome per sample. A metagenomic library sent here produces a meaningless chimeric assembly, not an error \u2014 use mag instead.",
@@ -120,13 +121,13 @@
       "notes": "Samplesheet layout and assembly modes."
     },
     {
-      "label": "nf-core/bacass nextflow_schema.json @ 2.6.1",
-      "url": "https://raw.githubusercontent.com/nf-core/bacass/2.6.1/nextflow_schema.json",
+      "label": "nf-core/bacass nextflow_schema.json @ 2.7.0",
+      "url": "https://raw.githubusercontent.com/nf-core/bacass/2.7.0/nextflow_schema.json",
       "notes": "Authoritative: no required params beyond input/outdir; no genome/fasta/gtf; assembler defaults to a list of eight."
     },
     {
-      "label": "nf-core/bacass assets/schema_input.json @ 2.6.1",
-      "url": "https://raw.githubusercontent.com/nf-core/bacass/2.6.1/assets/schema_input.json",
+      "label": "nf-core/bacass assets/schema_input.json @ 2.7.0",
+      "url": "https://raw.githubusercontent.com/nf-core/bacass/2.7.0/assets/schema_input.json",
       "notes": "Authoritative columns: ID required; R1, R2, LongFastQ, Fast5, GenomeSize optional."
     }
   ],

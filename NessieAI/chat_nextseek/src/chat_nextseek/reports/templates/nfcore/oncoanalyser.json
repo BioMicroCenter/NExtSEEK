@@ -1,6 +1,6 @@
 {
   "report_type": "NFCORE_ONCOANALYSER_SAMPLESHEET",
-  "description": "nf-core/oncoanalyser samplesheet context, aligned to the pinned 3.0.0 schema. Whole-genome tumour/normal DNA from FASTQ through the Hartwig WiGiTS tools: somatic SNVs, indels, SVs, copy number, purity and ploidy, drivers, HLA, signatures, HRD, tissue of origin and the ORANGE report.",
+  "description": "nf-core/oncoanalyser samplesheet context, aligned to the pinned 3.0.1 schema. Whole-genome tumour/normal DNA from FASTQ through the Hartwig WiGiTS tools: somatic SNVs, indels, SVs, copy number, purity and ploidy, drivers, HLA, signatures, HRD, tissue of origin and the ORANGE report.",
   "params": {
     "mode":              {"type": "enum", "allowed": ["wgts"], "default": "wgts", "steerable": false,
                           "help": "Whole genome (and transcriptome) mode. The pipeline sets no default and stops without one. targeted mode is not offered: it needs a panel's resource files (only TSO500 on GRCh37 is built in), and purity_estimate, panel_resource_creation and prepare_reference are not analyses of these samples."},
@@ -12,7 +12,7 @@
   "pipeline": {
     "name": "nf-core/oncoanalyser",
     "repository": "https://github.com/nf-core/oncoanalyser",
-    "documentation_url": "https://nf-co.re/oncoanalyser/3.0.0/docs/usage/",
+    "documentation_url": "https://nf-co.re/oncoanalyser/3.0.1/docs/usage/",
     "input_file_type": "csv",
     "core_rule": "Long format, one row per FASTQ pair: group_id (the patient; the analysis unit and output folder), subject_id (the same value as group_id), sample_id (the D.SEQ UID), sample_type tumor or normal, sequence_type dna, filetype fastq, info library_id:<id>;lane:<lane>, and filepath <R1>;<R2>. Each group holds exactly one tumour DNA sample and one normal DNA sample here.",
     "required_columns": ["group_id", "subject_id", "sample_id", "sample_type", "sequence_type", "filetype", "filepath"],
@@ -40,10 +40,10 @@
   ],
   "notes": "Reference data: --genome GRCh38_hmf. Every genome file (FASTA, index, dict, BWA-MEM2 index, GRIDSS index) and the WiGiTS resource bundle default to URLs under data.oncoanalyser.com, which oncoanalyser downloads into the work directory on every run unless ref_data_genome_* and ref_data_hmf_data_path name local copies (usage.md, Staging reference data). That bundle is not staged on the cluster, so the launcher must pass those paths from a staged GRCh38_hmf bundle, and configure_run refuses oncoanalyser until one is registered. Nothing here downloads it.",
   "sources": [
-    {"label": "nf-core/oncoanalyser usage docs @ 3.0.0", "url": "https://nf-co.re/oncoanalyser/3.0.0/docs/usage/", "notes": "Samplesheet, FASTQ rows, sample setups, reference data staging and URLs, modes, process selection."},
-    {"label": "nf-core/oncoanalyser nextflow_schema.json @ 3.0.0", "url": "https://raw.githubusercontent.com/nf-core/oncoanalyser/3.0.0/nextflow_schema.json", "notes": "Authoritative param names; mode has no enum and no default."},
-    {"label": "nf-core/oncoanalyser assets/schema_input.json @ 3.0.0", "url": "https://raw.githubusercontent.com/nf-core/oncoanalyser/3.0.0/assets/schema_input.json", "notes": "Columns and enums: sample_type normal|tumor|donor|tumor_normal, sequence_type dna|rna|dna_rna."},
-    {"label": "nf-core/oncoanalyser lib/Constants.groovy and lib/Utils.groovy @ 3.0.0", "url": "https://github.com/nf-core/oncoanalyser/tree/3.0.0/lib", "notes": "Valid filetypes, info keys and processes; FASTQ rows need library_id and lane and exactly two ';'-separated paths; one sample_id per sample_type and sequence_type in a group."}
+    {"label": "nf-core/oncoanalyser usage docs @ 3.0.1", "url": "https://nf-co.re/oncoanalyser/3.0.1/docs/usage/", "notes": "Samplesheet, FASTQ rows, sample setups, reference data staging and URLs, modes, process selection."},
+    {"label": "nf-core/oncoanalyser nextflow_schema.json @ 3.0.1", "url": "https://raw.githubusercontent.com/nf-core/oncoanalyser/3.0.1/nextflow_schema.json", "notes": "Authoritative param names; mode has no enum and no default."},
+    {"label": "nf-core/oncoanalyser assets/schema_input.json @ 3.0.1", "url": "https://raw.githubusercontent.com/nf-core/oncoanalyser/3.0.1/assets/schema_input.json", "notes": "Columns and enums: sample_type normal|tumor|donor|tumor_normal, sequence_type dna|rna|dna_rna."},
+    {"label": "nf-core/oncoanalyser lib/Constants.groovy and lib/Utils.groovy @ 3.0.1", "url": "https://github.com/nf-core/oncoanalyser/tree/3.0.1/lib", "notes": "Valid filetypes, info keys and processes; FASTQ rows need library_id and lane and exactly two ';'-separated paths; one sample_id per sample_type and sequence_type in a group."}
   ],
   "schema": {"sections": {"samplesheet_columns": {
     "description": "Column-level field dictionary for the nf-core/oncoanalyser input samplesheet (FASTQ rows).",

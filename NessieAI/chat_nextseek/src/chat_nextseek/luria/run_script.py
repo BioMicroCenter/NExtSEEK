@@ -208,8 +208,8 @@ LURIA_GENOMES: dict[str, dict[str, str]] = {
                 "gtf":   "Macaca_fascicularis.Macaca_fascicularis_6.0.116.gtf.gz"},
     "Mmul_10": {"fasta": "Macaca_mulatta.Mmul_10.dna.toplevel.fa.gz",
                 "gtf":   "Macaca_mulatta.Mmul_10.116.gtf.gz"},
-    # The GATK GRCh38 bundle that nf-core/sarek 3.10.0's own iGenomes entry ('GATK.GRCh38',
-    # conf/igenomes.config) names, staged by luria/refs/stage_dna_refs.sh. Its contigs match
+    # The GATK GRCh38 bundle that nf-core/sarek's own iGenomes entry ('GATK.GRCh38',
+    # conf/igenomes.config; the same files from 3.10.0 to 3.12.0) names, staged by luria/refs/stage_dna_refs.sh. Its contigs match
     # the dbSNP, known-indel and gnomAD files below, which the GENCODE FASTA does not promise.
     # No GTF: sarek declares no gtf param.
     "GATK.GRCh38": {"fasta": "GATK.GRCh38/Homo_sapiens_assembly38.fasta"},
@@ -315,9 +315,10 @@ LURIA_PIPELINE_LAUNCH: dict[str, dict] = {
     # its GET_CHROM_SIZES and SAMTOOLS_FAIDX run `samtools faidx` on the FASTA, which refuses a
     # plain-gzip .fa.gz such as GENCODE's, and GTF2BED reads the GTF as text.
     "nf-core/nanoseq": {"uncompressed_refs": True, "samplesheet_refs": True},
-    # nf-core/sarek 3.10.0 (NOT yet run on Luria). Its own key for GRCh38 is GATK.GRCh38,
+    # nf-core/sarek 3.12.0 (NOT yet run on Luria). Its own key for GRCh38 is GATK.GRCh38,
     # and BQSR, Mutect2 and whole-genome intervals take the bundle files staged with it
-    # (param names read from its nextflow_schema.json at 3.10.0). It declares no gtf.
+    # (param names read from its nextflow_schema.json at 3.10.0, unchanged in 3.12.0). It
+    # declares no gtf.
     "nf-core/sarek": {
         "genome_alias": {"GRCh38": "GATK.GRCh38"},
         "resource_params": {
@@ -359,9 +360,10 @@ LURIA_PIPELINE_LAUNCH: dict[str, dict] = {
         "genome_alias": {"GRCh38": "GATK.GRCh38"},
         "resource_params": {"fasta_fai": "fai"},
     },
-    # nf-core/oncoanalyser 3.0.0 (NOT yet run on Luria). Its key for the Hartwig GRCh38 bundle
+    # nf-core/oncoanalyser 3.0.1 (NOT yet run on Luria). Its key for the Hartwig GRCh38 bundle
     # is GRCh38_hmf (lib/Constants.groovy GENOMES_SUPPORTED). That bundle (FASTA, BWA-MEM2,
-    # GRIDSS and STAR indexes, WiGiTS resources) is NOT staged under refs/: without
+    # GRIDSS and STAR indexes, WiGiTS resources; 3.0.1 needs the 3.0.1--3 resource data, whose
+    # hmf_data_paths keys differ from 3.0.0--8's) is NOT staged under refs/: without
     # ref_data_* paths the run downloads it from data.oncoanalyser.com into its work folder,
     # which needs outbound HTTPS from the compute node (usage.md "Staging reference data").
     "nf-core/oncoanalyser": {"genome_alias": {"GRCh38": "GRCh38_hmf"}},
@@ -620,6 +622,13 @@ def render_executor_config(resources: dict | None, nextflow_version: str | None 
 # the job failed with 0 of 6 samples. wget runs with -T 60 -t 5, so a stalled transfer still
 # fails within minutes; the longer limit only lets a slow, live one finish. Three attempts of
 # 24, 48 and 72 h stay inside the 14-day limit the job ran under. A retry starts the file over.
+# The pre-stage's own fetchngs release, pinned apart from the catalog's fetchngs entry: the
+# limits above and render_fetchngs_config's /etc bind were read from, and verified on Luria
+# with, this tag. 1.13.0 keeps the process names and the fastq/ and metadata/ layout, but
+# swaps SRA_FASTQ_FTP's wget container for a Seqera Wave image and loads two plugins
+# (nf-core-utils, nf-schema 2.7.3) at start-up; neither has run on Luria. Move this only after
+# a Luria download run at the new tag.
+FETCHNGS_PRESTAGE_REVISION = "1.12.0"
 _FETCHNGS_DOWNLOAD_PROCESSES = ("SRA_FASTQ_FTP", "SRATOOLS_PREFETCH", "SRATOOLS_FASTERQDUMP",
                                 "ASPERA_CLI")
 _FETCHNGS_DOWNLOAD_HOURS = 24
@@ -703,7 +712,7 @@ def render_run_script(*, job_name: str, pipeline: str, revision: str, run_dir: s
                       resources: dict | None, refs_root: str | None = None,
                       aligner: str | None = None, working: str | None = None,
                       needs_fetch: bool = False, fastq_cache: str | None = None,
-                      fetchngs_revision: str = "1.12.0",
+                      fetchngs_revision: str = FETCHNGS_PRESTAGE_REVISION,
                       reference_cli_flags: Sequence[str] | None = None,
                       input_arg: str = "samplesheet.csv",
                       nextflow_version: str | None = None) -> str:

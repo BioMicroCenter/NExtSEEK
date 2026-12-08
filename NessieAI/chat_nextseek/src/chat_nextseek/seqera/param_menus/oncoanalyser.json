@@ -1,7 +1,7 @@
 {
   "pipeline": "oncoanalyser",
-  "revision": "3.0.0",
-  "source": "nf-core/oncoanalyser 3.0.0 nextflow_schema.json, docs/usage.md and README; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's). This launch takes whole-genome tumour/normal DNA pairs from paired-end FASTQ only (configure_run: _oncoanalyser_sheet_errors) and is refused until a GRCh38_hmf reference bundle is staged (_oncoanalyser_reference_errors).",
+  "revision": "3.0.1",
+  "source": "nf-core/oncoanalyser 3.0.1 nextflow_schema.json, docs/usage.md and README; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's). This launch takes whole-genome tumour/normal DNA pairs from paired-end FASTQ only (configure_run: _oncoanalyser_sheet_errors) and is refused until a GRCh38_hmf reference bundle is staged (_oncoanalyser_reference_errors).",
   "guidance": [
     "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
     "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",

@@ -37,7 +37,7 @@ def test_a_measured_strandedness_sets_the_column(atlas, pipeline, measured):
 
 
 def test_rnasplice_asks_when_nothing_measured_strandedness(atlas):
-    """rnasplice 2.0.0 assets/schema_input.json (the fastq source's): strandedness is required
+    """rnasplice 2.0.1 assets/schema_input.json (the fastq source's): strandedness is required
     and its enum is forward, reverse, unstranded; docs/usage.md "Samplesheet input" says the
     same. There is no auto, so a row the agent filled with auto is asked about, never sent."""
     from chat_nextseek.seqera.catalog import NFCORE_PIPELINE_CATALOG

@@ -200,7 +200,7 @@ def test_seqinspector_is_registered_everywhere_a_pipeline_key_must_be():
         get_report_template_basename, nfcore_pipeline_from_report_type, normalize_report_type,
     )
     entry = get_pipeline_entry("seqinspector")
-    assert entry["default_revision"] == "1.1.0"
+    assert entry["default_revision"] == "1.1.2"
     assert entry["accepted_leaf_sample_types"] == ["D.SEQ"]
     assert entry["samplesheet_input_kind"] == "fastq"
     assert entry["default_genome"] is None
@@ -229,11 +229,11 @@ _TIER1_BATCH = {
     "smrnaseq":  ("2.4.1", ["genome", "fasta"], ["sample", "fastq_1"]),
     "riboseq":   ("2.0.0", ["genome", "fasta", "gtf"], ["sample", "fastq_1", "strandedness", "type"]),
     "hlatyping": ("2.2.0", ["genome"], ["sample", "seq_type"]),
-    "hic":       ("2.1.0", ["genome", "fasta"], ["sample", "fastq_1"]),
+    "hic":       ("3.0.0", ["genome", "fasta"], ["sample", "fastq_1", "fastq_2"]),
     "rnavar":    ("1.3.0", ["genome", "fasta", "gtf"], ["sample", "fastq_1"]),
-    "rnafusion":  ("4.1.3", ["genome", "fasta", "gtf"], ["sample", "fastq_1", "fastq_2", "strandedness"]),
-    "rnasplice":  ("2.0.0", ["genome", "fasta", "gtf"], ["sample", "fastq_1", "fastq_2", "strandedness", "condition"]),
-    "sarek": ("3.10.0", ["genome", "fasta"], ["patient", "sample", "lane", "fastq_1"]),
+    "rnafusion":  ("4.2.0", ["genome", "fasta", "gtf"], ["sample", "fastq_1", "fastq_2", "strandedness"]),
+    "rnasplice":  ("2.0.1", ["genome", "fasta", "gtf"], ["sample", "fastq_1", "fastq_2", "strandedness", "condition"]),
+    "sarek": ("3.12.0", ["genome", "fasta"], ["patient", "sample", "lane", "fastq_1"]),
 }
 
 
@@ -395,7 +395,7 @@ def test_rnafusion_catalog_and_menu():
     from chat_nextseek.seqera.catalog import get_pipeline_entry
     from chat_nextseek.seqera.pipeline_params import build_run_params, load_pipeline_context
     e = get_pipeline_entry("rnafusion")
-    assert e["default_revision"] == "4.1.3"
+    assert e["default_revision"] == "4.2.0"
     assert e["accepted_leaf_sample_types"] == ["D.SEQ"]
     assert e["required_columns"] == ["sample", "fastq_1", "fastq_2", "strandedness"]
     menu = load_pipeline_context("rnafusion")["params"]
@@ -415,7 +415,7 @@ def test_rnasplice_catalog_menu_and_contrasts_ask():
     from chat_nextseek.seqera.pipeline_params import build_run_params, load_pipeline_context
     from chat_nextseek.seqera.user_params import required_user_params, missing_user_params
     e = get_pipeline_entry("rnasplice")
-    assert e["default_revision"] == "2.0.0"
+    assert e["default_revision"] == "2.0.1"
     assert e["required_columns"] == ["sample", "fastq_1", "fastq_2", "strandedness", "condition"]
     menu = load_pipeline_context("rnasplice")["params"]
     assert set(menu) >= {"aligner", "suppa", "rmats", "contrasts"}

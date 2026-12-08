@@ -1,6 +1,6 @@
 {
   "report_type": "NFCORE_RNASPLICE_SAMPLESHEET",
-  "description": "nf-core/rnasplice context, aligned to the pinned 2.0.0 schema. Differential splicing between two named groups.",
+  "description": "nf-core/rnasplice context, aligned to the pinned 2.0.1 schema. Differential splicing between two named groups.",
   "params": {
     "aligner":        {"type": "enum",   "allowed": ["star", "star_salmon"], "default": "star_salmon", "steerable": true, "help": "Alignment route; set it from the question. star_salmon (the 2.0.0 default) also quantifies STAR's transcriptome BAM with Salmon, giving alignment-based transcript abundances beside the pseudo-aligner's; star gives genome alignments only, enough for the event- and exon-level analyses (rMATS, DEXSeq/edgeR exon, LeafCutter, sashimi) and faster."},
     "pseudo_aligner": {"type": "enum",   "allowed": ["salmon"],              "default": "salmon", "steerable": true, "help": "Transcript quantifier (only salmon in 2.0.0); it feeds SUPPA, DEXSeq DTU and IsoformSwitchAnalyzeR."},
@@ -26,7 +26,7 @@
   "pipeline": {
     "name": "nf-core/rnasplice",
     "repository": "https://github.com/nf-core/rnasplice",
-    "documentation_url": "https://nf-co.re/rnasplice/2.0.0/docs/usage/",
+    "documentation_url": "https://nf-co.re/rnasplice/2.0.1/docs/usage/",
     "input_file_type": "csv",
     "core_rule": "Columns: sample, fastq_1, fastq_2, strandedness, condition. 'condition' groups samples; a contrasts CSV names the comparison. 2.0.0 requires each sample and each compared condition to be an R name (a letter first, then letters, digits, '.' or '_'): Nessie rewrites a UID's hyphens to '_' in the sample column and keeps the UID in nextseek_uid; a condition that is not one is refused.",
     "required_columns": ["sample", "fastq_1", "fastq_2", "strandedness", "condition"],
@@ -34,9 +34,9 @@
   },
   "notes": "The comparison is defined by the 'condition' column plus a contrasts file. The user states the comparison and Nessie writes the file (seqera/contrasts.py); the direction is never defaulted. 2.0.0 reports DEXSeq log2 fold changes as treatment over control and SUPPA dPSI as treatment minus control; 1.0.4 reported both the other way round, so results of a 1.0.4 run and a 2.0.0 run of the same contrast have opposite signs. 2.0.0 also removed max_cpus, max_memory and max_time, which Nessie never sends: Luria's luria.config caps each task with process.resourceLimits.",
   "sources": [
-    {"label": "nf-core/rnasplice nextflow_schema.json @ 2.0.0", "url": "https://raw.githubusercontent.com/nf-core/rnasplice/2.0.0/nextflow_schema.json", "notes": "param names, types, defaults; suppa, rmats, dexseq_exon, edger_exon, dexseq_dtu, sashimi_plot and isoformswitchanalyzer default true, leafcutter and rmats_paired_stats false; aligner default star_salmon."},
-    {"label": "nf-core/rnasplice assets/schema_input.json @ 2.0.0", "url": "https://raw.githubusercontent.com/nf-core/rnasplice/2.0.0/assets/schema_input.json", "notes": "the --source fastq schema. Required columns: sample, fastq_1, strandedness, condition (fastq_2 optional). sample is an R name and no R reserved word."},
-    {"label": "nf-core/rnasplice assets/schema_contrasts.json @ 2.0.0", "url": "https://raw.githubusercontent.com/nf-core/rnasplice/2.0.0/assets/schema_contrasts.json", "notes": "contrast, treatment, control; treatment and control are R names."}
+    {"label": "nf-core/rnasplice nextflow_schema.json @ 2.0.1", "url": "https://raw.githubusercontent.com/nf-core/rnasplice/2.0.1/nextflow_schema.json", "notes": "param names, types, defaults; suppa, rmats, dexseq_exon, edger_exon, dexseq_dtu, sashimi_plot and isoformswitchanalyzer default true, leafcutter and rmats_paired_stats false; aligner default star_salmon."},
+    {"label": "nf-core/rnasplice assets/schema_input.json @ 2.0.1", "url": "https://raw.githubusercontent.com/nf-core/rnasplice/2.0.1/assets/schema_input.json", "notes": "the --source fastq schema. Required columns: sample, fastq_1, strandedness, condition (fastq_2 optional). sample is an R name and no R reserved word."},
+    {"label": "nf-core/rnasplice assets/schema_contrasts.json @ 2.0.1", "url": "https://raw.githubusercontent.com/nf-core/rnasplice/2.0.1/assets/schema_contrasts.json", "notes": "contrast, treatment, control; treatment and control are R names."}
   ],
   "runtime": {
     "basis": "First guess from typical nf-core runtimes on one 16-CPU Luria node (Nessie's default submit); not yet measured on Luria. Refine from real runs.",
