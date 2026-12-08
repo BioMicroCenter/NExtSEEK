@@ -601,14 +601,15 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "hic": {
         "repo": "https://github.com/nf-core/hic",
-        "default_revision": "2.1.0",
-        "description": "Hi-C chromosome conformation capture: contact maps and TADs.",
+        "default_revision": "3.0.0",
+        "description": "Hi-C chromosome conformation capture: contact maps, compartments, TADs and loops.",
         "common_assays": ["Hi-C", "HiC", "chromosome conformation", "3C", "Micro-C"],
         "default_genome": "GRCh38",
-        # No gtf param in the 2.1.0 schema.
+        # No gtf param in the 3.0.0 schema.
         "reference_cli_flags": ["genome", "fasta"],
         "default_profile": "singularity",
-        "required_columns": ["sample", "fastq_1"],
+        # 3.0.0's assets/schema_input.json requires fastq_2 (2.1.0's left it optional).
+        "required_columns": ["sample", "fastq_1", "fastq_2"],
         "samplesheet_input_kind": "fastq",
         "accepted_leaf_sample_types": ["D.SEQ"],
         "accepted_assay_patterns": [
@@ -619,7 +620,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
         ],
         "pipeline_kind_description": (
             "Hi-C contact maps. Needs PAIRED FASTQ (the assay is paired by construction) "
-            "and a digestion protocol, or dnase mode."
+            "and a digestion protocol, or no_digestion mode for nuclease-cut libraries."
         ),
     },
     "rnavar": {

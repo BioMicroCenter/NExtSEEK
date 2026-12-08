@@ -5,7 +5,7 @@ fixture waived by the owner, as nf-core/atacseq 2.1.2 and nf-core/chipseq 2.1.0 
 its file rules then come from the pinned output docs (committed beside the other
 nf-core docs under NessieAI/tests/chat_nextseek/fixtures/nfcore/), and stay
 unverified until a real run. Those two now have test-run fixtures for every rule;
-nf-core/hic 2.1.0, pangenome 1.1.3 and scdownstream (at a commit) are the maps written this way today. test_fixture_runs.py cannot catch a typo'd folder in such a map, and a
+nf-core/hic (2.1.0 and 3.0.0), pangenome 1.1.3 and scdownstream (at a commit) are the maps written this way today. test_fixture_runs.py cannot catch a typo'd folder in such a map, and a
 rule whose folder is wrong matches nothing on a real run, silently. This file is
 the check that is left: every folder a rule's patterns name is a folder the
 release's output.md documents.
@@ -33,7 +33,8 @@ README = maps.MAPS_DIR / "README.md"
 #: narrow-peak -profile test runs matched every pattern of every rule (README "Maps written
 #: from the docs").
 DOC_ONLY: dict[str, str] = {
-    # 2.1.0 has no nf-test snapshot, and nf-core's AWS test_full results stop after the mapping.
+    # 2.1.0 has no nf-test snapshot, and nf-core's AWS test_full results stop after the mapping;
+    # 3.0.0's default snapshot names every matched file but is not imported as a run fixture.
     "hic": "hic.output.md",
     # 1.1.3 has no pipeline-level nf-test snapshot (README "Maps written from the docs").
     "pangenome": "pangenome.output.md",
@@ -74,7 +75,7 @@ _PLACEHOLDER = re.compile(r"<[A-Za-z_|]+>")
 
 def documented_folders(text: str) -> list[list[str]]:
     """Every backticked path ending in "/" in an output.md, as segments. An output.md that
-    names its folders from the results directory itself (nf-core/hic 2.1.0: "**Output
+    names its folders from the results directory itself (nf-core/hic 3.0.0: "**Output
     directory: `results/hicpro/mapping`**") is read with that leading `results/` dropped,
     with or without a trailing "/"."""
     paths = re.findall(r"`([^`\s]+/)`", text) + re.findall(r"`(results/[^`\s]+)`", text)

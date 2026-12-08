@@ -316,6 +316,8 @@ What blocks each row:
 | hic | `distance_decay/<sample>_distcount.{txt,png}` (contact frequency against distance) | none | type, inventory |
 | hic | `contact_maps/txt/<sample>.<bin>_balanced.txt` (and `_raw.txt` with `--save_raw_maps`): text dumps of the cooler maps | A.CHRM | inventory, choice: a companion of the contact-map row, or ruled out as a copy of the `.cool` files |
 | hic | `contact_maps/cool/<sample>.mcool` with `--skip_mcool`, which the launch menu does not offer: the balanced `<sample>.<bin>_balanced.cool` files are then the only maps, and the contact-map rule finds no primary file | A.CHRM | choice: a map cannot pick a candidate by a param; a second candidate would need its own `DataType` |
+| hic | `loops/hicDetectLoops/<sample>_<resolution>.hicdetectloops.bedGraph` (each loop's two anchors and its p-value) and `<sample>_<resolution>.hicplotmatrix.png`, with 3.0.0's `--loops_caller hicexplorer` | A.CHRM | choice: a companion of the contact-map row, or a loop-call type of its own; check a real run |
+| hic | 3.0.0's outputs of options the launch menu does not offer: `--processing pairtools` (`pairtools/`, and `bwa/` with `--save_aligned_intermediates`; no `hicpro/mapping/` BAM, so the `aln` rule finds nothing), `--loops_caller fithichip` (`loops/fithichip/`, `loops/peaks/`) and `--compartments_caller calder2` | A.ALN, A.CHRM | choice, inventory: rules for them only once the menu offers them |
 | createpanelrefs | `gatk4/createsomaticpanelofnormals/<mutect2_pon_name>.vcf.gz` (+ `.tbi`), the Mutect2 panel of normals | none (proposal: a panel-of-normals type) | type: a `per_run` row parented by every normal; the type would hold the tool, the reference, the target BED and the number of normals |
 | createpanelrefs | `cnvkit/<cnvkit_pon_name>.cnn`, CNVkit's pooled reference | none (the same proposal) | type |
 | createpanelrefs | `germlinecnvcaller/determinecontigploidy/<gcnv_model_name>-model/` and `germlinecnvcaller/germlinecnvcaller/*-model/` (GATK gCNV cohort models; with `--tools germlinecnvcaller`, not offered) | none | type |
@@ -457,7 +459,7 @@ check reads it as, with the sentence of the docs that names it.
 |---|---|---|---|
 | pangenome | 1.1.3 | pinned docs/output.md, checked against `conf/modules.config` and `subworkflows/local/pggb.nf` at the tag (output.md names the `FINAL_GFA/` graph `*.view.og`; the module writes `<input>.gfaffix.unchop.Ygs.view.gfa`) | the release has no pipeline-level nf-test snapshot; its AWS results were not read. A `-profile test` run (`DRB1-3123.fa.gz`, `n_haplotypes 12`) would replace this row |
 | scdownstream | commit d9264b35 | pinned docs/output.md at the commit (`09_finalized/merged.h5ad`, the final object) | no release, so no AWS results; a `-profile test` run at the commit would replace this row |
-| hic | 2.1.0 | pinned docs/output.md, checked against `conf/modules.config` and the module scripts at the tag. The docs name `contact_maps/raw/` and `norm/` for what 2.1.0 publishes under `contact_maps/cool/` and `contact_maps/txt/`, `tads/hicexplorer/` for `tads/hicExplorer/` and `dist_decay/` for `distance_decay/` (`RENAMED`). D.SEQ gets only `Link_QC` and `Genome` until a run's `multiqc_general_stats.txt` is read | the release has no nf-test snapshot, and nf-core's AWS `test_full` results for it (`results-fe4ac65.../`) hold only the paired BAMs and `allValidPairs`, with no maps and no MultiQC; a real run would replace this row |
+| hic | 2.1.0 and 3.0.0 | pinned docs/output.md (3.0.0's), checked against `conf/modules.config` and the module scripts at both tags. The docs name `contact_maps/raw/` and `norm/` for what both publish under `contact_maps/cool/` and `contact_maps/txt/`, `tads/hicexplorer/` for `tads/hicExplorer/` and `dist_decay/` for `distance_decay/` (`RENAMED`). Every file name the rules match is in 3.0.0's default nf-test snapshot (`-profile test`). D.SEQ gets only `Link_QC` and `Genome` until a run's `multiqc_general_stats.txt` is read | 2.1.0 has no nf-test snapshot, and nf-core's AWS `test_full` results for it (`results-fe4ac65.../`) hold only the paired BAMs and `allValidPairs`, with no maps and no MultiQC. 3.0.0's snapshot was read by hand, not imported as a run fixture; a real run would replace this row |
 
 ### taxprofiler and funcscan: names from the nf-test snapshots
 
@@ -623,8 +625,10 @@ maps register no file a fixture would check.
 
 ### hic
 
-The 2.1.0 map (`applies_to_versions` `>=2.1,<2.2`) is written from the docs (see "Maps written from the
-docs"). Its contact-map rule registers each sample's multi-resolution cooler file,
+The map (`applies_to_versions` `>=2.1,<3.1`) is written from the docs (see "Maps written from the
+docs"). 3.0.0 publishes every file the rules match under the same folder and name as 2.1.0 (`conf/modules.config`
+at both tags, and 3.0.0's default nf-test snapshot), so one map covers both. 3.0.0's new outputs are in "Outputs with no
+rule yet": HiCExplorer loops, and the pairtools, FitHiChIP and Calder2 options the launch does not offer. Its contact-map rule registers each sample's multi-resolution cooler file,
 `contact_maps/cool/<sample>.mcool`, as A.CHRM under Chromatin Sequencing Analysis with `DataType` MCOOL: the
 house already files Hi-C contact maps that way (in the production data, the analyses of study 250422BAC's Hi-C
 libraries are A.CHRM rows holding `.mcool` and `.hic` files, parented by their D.SEQ, some made with nf-core/hic
@@ -637,11 +641,11 @@ row of its own.
 
 The aln rule registers HiC-Pro's paired BAM, `hicpro/mapping/<sample>_<n>_bwt2pairs.bam`, as A.ALN under Genome
 Alignment (`Aligner` bowtie2): each mate aligned on its own in two steps (end to end, then trimmed at the
-ligation junction) and the mates combined. 2.1.0 writes one BAM per FASTQ pair of a sample, numbered `<n>`,
-and never merges them. Nessie's launch gives each D.SEQ its own sample, so a sample has one; a sample of a run
+ligation junction) and the mates combined. Both releases write one BAM per FASTQ pair of a sample, numbered `<n>`,
+and never merge them. Nessie's launch gives each D.SEQ its own sample, so a sample has one; a sample of a run
 launched elsewhere with several FASTQ pairs gets the first BAM, and the reply lists the pick as one to check.
 The valid pairs, the 4DN pairs file and HiC-Pro's statistics are ruled out (see "Outputs with no rule yet").
-Parents are D.SEQ only: the 2.1.0 input schema takes `sample`, `fastq_1` and `fastq_2`.
+Parents are D.SEQ only: the input schema takes `sample`, `fastq_1` and `fastq_2` (3.0.0 requires all three).
 
 ### fastquorum
 

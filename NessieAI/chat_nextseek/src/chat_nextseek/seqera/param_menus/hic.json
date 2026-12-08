@@ -1,7 +1,7 @@
 {
   "pipeline": "hic",
-  "revision": "2.1.0",
-  "source": "nf-core/hic 2.1.0 nextflow_schema.json, nextflow.config, workflows/hic.nf, conf/modules.config, docs/usage.md and docs/output.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise the schema's; where the schema and nextflow.config disagree, does says which one runs).",
+  "revision": "3.0.0",
+  "source": "nf-core/hic 3.0.0 nextflow_schema.json, nextflow.config, workflows/hic.nf, subworkflows/local/, conf/modules.config, docs/usage.md and docs/output.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise the schema's; where the schema and nextflow.config disagree, does says which one runs).",
   "guidance": [
     "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
     "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
@@ -9,29 +9,31 @@
     "risk 'fails' means a wrong value stops the run. risk 'output' means the value only changes which files or QC reports come back.",
     "ask_only parameters are file paths nobody can derive. Never give them a value: ask the user when the evidence says one is needed.",
     "String values may not contain quotes, brackets, $, ;, |, &, <, > or backslashes: the launcher refuses them. Comma lists take bare names separated by commas, no spaces.",
-    "The enzyme protocol (digestion) or a nuclease protocol (dnase) is asked of the user by configure_run, not chosen here. What the user's answer means: HindIII (cuts A^AGCTT) is hindiii. MboI, DpnII and Sau3AI all cut ^GATC, so mboi and dpnii give identical motifs. The original two-enzyme Arima-HiC kit (DpnII and HinfI: ^GATC, G^ANTC) is arima. DNase Hi-C, Micro-C (MNase) and other nuclease-based protocols with no restriction enzyme (Dovetail Omni-C) are dnase with no digestion. Settings here that depend on it (min_cis_dist for dnase libraries, restriction_fragments) follow the protocol text.",
-    "The launch takes only those four enzyme settings or dnase. Custom restriction_site and ligation_site are excluded because configure_run requires digestion unless dnase is true, and the pipeline uses digestion's motifs ahead of custom ones. A kit cut with other enzymes (Arima's later four-enzyme kits such as Arima-HiC+ with ^GATC, G^ANTC, C^TNAG, T^TAA; NlaIII; DdeI; NcoI; any other cocktail) must not be approximated with the nearest option: tell the user the launch cannot take it as is, and ask.",
+    "The enzyme protocol (digestion) or a nuclease protocol (no_digestion) is asked of the user by configure_run, not chosen here. What the user's answer means: HindIII (cuts A^AGCTT) is hindiii. MboI, DpnII and Sau3AI all cut ^GATC, so mboi and dpnii give identical motifs. The original two-enzyme Arima-HiC kit (DpnII and HinfI: ^GATC, G^ANTC) is arima. Arima's four-enzyme kits (Arima-HiC+ and Arima High Coverage HiC: ^GATC, G^ANTC, C^TNAG, T^TAA) are arimaV2. DNase Hi-C, Micro-C (MNase) and other nuclease-based protocols with no restriction enzyme (Dovetail Omni-C) are no_digestion with no digestion. Settings here that depend on it (min_cis_dist for no_digestion libraries, restriction_fragments, the size filters arima and arimaV2 switch on) follow the protocol text.",
+    "The launch takes only those five enzyme settings or no_digestion. Custom restriction_site and ligation_site are excluded because configure_run requires digestion unless no_digestion is true, and the pipeline uses digestion's motifs ahead of custom ones. A kit cut with other enzymes (NlaIII; DdeI; NcoI; any other cocktail) must not be approximated with the nearest option: tell the user the launch cannot take it as is, and ask.",
     "Nessie sets the genome FASTA from the samples' species. Luria has no prebuilt Bowtie2 index, so the first run per genome builds one from the FASTA; save_reference keeps it.",
-    "Resolution follows depth. Each extra resolution in bin_size, res_tads, res_compartments, res_dist_decay or res_zoomify is built as its own map. Valid pairs are only part of the sequenced read pairs (often 30-70 percent after duplicate removal, depending on protocol and library quality). As a rough guide, maps finer than 40-50 kb are sparse below about 100 million valid pairs per sample, 10 kb needs several hundred million, and 5 kb a billion or more. When the depth is unknown, keep the resolution defaults.",
+    "Resolution follows depth. Each extra resolution in bin_size, res_tads, res_compartments, res_dist_decay, res_zoomify or res_loops is built as its own map. Valid pairs are only part of the sequenced read pairs (often 30-70 percent after duplicate removal, depending on protocol and library quality). As a rough guide, maps finer than 40-50 kb are sparse below about 100 million valid pairs per sample, 10 kb needs several hundred million, and 5 kb a billion or more. When the depth is unknown, keep the resolution defaults.",
+    "Loops are called only when the question asks about them (enhancer-promoter contacts, CTCF or cohesin loops, looping changes between conditions), with loops_caller hicexplorer. Loop calls need fine maps (res_loops, 5 kb by default, 10 kb at the coarsest that still resolves most loops) and so very deep libraries; on shallow libraries, say that loops cannot be called reliably and ask before turning it on. 3.0.0's other loop caller, FitHiChIP, is for HiChIP and PLAC-seq libraries, which this launch does not take.",
     "Hi-C is paired-end by construction: both reads of every library must be present."
   ],
   "excluded": {
-    "asked of the user by configure_run (required_user_params): the enzyme protocol (hindiii: A^AGCTT; mboi, dpnii and Sau3AI: ^GATC; arima: ^GATC and G^ANTC), or dnase for DNase Hi-C, Micro-C (MNase) and Omni-C libraries, which have no restriction fragments": [
+    "asked of the user by configure_run (required_user_params): the enzyme protocol (hindiii: A^AGCTT; mboi, dpnii and Sau3AI: ^GATC; arima: ^GATC and G^ANTC; arimaV2: ^GATC, G^ANTC, C^TNAG and T^TAA), or no_digestion for DNase Hi-C, Micro-C (MNase) and Omni-C libraries, which have no restriction fragments": [
       "digestion",
-      "dnase"
+      "no_digestion"
     ],
-    "reference genome and index (Nessie sets fasta from the samples' species; the Bowtie2 index is built from it)": [
+    "reference genome and index (Nessie sets fasta from the samples' species; the Bowtie2 index is built from it; the BWA-MEM index serves only the pairtools processing this launch does not run)": [
       "genome",
       "fasta",
       "bwt2_index",
       "igenomes_base",
-      "igenomes_ignore"
+      "igenomes_ignore",
+      "bwa_index"
     ],
-    "custom restriction and ligation motifs (the launch cannot apply them: configure_run requires digestion unless dnase is true, and the pipeline uses digestion's motifs ahead of these)": [
+    "custom restriction and ligation motifs (the launch cannot apply them: configure_run requires digestion unless no_digestion is true, and the pipeline uses digestion's motifs ahead of these)": [
       "restriction_site",
       "ligation_site"
     ],
-    "skip switches declared in 2.1.0 but read nowhere in its code (setting them changes nothing)": [
+    "skip switches declared in 3.0.0 but read nowhere in its code (setting them changes nothing)": [
       "skip_maps",
       "skip_balancing",
       "skip_mcool"
@@ -40,10 +42,24 @@
       "split_fastq",
       "fastq_chunks_size"
     ],
-    "job resource caps the Luria run configuration sets": [
-      "max_cpus",
-      "max_memory",
-      "max_time"
+    "pairtools processing, new in 3.0.0 (BWA-MEM mapping, then pairtools parse, restrict, dedup): Nessie runs the HiC-Pro processing (Bowtie2 two-step mapping), whose paired BAM the reingest map registers as the alignment; pairtools processing publishes no BAM by default, so a run that used it would come back with no alignment record": [
+      "processing",
+      "bwa_opts",
+      "pairtools_parse_opts"
+    ],
+    "FitHiChIP loop calling and its 1D anchor peaks (MACS3): built for HiChIP and PLAC-seq libraries, which the selection atlas does not send to hic, and its loops have no reingest rule; loops_caller offers hicexplorer only": [
+      "fithichip_lower_dist",
+      "fithichip_upper_dist",
+      "fithichip_qvalue",
+      "fithichip_inttype",
+      "fithichip_bias",
+      "fithichip_p2p_background",
+      "loops_peaks",
+      "macs_gsize"
+    ],
+    "Calder2 compartments (compartments_caller calder2, and min_size, which exists to drop the small chromosomes Calder2 cannot split): Calder2's output folder has no reingest rule, while the cooltools eigenvectors that run by default are registered as companions of the contact map and answer A/B compartment questions": [
+      "compartments_caller",
+      "min_size"
     ],
     "run plumbing the launcher owns": [
       "input",
@@ -53,13 +69,14 @@
       "plaintext_email",
       "max_multiqc_email_size",
       "monochrome_logs",
-      "hook_url",
       "help",
+      "help_full",
+      "show_hidden",
       "version",
       "publish_dir_mode",
       "validate_params",
-      "show_hidden_params",
-      "tracedir",
+      "pipelines_testdata_base_path",
+      "trace_report_suffix",
       "multiqc_config",
       "multiqc_logo",
       "multiqc_methods_description",
@@ -118,11 +135,11 @@
       "type": "integer",
       "default": null,
       "risk": "silent",
-      "does": "Minimum distance in bp between the two ends of an intrachromosomal contact; shorter contacts are dropped (upstream default 0 keeps all). In dnase mode there are no restriction fragments to filter on, so the shortest contacts are mostly self-ligation and undigested products, which the nf-core/hic docs advise removing.",
+      "does": "Minimum distance in bp between the two ends of an intrachromosomal contact; shorter contacts are dropped (upstream default 0 keeps all). In no_digestion mode there are no restriction fragments to filter on, so the shortest contacts are mostly self-ligation and undigested products, which the nf-core/hic docs advise removing.",
       "change_when": [
         {
           "value": 1000,
-          "when": "dnase is true (DNase Hi-C, Micro-C, Omni-C).",
+          "when": "no_digestion is true (DNase Hi-C, Micro-C, Omni-C).",
           "evidence": "assay name or nuclease in the protocol text"
         },
         {
@@ -147,19 +164,19 @@
     },
     "bwt2_opts_end2end": {
       "type": "string",
-      "default": "'--very-sensitive -L 30 --score-min L,-0.6,-0.2 --end-to-end --reorder'",
+      "default": "--very-sensitive --end-to-end --reorder",
       "risk": "silent",
-      "does": "Bowtie2 options for the first, end-to-end mapping of full reads (HiC-Pro two-step mapping). The listed default carries the schema's quotes; the pipeline runs the same options without them. Stringent by design.",
+      "does": "Bowtie2 options for the first, end-to-end mapping of full reads (HiC-Pro two-step mapping). 3.0.0 dropped 2.1.0's -L 30 and --score-min L,-0.6,-0.2, so mapping is Bowtie2's very-sensitive preset.",
       "change_when": [],
-      "keep_default_when": "Keep unless the user gives their own Bowtie2 options (send them without quotes), for example a looser --score-min for a strain that differs from the reference."
+      "keep_default_when": "Keep unless the user gives their own Bowtie2 options, for example a looser --score-min for a strain that differs from the reference, or 2.1.0's options to match an earlier run."
     },
     "bwt2_opts_trimmed": {
       "type": "string",
-      "default": "'--very-sensitive -L 20 --score-min L,-0.6,-0.2 --end-to-end --reorder'",
+      "default": "--very-sensitive --end-to-end --reorder",
       "risk": "silent",
-      "does": "Bowtie2 options for the second mapping step: reads that failed end-to-end mapping are trimmed at the ligation motif and their 5' part re-mapped. The listed default carries the schema's quotes; the pipeline runs the same options without them.",
+      "does": "Bowtie2 options for the second mapping step: reads that failed end-to-end mapping are trimmed at the ligation motif and their 5' part re-mapped. 3.0.0 dropped 2.1.0's -L 20 and --score-min L,-0.6,-0.2.",
       "change_when": [],
-      "keep_default_when": "Keep unless the user gives their own Bowtie2 options (send them without quotes)."
+      "keep_default_when": "Keep unless the user gives their own Bowtie2 options."
     },
     "save_aligned_intermediates": {
       "type": "boolean",
@@ -206,7 +223,7 @@
       "type": "integer",
       "default": null,
       "risk": "silent",
-      "does": "Minimum insert size of a valid pair, computed from each read's distance to its restriction site; shorter pairs are discarded. Unset (0) applies no filter. Restriction-enzyme mode only.",
+      "does": "Minimum insert size of a valid pair, computed from each read's distance to its restriction site; shorter pairs are discarded. Unset, 0 (no filter) applies, except with digestion arima or arimaV2, where 3.0.0's nextflow.config sets 100. Restriction-enzyme mode only.",
       "change_when": [
         {
           "value": 100,
@@ -219,7 +236,7 @@
       "type": "integer",
       "default": null,
       "risk": "silent",
-      "does": "Maximum insert size of a valid pair; longer pairs are discarded. Unset (0) applies no filter. Restriction-enzyme mode only.",
+      "does": "Maximum insert size of a valid pair; longer pairs are discarded. Unset, 0 (no filter) applies, except with digestion arima or arimaV2, where 3.0.0's nextflow.config sets 1000. Restriction-enzyme mode only.",
       "change_when": [
         {
           "value": 800,
@@ -232,7 +249,7 @@
       "type": "integer",
       "default": null,
       "risk": "silent",
-      "does": "Minimum restriction-fragment length; pairs on shorter fragments are discarded. Unset (0) applies no filter.",
+      "does": "Minimum restriction-fragment length; pairs on shorter fragments are discarded. Unset, 0 (no filter) applies, except with digestion arima or arimaV2, where 3.0.0's nextflow.config sets 10.",
       "change_when": [
         {
           "value": 100,
@@ -245,11 +262,11 @@
       "type": "integer",
       "default": null,
       "risk": "silent",
-      "does": "Maximum restriction-fragment length; pairs on longer fragments are discarded. Unset (0) applies no filter.",
+      "does": "Maximum restriction-fragment length; pairs on longer fragments are discarded. Unset, 0 (no filter) applies, except with digestion arima or arimaV2, where 3.0.0's nextflow.config sets 100000.",
       "change_when": [
         {
           "value": 100000,
-          "when": "The user asks to drop pairs on unusually long fragments (HiC-Pro's example settings use 100000).",
+          "when": "The user asks to drop pairs on unusually long fragments from a library cut with neither Arima kit (HiC-Pro's example settings use 100000, which arima and arimaV2 already apply).",
           "evidence": "the question"
         }
       ]
@@ -284,7 +301,7 @@
       "type": "string",
       "default": null,
       "risk": "output",
-      "does": "Resolutions of the contact maps in bp, comma-separated. Unset, the pipeline's nextflow.config value 1000000 applies (the schema lists 1000000,500000). The TAD, compartment, distance-decay and zoomify resolutions get maps of their own, and the .mcool zooms out from the finest map.",
+      "does": "Resolutions of the contact maps in bp, comma-separated. Unset, the pipeline's default 1000000 applies. The TAD, compartment, distance-decay, zoomify and loop resolutions get maps of their own.",
       "change_when": [
         {
           "value": "1000000,250000,50000",
@@ -363,11 +380,20 @@
         }
       ]
     },
+    "balancing_opts": {
+      "type": "string",
+      "default": "--force",
+      "risk": "silent",
+      "does": "Options of cooler balance, which computes the balancing weights of every .cool (3.0.0 makes them settable; the default --force rebalances a file that already has weights).",
+      "change_when": [],
+      "keep_default_when": "Keep unless the user gives their own cooler balance options, for example --cis-only to balance each chromosome on its own."
+    },
     "res_zoomify": {
       "type": "string",
-      "default": "5000",
+      "default": "40000",
+      "upstream_default": null,
       "risk": "output",
-      "does": "Finest resolution of the multi-resolution .mcool (for HiGlass and other browsers); a map at this resolution is also built. The schema lists 5000, but the pinned nextflow.config sets none, so a launch that leaves this alone zooms out from the finest of the bin_size, TAD, compartment and distance-decay resolutions (40 kb with the defaults). 5000 equals the listed default and so cannot be sent as a change: choose another value, or tell the user.",
+      "does": "Finest resolution of the multi-resolution .mcool (for HiGlass and other browsers), the file reingest registers as the contact map; a map at this resolution is also built. Upstream sets none, and 3.0.0 then zooms out from the finest bin_size map only (1 Mb with the defaults; 2.1.0 zoomed out from the finest map of any kind, 40 kb with the defaults). The template sets 40000 so the .mcool still reaches the default TAD resolution.",
       "change_when": [
         {
           "value": "10000",
@@ -378,6 +404,11 @@
           "value": "25000",
           "when": "The user wants a browsable .mcool below the TAD resolution and the libraries are of moderate depth (around 100-300 million valid pairs).",
           "evidence": "read pairs per sample in the metadata (or the user's stated depth), and the question"
+        },
+        {
+          "value": "250000",
+          "when": "Shallow libraries, where 40 kb maps are mostly empty.",
+          "evidence": "read pairs per sample in the metadata (or the user's stated depth)"
         }
       ]
     },
@@ -398,7 +429,7 @@
       "type": "string",
       "default": null,
       "risk": "output",
-      "does": "Resolution(s) in bp for the contact-frequency-against-distance plot (HiCExplorer), comma-separated. Unset, the pipeline's nextflow.config value 250000 applies (the schema lists 1000000).",
+      "does": "Resolution(s) in bp for the contact-frequency-against-distance plot (HiCExplorer), comma-separated. Unset, the pipeline's default 250000 applies.",
       "change_when": [
         {
           "value": "50000",
@@ -417,7 +448,7 @@
       ],
       "default": null,
       "risk": "output",
-      "does": "TAD caller(s). Unset, the pipeline's nextflow.config value insulation applies: cooltools insulation scores, from which boundaries are read (the schema lists hicexplorer,insulation). hicexplorer adds HiCExplorer hicFindTADs domain and boundary BEDs.",
+      "does": "TAD caller(s). Unset, the pipeline's default insulation applies: cooltools insulation scores, from which boundaries are read. hicexplorer adds HiCExplorer hicFindTADs domain and boundary BEDs.",
       "change_when": [
         {
           "value": "insulation,hicexplorer",
@@ -435,7 +466,7 @@
       "type": "string",
       "default": null,
       "risk": "silent",
-      "does": "Resolution(s) in bp for TAD calling, comma-separated. Unset, the pipeline's nextflow.config value 40000 applies (the schema lists 40000,20000). Boundaries called on bins too sparse for the depth are noise; bins much coarser than the domains merge them.",
+      "does": "Resolution(s) in bp for TAD calling, comma-separated. Unset, the pipeline's default 40000 applies. Boundaries called on bins too sparse for the depth are noise; bins much coarser than the domains merge them.",
       "change_when": [
         {
           "value": "40000,20000",
@@ -458,7 +489,7 @@
       "type": "string",
       "default": null,
       "risk": "silent",
-      "does": "Resolution(s) in bp for A/B compartment calling (cooltools eigenvectors per chromosome), comma-separated (default 250000). 100000-1000000 suits compartments; too fine for the depth gives noisy eigenvectors, and on a small genome a coarse bin leaves few bins per chromosome.",
+      "does": "Resolution(s) in bp for A/B compartment calling (cooltools eigenvectors per chromosome), comma-separated. Unset, the pipeline's default 250000 applies. 100000-1000000 suits compartments; too fine for the depth gives noisy eigenvectors, and on a small genome a coarse bin leaves few bins per chromosome.",
       "change_when": [
         {
           "value": "100000",
@@ -474,6 +505,172 @@
           "value": "50000",
           "when": "A small-genome organism (Drosophila, yeast) where 250 kb is a large share of a chromosome, and the libraries are deep enough.",
           "evidence": "Species, read pairs per sample in the metadata (or the user's stated depth), and the question"
+        }
+      ]
+    },
+    "loops_caller": {
+      "type": "enum",
+      "allowed": [
+        null,
+        "hicexplorer"
+      ],
+      "default": null,
+      "risk": "output",
+      "does": "Loop caller. Unset, no loops are called. hicexplorer runs HiCExplorer hicDetectLoops on the balanced map at each res_loops resolution and plots the loops with hicPlotMatrix (loops/hicDetectLoops/). 3.0.0 also offers fithichip, for HiChIP and PLAC-seq libraries only, which this launch does not offer. The loop files have no reingest rule yet: they stay in the results folder.",
+      "change_when": [
+        {
+          "value": "hicexplorer",
+          "when": "The question asks about chromatin loops (enhancer-promoter contacts, CTCF or cohesin loops, loops gained or lost between conditions) and the libraries are deep enough for 5-10 kb maps.",
+          "evidence": "the question, and read pairs per sample in the metadata (or the user's stated depth)"
+        }
+      ],
+      "keep_default_when": "Every question that does not ask about loops, and libraries too shallow for 10 kb maps."
+    },
+    "res_loops": {
+      "type": "string",
+      "default": "5000",
+      "risk": "silent",
+      "does": "Resolution(s) in bp of the maps loops are called on, comma-separated; read only with loops_caller. hicDetectLoops' peak and window sizes are counted in bins, so the same settings look at a wider neighbourhood on coarser maps.",
+      "change_when": [
+        {
+          "value": "10000",
+          "when": "loops_caller is hicexplorer and the libraries have a few hundred million valid pairs per sample, too few for 5 kb maps.",
+          "evidence": "read pairs per sample in the metadata (or the user's stated depth)"
+        },
+        {
+          "value": "5000,10000",
+          "when": "loops_caller is hicexplorer, the libraries are very deep (a billion valid pairs or more) and the user wants calls at two resolutions to compare.",
+          "evidence": "read pairs per sample in the metadata (or the user's stated depth), and the question"
+        }
+      ]
+    },
+    "maxloopdistance": {
+      "type": "integer",
+      "default": 2000000,
+      "risk": "silent",
+      "does": "hicDetectLoops: longest loop considered, in bp (HiCExplorer's default 2000000). Most loops in mammalian genomes lie within 2 Mb.",
+      "change_when": [
+        {
+          "value": 5000000,
+          "when": "loops_caller is hicexplorer and the user asks about long-range loops beyond 2 Mb.",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "peakwidth": {
+      "type": "integer",
+      "default": 2,
+      "risk": "silent",
+      "does": "hicDetectLoops: width of the peak region, in bins (HiCExplorer's default 2).",
+      "change_when": [],
+      "keep_default_when": "Keep: HiCExplorer's defaults suit 5-10 kb maps; change only on the user's own value."
+    },
+    "windowsize": {
+      "type": "integer",
+      "default": 5,
+      "risk": "silent",
+      "does": "hicDetectLoops: size of the neighbourhood the peak is tested against, in bins; must exceed peakwidth (HiCExplorer's default 5).",
+      "change_when": [],
+      "keep_default_when": "Keep: HiCExplorer's defaults suit 5-10 kb maps; change only on the user's own value."
+    },
+    "pvaluepreselection": {
+      "type": "number",
+      "default": 0.1,
+      "risk": "silent",
+      "does": "hicDetectLoops: p-value a pixel must pass to become a loop candidate (HiCExplorer's default 0.1).",
+      "change_when": [],
+      "keep_default_when": "Keep unless the user gives their own threshold."
+    },
+    "peakinteractionsthreshold": {
+      "type": "integer",
+      "default": 10,
+      "risk": "silent",
+      "does": "hicDetectLoops: fewest contacts a candidate peak needs (HiCExplorer's default 10). On shallow maps few pixels pass it.",
+      "change_when": [],
+      "keep_default_when": "Keep unless the user gives their own threshold."
+    },
+    "obsexpthreshold": {
+      "type": "number",
+      "default": 1.5,
+      "risk": "silent",
+      "does": "hicDetectLoops: lowest observed-over-expected ratio a candidate peak needs (HiCExplorer's default 1.5).",
+      "change_when": [],
+      "keep_default_when": "Keep unless the user gives their own threshold."
+    },
+    "pvalue": {
+      "type": "number",
+      "default": 0.025,
+      "risk": "silent",
+      "does": "hicDetectLoops: rejection level of the test of the peak against its neighbourhood (HiCExplorer's default 0.025). Lower calls fewer, more confident loops.",
+      "change_when": [
+        {
+          "value": 0.01,
+          "when": "loops_caller is hicexplorer and the user wants fewer, more confident loop calls.",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "expected": {
+      "type": "enum",
+      "allowed": [
+        "mean",
+        "mean_nonzero",
+        "mean_nonzero_ligation"
+      ],
+      "default": "mean",
+      "risk": "silent",
+      "does": "hicDetectLoops: how the expected contact count per distance is computed: the mean of all pixels (mean, HiCExplorer's default), of the non-zero pixels (mean_nonzero), or of the non-zero pixels corrected for the number of ligation events (mean_nonzero_ligation).",
+      "change_when": [],
+      "keep_default_when": "Keep unless the user names another method."
+    },
+    "loop_plot_ytransform": {
+      "type": "enum",
+      "allowed": [
+        "log1p",
+        "log"
+      ],
+      "default": "log1p",
+      "risk": "output",
+      "does": "hicPlotMatrix: transformation of the contact values in the loop plot.",
+      "change_when": [],
+      "keep_default_when": "Keep unless the user asks for a log scale without the pseudocount."
+    },
+    "loop_plot_region": {
+      "type": "string",
+      "default": null,
+      "risk": "output",
+      "does": "hicPlotMatrix: region of the loop plot, as chr:start-end. Unset, the whole genome is plotted, where single loops cannot be seen.",
+      "change_when": [
+        {
+          "value": "chr8:126000000-130000000",
+          "when": "loops_caller is hicexplorer and the question names a locus or gene region (the value shown is an example: use the region the user names, in the genome's own chromosome names).",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "loop_plot_region2": {
+      "type": "string",
+      "default": null,
+      "risk": "output",
+      "does": "hicPlotMatrix: second region of the loop plot, for the contacts between loop_plot_region and this region.",
+      "change_when": [
+        {
+          "value": "chr8:60000000-64000000",
+          "when": "loops_caller is hicexplorer, loop_plot_region is set and the user wants the contacts between it and a second region (the value shown is an example).",
+          "evidence": "the question"
+        }
+      ]
+    },
+    "skip_fastqc": {
+      "type": "boolean",
+      "default": false,
+      "risk": "output",
+      "does": "Skips FastQC on the raw reads (new in 3.0.0; its report goes into MultiQC).",
+      "change_when": [
+        {
+          "value": true,
+          "when": "The user asks not to have FastQC.",
+          "evidence": "the question"
         }
       ]
     },
