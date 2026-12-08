@@ -33,7 +33,10 @@ Hardening over the feasibility spike:
     token.
   * Claude Code's start-up ``GET /inference-profiles`` lookup is answered here
     with the 404 Bedrock's runtime host gives it (2026-11-29), so it is never
-    sent upstream.
+    sent upstream. So is its ``GET /inference-profiles/<id>`` lookup of an
+    allowed model id, made before it counts the tokens of a large file or tool
+    result (2026-12-08): the client then uses its own estimate. Any other id
+    is refused and marked.
 
 The upstream host is fixed from ``AWS_REGION`` at config load (no SSRF).
 """
@@ -160,11 +163,18 @@ def _is_canonical(path: str) -> bool:
     return True
 
 
+def _is_profile_lookup(path: str) -> bool:
+    """Claude Code's profile lookups the relay answers itself: the start-up list, and one allowed id."""
+    return path == "/inference-profiles" or any(
+        path == f"/inference-profiles/{model_id}" for model_id in config.allowed_models)
+
+
 def _allowed(method: str, path: str) -> bool:
     """Exact-match allowlist over the canonical path.
 
     Permits exactly (case-sensitive, exact compare — no ``startswith``):
-      * ``GET /inference-profiles``
+      * ``GET /inference-profiles`` and ``GET /inference-profiles/<id>`` for each
+        id in ``config.allowed_models`` (both answered here, never forwarded)
       * ``POST /model/<id>/invoke`` for each id in ``config.allowed_models``
       * ``POST /model/<id>/invoke-with-response-stream`` for each such id
 
@@ -174,7 +184,7 @@ def _allowed(method: str, path: str) -> bool:
     if not _is_canonical(path):
         return False
     if method == "GET":
-        return path == "/inference-profiles"
+        return _is_profile_lookup(path)
     if method == "POST":
         for model_id in config.allowed_models:
             if path == f"/model/{model_id}/invoke":
@@ -284,15 +294,17 @@ async def relay(full_path: str, request: Request) -> Response:
         _log_refused(method, canonical_path)
         return JSONResponse({"error": "path not permitted"}, status_code=403)
 
-    # 2b) Allowlist (canonicalize-then-exact-compare on the decoded path).
-    if not _allowed(method, canonical_path):
+    # 2b) Allowlist (canonicalize-then-exact-compare on the decoded path). A GET is only
+    #     ever a profile lookup answered here, so its raw path must equal the decoded one:
+    #     an encoded id (``%73``, ``%3F``) is refused, not answered.
+    if not _allowed(method, canonical_path) or (method == "GET" and raw_path != canonical_path):
         _log_access(method, canonical_path, 403)
         _log_refused(method, canonical_path)
         return JSONResponse({"error": "path not permitted"}, status_code=403)
 
-    # 2c) The inference-profile lookup: Bedrock's runtime host does not serve it and
+    # 2c) The inference-profile lookups: Bedrock's runtime host does not serve them and
     #     always answers this 404, so the relay gives the answer itself.
-    if method == "GET" and canonical_path == "/inference-profiles":
+    if method == "GET" and _is_profile_lookup(canonical_path):
         _log_access(method, canonical_path, 404)
         return Response(content=b"<UnknownOperationException/>", status_code=404,
                         media_type="application/xml")
