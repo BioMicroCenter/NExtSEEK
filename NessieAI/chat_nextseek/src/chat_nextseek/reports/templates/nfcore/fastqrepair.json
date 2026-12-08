@@ -1,6 +1,6 @@
 {
   "report_type": "NFCORE_FASTQREPAIR_SAMPLESHEET",
-  "description": "nf-core/fastqrepair samplesheet context, aligned to the pinned 1.0.0 schemas. Recovers corrupted gzipped FASTQ files.",
+  "description": "nf-core/fastqrepair samplesheet context, aligned to the pinned 1.1.1 schemas. Recovers corrupted gzipped FASTQ files.",
   "params": {
     "casava": {
       "type": "bool",
@@ -33,7 +33,7 @@
       "fastq_2"
     ],
     "optional_columns": [],
-    "reference_requirement": "NONE. The 1.0.0 schema declares no genome/fasta/gtf \u2014 it never aligns anything."
+    "reference_requirement": "NONE. The 1.1.1 schema declares no genome/fasta/gtf \u2014 it never aligns anything."
   },
   "samplesheet_template": [
     {
@@ -43,7 +43,7 @@
     }
   ],
   "validation_rules": [
-    "Do NOT pass --genome, --fasta or --gtf: the 1.0.0 schema declares none of them.",
+    "Do NOT pass --genome, --fasta or --gtf: the 1.1.1 schema declares none of them.",
     "This is a repair step, not an analysis. Its output is fixed FASTQ files to feed another pipeline.",
     "Do not run it routinely. Reach for it when a pipeline has failed on unreadable or desynchronised input.",
     "The repaired reads are NOT the original data. If the files are already deposited, keep the deposit and the repair distinct."
@@ -56,13 +56,13 @@
       "notes": "Workflow overview and samplesheet layout."
     },
     {
-      "label": "nf-core/fastqrepair nextflow_schema.json @ 1.0.0",
-      "url": "https://raw.githubusercontent.com/nf-core/fastqrepair/1.0.0/nextflow_schema.json",
+      "label": "nf-core/fastqrepair nextflow_schema.json @ 1.1.1",
+      "url": "https://raw.githubusercontent.com/nf-core/fastqrepair/1.1.1/nextflow_schema.json",
       "notes": "Authoritative: no required params beyond input/outdir; no reference options at all."
     },
     {
-      "label": "nf-core/fastqrepair assets/schema_input.json @ 1.0.0",
-      "url": "https://raw.githubusercontent.com/nf-core/fastqrepair/1.0.0/assets/schema_input.json",
+      "label": "nf-core/fastqrepair assets/schema_input.json @ 1.1.1",
+      "url": "https://raw.githubusercontent.com/nf-core/fastqrepair/1.1.1/assets/schema_input.json",
       "notes": "Authoritative columns: sample and fastq_1 required; the pattern permits uncompressed .fastq."
     }
   ],

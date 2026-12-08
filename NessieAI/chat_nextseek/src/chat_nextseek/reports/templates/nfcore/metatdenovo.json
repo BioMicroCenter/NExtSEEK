@@ -1,10 +1,13 @@
 {
   "report_type": "NFCORE_METATDENOVO_SAMPLESHEET",
-  "description": "nf-core/metatdenovo samplesheet context, aligned to the pinned 1.4.0 nextflow_schema.json and assets/schema_input.json. De novo assembly and annotation of metatranscriptomes and metagenomes.",
+  "description": "nf-core/metatdenovo samplesheet context, aligned to the pinned 2.0.0 nextflow_schema.json and assets/schema_input.json. De novo assembly and annotation of metatranscriptomes and metagenomes.",
   "params": {
     "assembler":     {"type": "enum", "allowed": ["megahit", "spades"], "default": "megahit", "steerable": true, "help": "megahit is the lower-memory choice and the safer default on a shared cluster; spades generally assembles better but wants far more RAM."},
-    "orf_caller":    {"type": "enum", "allowed": ["prodigal", "prokka", "transdecoder"], "default": null, "steerable": true, "help": "Must match the domain of life. prodigal/prokka call prokaryotic genes; transdecoder is for eukaryotic transcripts. No default — it comes from the user."},
-    "eggnog":        {"type": "bool", "default": false, "steerable": true, "help": "Needs the eggNOG database (--eggnog_dbpath); not provisioned on Luria."},
+    "orf_caller":    {"type": "enum", "allowed": ["prodigal", "prokka", "transdecoder", "metaeuk"], "default": null, "steerable": true, "help": "Must match the domain of life. prodigal/prokka call prokaryotic genes; transdecoder and metaeuk are for eukaryotes. metaeuk is splice-aware but aligns against a protein database it downloads and builds on first use (UniRef50 by default, tens of GB; not provisioned on Luria), so prefer transdecoder. 2.0.0 also accepts a comma list of callers; one is asked for here. No default — it comes from the user."},
+    "skip_eggnog":   {"type": "bool", "default": true, "steerable": true, "help": "TRUE by curated default: eggNOG-mapper runs unless skipped and downloads its database (--eggnog_dbpath) mid-run; not provisioned on Luria."},
+    "skip_kofamscan": {"type": "bool", "default": true, "steerable": true, "help": "TRUE by curated default: KofamScan runs unless skipped and downloads the KOfam profiles (--kofam_dbpath); not provisioned on Luria."},
+    "skip_dbcan":    {"type": "bool", "default": true, "steerable": true, "help": "TRUE by curated default: dbCAN CAZyme annotation is new in 2.0.0, runs unless skipped and downloads its database (--dbcan_dbpath); not provisioned on Luria."},
+    "skip_eukulele": {"type": "bool", "default": true, "steerable": true, "help": "TRUE by curated default: EUKulele runs unless skipped, against a named database it downloads (--eukulele_db) or, with none named, whatever --eukulele_dbpath holds (an empty folder it creates). Not provisioned on Luria."},
     "eukulele_db":   {"type": "string", "default": null, "steerable": true, "help": "Taxonomic annotation database. Not provisioned on Luria; leave unset."},
     "multiqc_title": {"type": "string", "default": null, "steerable": true}
   },
@@ -12,9 +15,9 @@
     {
       "name": "orf_caller",
       "scope": "run",
-      "definition": "Which open-reading-frame caller to use, which depends on what kind of organisms this library came from. Use 'prodigal' or 'prokka' for prokaryotic communities (bacteria, archaea) and 'transdecoder' for eukaryotic transcripts. Picking the wrong one does not error — it silently calls the wrong genes, because prokaryotic callers assume no introns.",
+      "definition": "Which open-reading-frame caller to use, which depends on what kind of organisms this library came from. Use 'prodigal' or 'prokka' for prokaryotic communities (bacteria, archaea) and 'transdecoder' (or 'metaeuk', which downloads a large protein database) for eukaryotic transcripts. Picking the wrong one does not error — it silently calls the wrong genes, because prokaryotic callers assume no introns.",
       "example": "prodigal",
-      "allowed": ["prodigal", "prokka", "transdecoder"]
+      "allowed": ["prodigal", "prokka", "transdecoder", "metaeuk"]
     }
   ],
   "reference_resources": [],
@@ -26,7 +29,7 @@
     "core_rule": "Columns are sample, fastq_1, fastq_2. sample and fastq_1 are required.",
     "required_columns": ["sample", "fastq_1"],
     "optional_columns": ["fastq_2"],
-    "reference_requirement": "NONE — it assembles de novo. The 1.4.0 schema declares no genome/fasta/gtf parameter. The optional annotation databases (eggNOG, EUKulele, DIAMOND) are not provisioned on Luria and their steps stay off."
+    "reference_requirement": "NONE — it assembles de novo. The 2.0.0 schema declares no genome/fasta/gtf parameter. The annotation databases (eggNOG, KOfam, dbCAN, EUKulele, DIAMOND) are not provisioned on Luria. eggNOG, KofamScan, dbCAN and EUKulele run unless skipped (the first three downloading their databases), so the curated skip_eggnog, skip_kofamscan, skip_dbcan and skip_eukulele keep them off; DIAMOND taxonomy runs only with --diamond_dbs."
   },
   "samplesheet_template": [{"sample": null, "fastq_1": null, "fastq_2": null}],
   "examples": {
@@ -34,15 +37,15 @@
   },
   "validation_rules": [
     "orf_caller must be answered by the user — it depends on the domain of life, not on anything in the file.",
-    "Do NOT pass --genome, --fasta or --gtf: the 1.4.0 schema declares none of them.",
-    "Leave eggnog false and eukulele_db unset unless a database path is supplied; neither is provisioned.",
+    "Do NOT pass --genome, --fasta or --gtf: the 2.0.0 schema declares none of them.",
+    "Leave skip_eggnog, skip_kofamscan, skip_dbcan and skip_eukulele true and eukulele_db unset unless a database path is supplied; none is provisioned.",
     "Note fastq_1's pattern accepts UNCOMPRESSED .fastq here, unlike most nf-core pipelines. Prefer .gz anyway."
   ],
   "notes": "NO MATCHING DATA IN NExtSEEK as of 2026-08-05: no metatranscriptomic or metagenomic cohorts are registered. Catalogued for future data. Use mag for metagenome assembly with binning; metatdenovo is the transcript-oriented sibling.",
   "sources": [
     {"label": "nf-core/metatdenovo usage docs", "url": "https://nf-co.re/metatdenovo/latest/docs/usage/", "notes": "Assembler and ORF-caller choices."},
-    {"label": "nf-core/metatdenovo nextflow_schema.json @ 1.4.0", "url": "https://raw.githubusercontent.com/nf-core/metatdenovo/1.4.0/nextflow_schema.json", "notes": "Authoritative: no required params beyond input/outdir; assembler and orf_caller are enums with no default; no genome/fasta/gtf."},
-    {"label": "nf-core/metatdenovo assets/schema_input.json @ 1.4.0", "url": "https://raw.githubusercontent.com/nf-core/metatdenovo/1.4.0/assets/schema_input.json", "notes": "Authoritative columns: sample and fastq_1 required."}
+    {"label": "nf-core/metatdenovo nextflow_schema.json @ 2.0.0", "url": "https://raw.githubusercontent.com/nf-core/metatdenovo/2.0.0/nextflow_schema.json", "notes": "Authoritative: no required params beyond input/outdir; assembler is an enum with no default; orf_caller is a comma list of prodigal, prokka, transdecoder and metaeuk with no default; no genome/fasta/gtf; skip_eggnog, skip_kofamscan, skip_dbcan and skip_eukulele default false in nextflow.config."},
+    {"label": "nf-core/metatdenovo assets/schema_input.json @ 2.0.0", "url": "https://raw.githubusercontent.com/nf-core/metatdenovo/2.0.0/assets/schema_input.json", "notes": "Authoritative columns: sample and fastq_1 required."}
   ],
   "schema": {
     "sections": {
