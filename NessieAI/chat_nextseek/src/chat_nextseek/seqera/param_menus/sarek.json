@@ -1,7 +1,7 @@
 {
   "pipeline": "sarek",
-  "revision": "3.10.0",
-  "source": "nf-core/sarek 3.10.0 nextflow_schema.json and docs/usage.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
+  "revision": "3.12.0",
+  "source": "nf-core/sarek 3.12.0 nextflow_schema.json and docs/usage.md; defaults are what a Nessie launch runs with (the curated template's default where it sets one, otherwise upstream's).",
   "guidance": [
     "Start from every default. Change a parameter only when the cohort's metadata, its protocol text or the scientist's question gives a reason, and say which.",
     "The reasons listed under change_when are the known ones, not the only ones. A different reason is fine when the evidence supports it; state it the same way.",
@@ -18,10 +18,11 @@
       "igenomes_ignore", "dbsnp", "dbsnp_tbi", "dbsnp_vqsr", "known_indels", "known_indels_tbi",
       "known_indels_vqsr", "known_snps", "known_snps_tbi", "known_snps_vqsr", "germline_resource",
       "germline_resource_tbi", "pon", "pon_tbi", "msisensor2_models", "msisensorpro_scan",
-      "ngscheckmate_bed", "bbsplit_index"
+      "ngscheckmate_bed", "bbsplit_index",
+      "contamination_resource_tbi", "force_call_alleles_tbi"
     ],
     "ASCAT and Control-FREEC settings and files (configure_run refuses ascat and controlfreec: their allele, loci, GC and mappability files are not staged on Luria)": [
-      "ascat_genome", "ascat_alleles", "ascat_loci", "ascat_loci_gc", "ascat_loci_rt", "ascat_min_base_qual",
+      "ascat_genome", "ascat_penalty", "ascat_alleles", "ascat_loci", "ascat_loci_gc", "ascat_loci_rt", "ascat_min_base_qual",
       "ascat_min_counts", "ascat_min_map_qual", "ascat_ploidy", "ascat_purity", "chr_dir", "mappability",
       "cf_chrom_len", "cf_coeff", "cf_contamination_adjustment", "cf_contamination", "cf_minqual",
       "cf_mincov", "cf_ploidy", "cf_window"
@@ -64,12 +65,13 @@
   "params": {
     "tools": {
       "type": "string", "default": "haplotypecaller,manta", "risk": "silent",
-      "does": "Comma list of callers. Germline callers (haplotypecaller, deepvariant, freebayes, manta, tiddit, cnvkit) run on each normal (status 0) sample; on a tumour and its matched normal, mutect2, strelka, manta, tiddit, cnvkit, freebayes, msisensorpro and muse run in somatic mode. Offered on Luria: haplotypecaller, deepvariant, freebayes, strelka, manta, tiddit, cnvkit; tumour/normal pairs only: mutect2, msisensorpro, muse (their tumour-only modes are not offered). bbsplit (host-read removal) runs only with bbsplit_fasta_list from the user. configure_run refuses ascat and controlfreec. Not offered: vep, snpeff, bcfann, snpsift, merge (caches not staged), sentieon_* and parabricks_haplotypecaller (licensed or GPU), lofreq and msisensor2 (tumour-only), varlociraptor, ngscheckmate, indexcov, mpileup. sarek's own tool table marks strelka for tumour/normal pairs, not germline, and not for small panels.",
+      "does": "Comma list of callers. Germline callers (haplotypecaller, deepvariant, freebayes, manta, tiddit, cnvkit) run on each normal (status 0) sample; on a tumour and its matched normal, mutect2, strelka, manta, tiddit, cnvkit, freebayes, msisensorpro, muse and deepsomatic run in somatic mode. Offered on Luria: haplotypecaller, deepvariant, freebayes, strelka, manta, tiddit, cnvkit; tumour/normal pairs only: mutect2, msisensorpro, muse (their tumour-only modes are not offered) and deepsomatic (tumour/normal only). bbsplit (host-read removal) runs only with bbsplit_fasta_list from the user. configure_run refuses ascat and controlfreec. Not offered: vep, snpeff, bcfann, snpsift, merge (caches not staged), sentieon_* and parabricks_* (licensed or GPU), lofreq and msisensor2 (tumour-only), varlociraptor, ngscheckmate, indexcov, mpileup. sarek's own tool table marks strelka for tumour/normal pairs, not germline, and not for small panels.",
       "change_when": [
         {"value": "haplotypecaller,manta,mutect2,strelka", "when": "The question is somatic (acquired, tumour or cancer mutations) and every patient has a tumour and a matched normal sample. Mutect2 and Strelka2 call somatic SNVs and indels, Manta somatic structural variants; haplotypecaller keeps germline calls on the normals.", "evidence": "Type or Name with tumour and normal markers on samples sharing one patient (PAT), the status column, the question"},
         {"value": "haplotypecaller,manta,mutect2,strelka,msisensorpro", "when": "As for somatic calling, and the question is about microsatellite instability (colorectal, endometrial or gastric cancer, Lynch syndrome, immunotherapy eligibility).", "evidence": "the question, the tumour type in the metadata"},
         {"value": "haplotypecaller,manta,mutect2,strelka,cnvkit", "when": "As for somatic calling, and the question includes copy-number changes (ascat and controlfreec cannot run here, so CNVkit is the copy-number caller).", "evidence": "the question"},
         {"value": "haplotypecaller,manta,mutect2,strelka,muse", "when": "Somatic calling and the user wants a third SNV caller to build a consensus (turn on snv_consensus_calling with it).", "evidence": "the question"},
+        {"value": "haplotypecaller,manta,mutect2,strelka,deepsomatic", "when": "Somatic calling and the user asks for DeepSomatic, the deep-learning tumour/normal SNV and indel caller (from sarek 3.11.0), beside or instead of Mutect2 and Strelka. Tumour/normal pairs only.", "evidence": "the question"},
         {"value": "haplotypecaller,manta,mutect2", "when": "Somatic calling on a small targeted panel: sarek's tool table marks Strelka as unsuited to panels.", "evidence": "LibraryStrategy Targeted-Capture or a panel kit in the protocol, with tumour/normal pairs"},
         {"value": "haplotypecaller,deepvariant,manta", "when": "Germline question and the user asks for DeepVariant or for a second small-variant caller to compare with HaplotypeCaller.", "evidence": "the question"},
         {"value": "haplotypecaller,manta,tiddit,cnvkit", "when": "Germline question that includes structural or copy-number variants (rare disease, constitutional deletions or duplications), on whole-genome or exome data.", "evidence": "the question, LibraryStrategy"},
@@ -367,6 +369,30 @@
         {"value": "ELEMENT", "when": "The reads come from an Element AVITI.", "evidence": "instrument model in the metadata"},
         {"value": "DNBSEQ", "when": "The reads come from an MGI or BGI DNBSEQ instrument.", "evidence": "instrument model in the metadata"}
       ]
+    },
+    "mosdepth_fast_mode": {
+      "type": "boolean", "default": true, "risk": "output",
+      "does": "Mosdepth's fast mode for whole-genome coverage: it skips internal CIGAR operations (deletions) and does not correct overlapping mates, so depth is a little high where read pairs overlap. sarek already turns it off for exome and panel runs (wes true).",
+      "change_when": [
+        {"value": false, "when": "Whole-genome data and the user needs exact per-base depth (short inserts where mates overlap, or depth compared across runs made with fast mode off).", "evidence": "the question"}
+      ],
+      "keep_default_when": "Coverage is a QC summary: fast mode changes it slightly and saves time on whole genomes."
+    },
+    "contamination_resource": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "Bgzipped VCF of common biallelic SNPs with population allele frequencies (such as small_exac_common_3.hg38.vcf.gz from the GATK somatic bundle) for GetPileupSummaries' contamination estimate after Mutect2. Unset, sarek uses the staged gnomAD germline resource, which estimates the same thing more slowly and with more memory. sarek indexes it when no .tbi is given.",
+      "change_when": [
+        {"value": "ask", "when": "Mutect2 runs and the user has a common-SNP VCF on Luria they want used for contamination estimation (for example because GetPileupSummaries ran out of memory or time on the gnomAD file). Ask for its path.", "evidence": "the question, an earlier run's failure"}
+      ],
+      "requires": "mutect2 in tools"
+    },
+    "force_call_alleles": {
+      "type": "path", "ask_only": true, "default": null, "risk": "output",
+      "does": "Bgzipped VCF of alleles Mutect2 must genotype (--alleles) beside what it discovers: each is emitted whatever its evidence, and one without support carries a filter tag instead of PASS. sarek indexes it when no .tbi is given.",
+      "change_when": [
+        {"value": "ask", "when": "The question asks about specific known variants in every tumour (hotspots, a mutation found by another assay, variants to track over timepoints), including whether each is absent. Needs mutect2 in tools. Ask the user for the VCF on Luria.", "evidence": "variants named in the question or protocol"}
+      ],
+      "requires": "mutect2 in tools"
     },
     "multiqc_title": {
       "type": "string", "default": null, "risk": "output",

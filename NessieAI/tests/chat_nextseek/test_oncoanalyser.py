@@ -1,9 +1,9 @@
-"""nf-core/oncoanalyser 3.0.0: its catalog entry, long-format samplesheet, launch on Luria and
+"""nf-core/oncoanalyser 3.0.1: its catalog entry, long-format samplesheet, launch on Luria and
 template, checked against the pinned upstream files.
 
 dev's own launch checks (the WGS tumour/normal ruling, the unstaged GRCh38_hmf bundle) are in
 test_new_dna_rna_launches.py. The pinned upstream files are the five fixtures/nfcore/oncoanalyser.*
-copies (byte-identical to nf-core/oncoanalyser at the 3.0.0 tag)."""
+copies (byte-identical to nf-core/oncoanalyser at the 3.0.1 tag)."""
 import csv
 import json
 from pathlib import Path
@@ -56,9 +56,9 @@ def _emit(tmp_path, rows, meta=META):
 
 # --- catalog -------------------------------------------------------------------------------
 
-def test_the_catalog_pins_3_0_0_and_names_the_schemas_required_columns():
+def test_the_catalog_pins_3_0_1_and_names_the_schemas_required_columns():
     entry = NFCORE_PIPELINE_CATALOG[KEY]
-    assert entry["default_revision"] == "3.0.0"
+    assert entry["default_revision"] == "3.0.1"
     assert entry["samplesheet_input_kind"] == "fastq"
     assert entry["accepted_leaf_sample_types"] == ["D.SEQ"]
     assert set(entry["required_columns"]) == set(INPUT["required"])
@@ -109,7 +109,7 @@ def test_cohort_json_still_names_each_samples_uid_and_reads(tmp_path):
 def test_run_sh_passes_the_hartwig_genome_and_no_fasta():
     from chat_nextseek.luria.run_script import luria_run_genome, render_run_script
     assert luria_run_genome("nf-core/oncoanalyser", "GRCh38") == "GRCh38_hmf"
-    sh = render_run_script(job_name="j", pipeline="nf-core/oncoanalyser", revision="3.0.0",
+    sh = render_run_script(job_name="j", pipeline="nf-core/oncoanalyser", revision="3.0.1",
                            run_dir="/w/runs/r", work_dir="/w/work/r",
                            singularity_cache="/w/singularity_cache",
                            genome=luria_run_genome("nf-core/oncoanalyser", "GRCh38"),
@@ -128,12 +128,12 @@ def test_curated_defaults_pass_the_pinned_schema():
     merged, errors, _ = build_run_params(KEY, {}, "GRCh38")
     assert errors == []
     merged.pop("genome")                          # the launcher passes it, aliased
-    errs, skipped = check_params(KEY, "3.0.0", merged, schema_getter=_schema)
+    errs, skipped = check_params(KEY, "3.0.1", merged, schema_getter=_schema)
     assert skipped is None and errs == []
 
 
 def test_every_menu_param_is_one_the_pinned_schema_declares():
-    errs, skipped = check_params(KEY, "3.0.0", {n: None for n in TEMPLATE["params"]},
+    errs, skipped = check_params(KEY, "3.0.1", {n: None for n in TEMPLATE["params"]},
                                  required=False, schema_getter=_schema)
     assert skipped is None and errs == []
 
@@ -149,6 +149,6 @@ def test_the_dna_atlas_entry_is_human_only_and_points_at_sarek_both_ways():
     from chat_nextseek.seqera.nfcore_atlas import DNA_ATLAS_PATH, load_atlas
     dna = load_atlas(DNA_ATLAS_PATH)["pipelines"]
     entry = dna[KEY]
-    assert entry["revision"] == "3.0.0" and "human only" in entry["species_constraint"].lower()
+    assert entry["revision"] == "3.0.1" and "human only" in entry["species_constraint"].lower()
     assert entry["versus"]["sarek"]["ask_user"] and dna["sarek"]["versus"][KEY]["ask_user"]
 

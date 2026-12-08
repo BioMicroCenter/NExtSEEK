@@ -273,7 +273,7 @@ def test_rnasplice_defaults_pass_the_pinned_schema():
     stays off."""
     from chat_nextseek.seqera.catalog import NFCORE_PIPELINE_CATALOG
     revision = NFCORE_PIPELINE_CATALOG["rnasplice"]["default_revision"]
-    assert revision == "2.0.0"
+    assert revision == "2.0.1"
     schema = json.loads((FIXTURES / "rnasplice.nextflow_schema.json").read_text())
     params = launched("rnasplice")
     errors, skipped = check_params("rnasplice", revision, params, required=True,
@@ -481,7 +481,7 @@ def test_sarek_defaults_never_reach_for_an_unstaged_cache():
 
 def test_sarek_defaults_pass_the_pinned_schema():
     schema = json.loads((FIXTURES / "sarek.nextflow_schema.json").read_text())
-    errors, skipped = check_params("sarek", "3.10.0", curated("sarek"),
+    errors, skipped = check_params("sarek", "3.12.0", curated("sarek"),
                                    schema_getter=lambda _p, _r: {"nextflow_schema": schema})
     assert skipped is None and errors == []
 
@@ -511,7 +511,7 @@ def test_sarek_bam_output_is_not_steerable():
 PINS = {"atacseq": "2.1.2", "chipseq": "2.1.0", "methylseq": "4.2.0",  # Task 3 Step 2, owner-approved
         "cutandrun": "3.2.2",  # owner-approved 2026-11-12
         # latest releases on nf-co.re, 2026-11-18
-        "fastquorum": "2.0.0", "variantbenchmarking": "1.6.1", "oncoanalyser": "3.0.0",
+        "fastquorum": "2.0.0", "variantbenchmarking": "1.6.1", "oncoanalyser": "3.0.1",
         "createpanelrefs": "1.1.0", "rnadnavar": "1.0.0",
         "mag": "5.5.0", "ampliseq": "2.10.0",   # made choosable 2026-12-02 at their catalog pins
         "hic": "2.1.0"}  # latest release on nf-co.re, 2026-12-02
@@ -552,11 +552,11 @@ def test_new_choosable_pipelines_defaults_pass_the_pinned_schema(key):
 
 
 PINNED_SCHEMAS = sorted(p.name.split(".")[0] for p in FIXTURES.glob("*.nextflow_schema.json"))
-#: Required params NExtSEEK has no way to set today. rnafusion's prebuilt reference bundle
-#: (genomes_base) is not provisioned, so a launch would abort at nf-schema. pangenome's
-#: n_haplotypes is chosen by choose_params (from the assembly's GenomeCount, or asked at
-#: configure_run), which launched() does not run.
-UNSET_REQUIRED = {"rnafusion": ["genomes_base"], "pangenome": ["n_haplotypes"],
+#: Required params NExtSEEK has no way to set today. pangenome's n_haplotypes is chosen by
+#: choose_params (from the assembly's GenomeCount, or asked at configure_run), which launched()
+#: does not run. (rnafusion's genomes_base left this list at 4.2.0, which defaults it to an S3
+#: copy; its menu's must_choose asks for the Luria copy, tested in test_param_choice.py.)
+UNSET_REQUIRED = {"pangenome": ["n_haplotypes"],
                   # raredisease 3.1.2's interval lists of the genome and of chrY: not staged.
                   "raredisease": ["intervals_wgs", "intervals_y"],
                   # variantbenchmarking 1.6.1 requires analysis and variant_type, with no default:
@@ -619,10 +619,26 @@ def test_a_pdx_chipseq_cohort_stops_for_the_user_instead_of_looping(tmp_path):
     assert out["ok"] is True, out
 
 
+def _required_without_default(monkeypatch, pipeline, name):
+    """Serve `pipeline`'s pinned schema with `name`'s default removed: a required param nothing
+    fills, as rnafusion's genomes_base was before 4.2.0 defaulted it to an S3 copy."""
+    from chat_nextseek.seqera import schema_check
+
+    def get(p, revision):
+        schema = json.loads((FIXTURES / f"{p}.nextflow_schema.json").read_text())
+        if p == pipeline:
+            for group in (schema.get("$defs") or schema.get("definitions") or {}).values():
+                (group.get("properties") or {}).get(name, {}).pop("default", None)
+        return {"nextflow_schema": schema}
+    monkeypatch.setattr(schema_check, "get_schema", get)
+
+
 def test_a_required_param_the_agent_cannot_send_warns_not_errors(monkeypatch, tmp_path):
     """A required param on no menu: the agent can neither send nor drop it, so hard-failing
     would spin it to MAX_ITER, as a drifted curated default would."""
     from chat_nextseek.pipeline import agent_tools
+
+    _required_without_default(monkeypatch, "rnafusion", "genomes_base")
 
     monkeypatch.setattr(agent_tools, "menu_params", lambda key: {})
     monkeypatch.setattr(agent_tools, "agent_param_names", lambda key: {"genome"})
@@ -634,10 +650,13 @@ def test_a_required_param_the_agent_cannot_send_warns_not_errors(monkeypatch, tm
     assert any("genomes_base" in w for w in out["schema_check"]["required_warnings"])
 
 
-def test_a_required_path_only_the_user_can_give_is_asked(tmp_path):
-    """rnafusion's genomes_base is an ask_only path on its menu: Nessie neither builds nor stages
-    the bundle, and a run built without it fails on the cluster, so the user is asked."""
+def test_a_required_path_only_the_user_can_give_is_asked(monkeypatch, tmp_path):
+    """A required ask_only menu path with no default (rnafusion's genomes_base before 4.2.0):
+    Nessie neither builds nor stages it, and a run built without it fails on the cluster, so
+    the user is asked."""
     from chat_nextseek.pipeline import agent_tools
+
+    _required_without_default(monkeypatch, "rnafusion", "genomes_base")
 
     state = _state(tmp_path)
     state["bundle_key"] = "GRCh38"

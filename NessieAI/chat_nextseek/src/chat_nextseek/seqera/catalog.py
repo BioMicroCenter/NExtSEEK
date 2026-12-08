@@ -51,7 +51,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "rnafusion": {
         "repo": "https://github.com/nf-core/rnafusion",
-        "default_revision": "4.1.3",
+        "default_revision": "4.2.0",
         "description": "Detect gene fusions (chimeric transcripts) from RNA-seq. Human-focused.",
         "common_assays": ["RNA-seq", "fusion", "cancer", "translocation"],
         "default_genome": "GRCh38",
@@ -71,7 +71,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "rnasplice": {
         "repo": "https://github.com/nf-core/rnasplice",
-        "default_revision": "2.0.0",
+        "default_revision": "2.0.1",
         "description": "Differential splicing / isoform usage between two named groups of samples.",
         "common_assays": ["RNA-seq", "splicing", "isoform", "alternative splicing"],
         "default_genome": "GRCh38",
@@ -210,7 +210,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "sarek": {
         "repo": "https://github.com/nf-core/sarek",
-        "default_revision": "3.10.0",
+        "default_revision": "3.12.0",
         "description": "Germline and somatic variant calling from WGS, WES or targeted DNA sequencing.",
         "common_assays": ["WGS", "WES", "DNA-seq", "variant", "exome", "targeted capture"],
         # sarek's own key for the GATK GRCh38 bundle; on Luria the launcher maps the
@@ -318,7 +318,7 @@ NFCORE_PIPELINE_CATALOG: dict[str, dict[str, Any]] = {
     },
     "oncoanalyser": {
         "repo": "https://github.com/nf-core/oncoanalyser",
-        "default_revision": "3.0.0",
+        "default_revision": "3.0.1",
         "description": "Whole cancer-genome analysis of WGS tumour/normal pairs (Hartwig WiGiTS): somatic SNVs, indels, SVs, copy number, purity and ploidy, drivers, HLA, signatures, HRD, tissue of origin and a report.",
         "common_assays": ["WGS", "tumour/normal", "tumor/normal", "cancer genome", "somatic", "purity", "ploidy"],
         # oncoanalyser's own key for the Hartwig GRCh38 bundle (lib/Constants.groovy

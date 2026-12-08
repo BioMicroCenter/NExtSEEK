@@ -6,7 +6,7 @@
   },
   "pipelines": {
     "sarek": {
-      "revision": "3.10.0",
+      "revision": "3.12.0",
       "answers": "Which germline SNVs, indels and structural variants does each sample carry, and, for a tumour with its matched normal, which somatic mutations and copy-number changes are in the tumour?",
       "assumes_prep": "Short-read Illumina DNA libraries: whole genome, whole exome or targeted capture.",
       "input_you_must_have": "FASTQ per sample. For somatic calling, a tumour and a matched normal from the same patient, both linked to that patient in NExtSEEK. For exome or capture, the kit's target-region BED on the cluster.",
@@ -356,7 +356,7 @@
       }
     },
     "oncoanalyser": {
-      "revision": "3.0.0",
+      "revision": "3.0.1",
       "answers": "For a whole-genome tumour and its matched normal: which somatic SNVs, indels and structural variants the tumour carries, its copy-number profile with tumour purity and ploidy, the driver genes hit (somatic and germline), its HLA class I alleles and their somatic loss, microsatellite status, mutational signatures, homologous-recombination deficiency (CHORD), viral integration, telomere length, its likely tissue of origin (CUPPA), and one summary report (ORANGE PDF).",
       "assumes_prep": "Short-read paired-end Illumina whole-genome DNA libraries of a tumour and a matched normal (blood or normal tissue) from the same human patient. The pipeline also takes tumour RNA, exomes and panels (targeted mode) and Ultima or Roche SBX reads; none of those is offered here.",
       "input_you_must_have": "Gzipped paired-end FASTQ for one tumour and one matched-normal WGS library per patient, both under the same patient (PAT) in NExtSEEK, and which is tumour and which normal. Alignments (BAM/CRAM, such as GDC/TCGA files) are not accepted: oncoanalyser needs reads aligned to its own GRCh38_hmf genome. It also needs the Hartwig GRCh38_hmf reference bundle (genome, BWA-MEM2 and GRIDSS indexes, WiGiTS resources) on the cluster, which is not staged: a run is refused until it is, rather than downloading it, so the reply must say it cannot be submitted yet.",
