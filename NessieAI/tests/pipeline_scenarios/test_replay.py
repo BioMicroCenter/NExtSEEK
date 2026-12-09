@@ -80,7 +80,7 @@ def test_replay(path, tmp_path, monkeypatch):
 
 # ---- the synthetic recording: no paid run, a real ruled story, fake model answers ----------
 
-STORY_ID = "sas-transcriptome-vague"      # expect "ask"; acceptable [rnaseq, scrnaseq]
+STORY_ID = "sas-transcriptome-vague"      # asking between rnaseq and scrnaseq passes, as does rnaseq alone
 ASK = "Do you want the genes that differ between groups (bulk rna-seq) or per-cell profiles (single-cell)?"
 
 
@@ -123,8 +123,8 @@ def _stub_the_world(monkeypatch, story, real_context=False):
     script = [
         {"stop_reason": "tool_use", "content": [{"type": "tool_use", "id": "t1", "name": "select_pipeline",
                                                   "input": {"kind": "last_search", "question": story.question}}]},
-        {"stop_reason": "end_turn", "content": [{"type": "text", "text": ASK}]},
-    ]
+    ] + [{"stop_reason": "end_turn", "content": [{"type": "text", "text": ASK}]}] * (1 + rn.MAX_REPLIES)
+    # The story no longer stops at the first question, so the model asks again after each scripted reply.
     monkeypatch.setattr(agent, "call_tools", lambda *a, **k: script.pop(0))
     monkeypatch.setattr(at, "build_sample_digest", lambda *a, **k: {"digest": 1})
     if not real_context:
@@ -140,7 +140,7 @@ def _stub_the_world(monkeypatch, story, real_context=False):
 def _record_synthetic(tmp_path, monkeypatch, real_context=False):
     """The fixture record.py writes for a stubbed run of a real ruled story."""
     story = story_by_id(STORY_ID)
-    assert story.ruled and story.expect == "ask"
+    assert story.ruled and ["rnaseq", "scrnaseq"] in story.acceptable
     _stub_the_world(monkeypatch, story, real_context)
     run_dir, recorded = tmp_path / "run", tmp_path / "recorded"
     assert rn.main(["--ids", STORY_ID, "--yes", "--out", str(run_dir)]) == 0
@@ -331,7 +331,7 @@ def test_a_run_that_builds_the_real_selection_context_replays_clean(synthetic_re
     hashes = len(json.dumps(fx["fingerprint_files"], indent=1, sort_keys=True))   # fixed: one sha per input
     print(f"tape size: {total} bytes; {own_bytes} of them the one schema that is not a committed fixture, "
           f"{hashes} the per-input fingerprint hashes")
-    assert total - own_bytes - hashes < 15_000       # a sha per committed schema, not its bytes
+    assert total - own_bytes - hashes < 16_000       # a sha per committed schema, not its bytes (a schema is about 65 KB)
     FETCHED.clear()
     replay_fixture(fx, tmp_path / "replay", monkeypatch)     # raises on any unplayed entry or mismatch
     assert FETCHED == []                                      # the stubbed context build fetched nothing

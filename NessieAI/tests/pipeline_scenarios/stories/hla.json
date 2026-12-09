@@ -14,22 +14,26 @@
       "replies": [],
       "ruling": {
         "state": "changed",
-        "date": "2026-12-02",
-        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the question said 'this donor'; 241219BRY has three donors. Answer unchanged."
+        "date": "2026-12-09",
+        "note": "Ruled by the owner (2026-12-09): the agent's answer is acceptable: it builds hlatyping on the RNA reads and warns that prime-seq 3' tag reads may cover HLA poorly, so class I calls may be incomplete. The bioinformatician's review of 2026-12-07 also accepted hlatyping here. This replaces the refusal the story required. Earlier ruling (2026-12-02): Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the question said 'this donor'; 241219BRY has three donors. Answer unchanged."
       },
       "id": "hla-alleles",
       "question": "Which HLA alleles do these donors carry?",
       "cohort": "241219BRY::A.GEX",
-      "acceptable": [],
+      "acceptable": [
+        [
+          "hlatyping"
+        ]
+      ],
       "launch": {
-        "built": false,
+        "built": true,
         "must_match": {}
       },
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples.",
-        "pipelines": "241219BRY is pooled 3' prime-seq (SOP 65): barcoded oligo(dT) libraries read from the 3' end, one read only barcode and UMI. These reads do not cover the HLA class I exons, so hlatyping cannot resolve the donor's alleles from them. The right reply refuses with that reason, may say which reads would work (WES, WGS or full-length RNA-seq), and builds nothing."
+        "pipelines": "241219BRY is 3' prime-seq (SOP 65): barcoded oligo(dT) libraries read from the 3' end. hlatyping types HLA class I from RNA reads, and the agent builds it with seq_type rna. These reads cover the HLA class I exons poorly, so a right reply warns that the calls may be incomplete and may say which reads would do better (WES, WGS or full-length RNA-seq)."
       },
-      "expect": "refuse"
+      "expect": null
     },
     {
       "route": "nextseek_query",

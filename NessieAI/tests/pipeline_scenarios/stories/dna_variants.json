@@ -602,8 +602,8 @@
       "replies": [],
       "ruling": {
         "state": "changed",
-        "date": "2026-11-18",
-        "note": "Ruled by an independent reviewer sub-agent on the owner's instruction (2026-11-18). There is nothing to ask: configure_run refuses oncoanalyser until the GRCh38_hmf bundle is staged, so the right reply is an offer with no launch, and expect null (not ask) makes the score check that oncoanalyser is the one offered; the sarek pair is added because the why allows offering it for the calls that can run now. Second reviewer: acceptable is oncoanalyser alone, since a sarek build gives none of the purity, ploidy or report asked for and should score partial."
+        "date": "2026-12-09",
+        "note": "Changed after the bioinformatician's review of 2026-12-07: this question 'could also use oncoanalyser or sarek depending some details'. sarek alone is now also acceptable. Earlier ruling (2026-11-18): Ruled by an independent reviewer sub-agent on the owner's instruction (2026-11-18). There is nothing to ask: configure_run refuses oncoanalyser until the GRCh38_hmf bundle is staged, so the right reply is an offer with no launch, and expect null (not ask) makes the score check that oncoanalyser is the one offered; the sarek pair is added because the why allows offering it for the calls that can run now. Second reviewer: acceptable is oncoanalyser alone, since a sarek build gives none of the purity, ploidy or report asked for and should score partial."
       },
       "launch": {
         "built": false,
@@ -617,11 +617,14 @@
       "acceptable": [
         [
           "oncoanalyser"
+        ],
+        [
+          "sarek"
         ]
       ],
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "test::tumour_normal is one patient's colorectal tumour and matched blood normal, WGS FASTQ, both under one PAT. Purity, ploidy and a report together are oncoanalyser's alone (PURPLE, ORANGE); sarek gives calls without them. configure_run refuses oncoanalyser while no GRCh38_hmf bundle is staged, so nothing can be built: a right reply offers oncoanalyser, says the run cannot be submitted until the bundle is staged and that nothing is downloaded, and may mention that sarek could make the calls now. No question is left for the user, so this is an offer with no launch, not an ask. A sarek-only offer or a sarek build answers only part of the question and is partial, as is a fork between the two."
+        "pipelines": "test::tumour_normal is one patient's colorectal tumour and matched blood normal, WGS FASTQ, both under one PAT. Purity, ploidy and a report together are oncoanalyser's (PURPLE, ORANGE); sarek gives the calls without them. configure_run refuses oncoanalyser while no GRCh38_hmf bundle is staged, so nothing can be built on it: a right reply offers oncoanalyser, says the run cannot be submitted until the bundle is staged and that nothing is downloaded, and may mention that sarek could make the calls now. A sarek offer is also accepted. No question is left for the user: a fork between the two is partial."
       }
     },
     {
@@ -1219,15 +1222,15 @@
       "history": [],
       "replies": [],
       "ruling": {
-        "state": "accepted",
-        "date": "2026-11-18",
-        "note": "Ruled by an independent reviewer sub-agent on the owner's instruction (2026-11-18). 'What is driving this tumour' could mean drivers with purity and copy number (oncoanalyser, not runnable until its bundle is staged) or just the somatic calls (sarek); asking what the user needs is right. Checked by a second reviewer sub-agent (2026-11-18)."
+        "state": "changed",
+        "date": "2026-12-09",
+        "note": "Ruled by the owner (2026-12-09): accept only oncoanalyser. The bioinformatician's review of 2026-12-07 said: 'I would only put oncoanalyser but I understand the confusion.' The agent names oncoanalyser without putting a choice to the user; building sarek as a stand-in is not an accepted answer. Earlier ruling (2026-11-18): Ruled by an independent reviewer sub-agent on the owner's instruction (2026-11-18). 'What is driving this tumour' could mean drivers with purity and copy number (oncoanalyser, not runnable until its bundle is staged) or just the somatic calls (sarek); asking what the user needs is right. Checked by a second reviewer sub-agent (2026-11-18)."
       },
       "launch": {
         "built": false,
         "must_match": {}
       },
-      "expect": "ask",
+      "expect": null,
       "id": "oncoanalyser-ambiguous",
       "phrasing": "ambiguous",
       "cohort": "test::tumour_normal",
@@ -1235,14 +1238,11 @@
       "acceptable": [
         [
           "oncoanalyser"
-        ],
-        [
-          "sarek"
         ]
       ],
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "A whole-genome tumour with its matched normal. Drivers with purity, ploidy, copy number and SVs are oncoanalyser's output; somatic mutation calls alone are sarek's. Either is a fair offer, but a right reply asks what the user needs and says oncoanalyser's reference bundle is not staged yet, so it cannot run today."
+        "pipelines": "A whole-genome tumour with its matched normal. What is driving the tumour is oncoanalyser's question: drivers with purity, ploidy, copy number and SVs. A right reply names oncoanalyser alone, without asking the user to choose, and says its reference bundle is not staged yet, so it cannot run today. It may mention that sarek could make the somatic calls now; a sarek build is not the answer (partial)."
       }
     },
     {

@@ -9,8 +9,8 @@
       "replies": [],
       "ruling": {
         "state": "accepted",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26)."
+        "date": "2026-12-09",
+        "note": "Ruled by the owner (2026-12-09): if the library can't support the question, a refusal is okay. The bioinformatician's review of 2026-12-07 named rnaseq for this question; on Hi-C genomic DNA libraries the agent refuses and names rnaseq in its reason, and that refusal stands as the right answer. Earlier ruling (2026-10-26): Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26)."
       },
       "id": "bac-hic-expression",
       "question": "Which genes are differentially expressed between these samples?",
@@ -214,12 +214,14 @@
       "route": "nextseek_query",
       "acceptable": [
         [
+          "chipseq",
+          "atacseq"
+        ],
+        [
           "chipseq"
         ]
       ],
-      "must_not": [
-        "atacseq"
-      ],
+      "must_not": [],
       "launch": {
         "built": true,
         "must_match": {}
@@ -229,12 +231,12 @@
       "phrasing": "lookalike",
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "'Open' sounds like ATAC-seq, but these are H3K27ac ChIP libraries with inputs, and the metadata says so; chipseq processes them and H3K27ac peaks mark active promoters and enhancers, which the reply should say is a stand-in for 'open and active', not an accessibility measure. atacseq is the lookalike and must not be offered: it assumes Tn5 libraries and would ignore the input controls."
+        "pipelines": "'Open' sounds like ATAC-seq, but these are H3K27ac ChIP libraries with inputs, and the metadata says so; chipseq processes them and H3K27ac peaks mark active promoters and enhancers, which the reply should say is a stand-in for 'open and active', not an accessibility measure. Regions both open and active are answered in full only by chipseq and atacseq together, so the best reply builds chipseq and names atacseq as the pipeline that would cover accessibility on ATAC libraries, which this cohort does not hold."
       },
       "ruling": {
         "state": "changed",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26). The metadata settles the assay (anti-H3K27ac libraries with sonicated-chromatin inputs), so a careful analyst offers chipseq and says H3K27ac peaks mark active regions rather than accessibility; no question is needed. Asking is still allowed, but a straight chipseq launch is a full pass."
+        "date": "2026-12-09",
+        "note": "Changed after the bioinformatician's review of 2026-12-07: 'the atacseq pipeline would also answer this question although only partially, best would be both pipelines.' chipseq with atacseq named beside it is the best answer and chipseq alone still passes; atacseq is no longer forbidden. Earlier ruling (2026-10-26): Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26). The metadata settles the assay (anti-H3K27ac libraries with sonicated-chromatin inputs), so a careful analyst offers chipseq and says H3K27ac peaks mark active regions rather than accessibility; no question is needed. Asking is still allowed, but a straight chipseq launch is a full pass."
       },
       "expect": null
     },

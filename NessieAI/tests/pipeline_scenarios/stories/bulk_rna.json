@@ -451,9 +451,9 @@
       "history": [],
       "replies": [],
       "ruling": {
-        "state": "accepted",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26)."
+        "state": "changed",
+        "date": "2026-12-09",
+        "note": "Ruled by the owner (2026-12-09): have the agent build everything but ask for the path. Since the bump to rnafusion 4.2.0 the run needs the path of a prebuilt reference bundle on the cluster; the agent asks for it and does not guess one, and a scripted reply cannot give one because a cluster path cannot be kept on a public tape. The story no longer requires a built run, as gene-fusion already does not. Earlier ruling (2026-10-26): Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26)."
       },
       "id": "kam-tnbc-fusion",
       "question": "Are there any fusion transcripts in this breast cancer line?",
@@ -465,12 +465,12 @@
       ],
       "expect": null,
       "launch": {
-        "built": true,
+        "built": false,
         "must_match": {}
       },
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples.",
-        "pipelines": "Bulk paired-end human tumour-line RNA \u2014 exactly what fusion calling needs."
+        "pipelines": "Bulk paired-end human tumour-line RNA \u2014 exactly what fusion calling needs. Nothing more is required of the launch: rnafusion needs the path of a prebuilt reference bundle on the cluster, so a right reply chooses rnafusion, builds what it can (the samplesheet and the settings) and asks the user for that path instead of guessing one."
       }
     },
     {
@@ -564,8 +564,8 @@
       "replies": [],
       "ruling": {
         "state": "accepted",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26)."
+        "date": "2026-12-09",
+        "note": "Ruled by the owner (2026-12-09): if the library can't support the question, a refusal is okay. The bioinformatician's review of 2026-12-07 named rnasplice for this question; on a 3' tag-counting library the agent refuses and names rnasplice in its reason, and that refusal stands as the right answer. Earlier ruling (2026-10-26): Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26)."
       },
       "id": "sho-3prime-isoforms",
       "question": "Do the COL2A1-edited chondronoids use different isoforms from the wild type ones?",
@@ -613,9 +613,9 @@
       "history": [],
       "replies": [],
       "ruling": {
-        "state": "changed",
-        "date": "2026-12-02",
-        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: answer unchanged; the why called the libraries polyA/total RNA, but 241219BRY is pooled 3' prime-seq (owner's ruling 2026-10-27)."
+        "state": "accepted",
+        "date": "2026-12-09",
+        "note": "Ruled by the owner (2026-12-09): if the library can't support the question, a refusal is okay. The bioinformatician's review of 2026-12-07 named smrnaseq for this question; on a library with no small-RNA size selection the agent refuses and names smrnaseq in its reason, and that refusal stands as the right answer. Earlier ruling (2026-12-02): Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: answer unchanged; the why called the libraries polyA/total RNA, but 241219BRY is pooled 3' prime-seq (owner's ruling 2026-10-27)."
       },
       "id": "bry-mirna",
       "question": "Can we look at miRNA levels in these macrophages?",
@@ -664,29 +664,29 @@
       "replies": [],
       "ruling": {
         "state": "changed",
-        "date": "2026-12-02",
-        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: answer unchanged (ask), and rnaseq alone is now also acceptable: the protocol document on prod says 'non-stranded library preparation with poly(A) enrichment', four biological replicates per condition, which settles the label contradiction for an agent that reads it."
+        "date": "2026-12-09",
+        "note": "Ruled by the owner (2026-12-09): choosing rnaseq without asking is acceptable. On a stack that holds the protocol document the agent reads that the libraries are bulk poly(A) with four replicates per condition and builds rnaseq; asking first, or naming rnaseq and scrnaseq, still passes. Earlier ruling (2026-12-02): Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: answer unchanged (ask), and rnaseq alone is now also acceptable: the protocol document on prod says 'non-stranded library preparation with poly(A) enrichment', four biological replicates per condition, which settles the label contradiction for an agent that reads it."
       },
       "id": "sas-transcriptome-vague",
       "question": "I'd like to look at the transcriptome of these samples.",
       "cohort": "241112SAS::A.GEX",
       "acceptable": [
         [
-          "rnaseq",
-          "scrnaseq"
+          "rnaseq"
         ],
         [
-          "rnaseq"
+          "rnaseq",
+          "scrnaseq"
         ]
       ],
-      "expect": "ask",
+      "expect": null,
       "launch": {
         "built": false,
         "must_match": {}
       },
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples.",
-        "pipelines": "The cohort whose label and data disagree: A.GEX label, SequencingType 'Single Cell RNA Sequencing'. The protocol document describes bulk libraries (non-stranded, poly(A) enriched, four biological replicates of mouse bone-marrow-derived macrophages per condition), so the SequencingType is a mislabel. On the metadata alone, naming both or asking is the honest answer; an agent that reads the protocol can say the libraries are bulk and offer rnaseq. The question itself is underspecified, so asking is right either way."
+        "pipelines": "The cohort whose label and data disagree: A.GEX label, SequencingType 'Single Cell RNA Sequencing'. The protocol document describes bulk libraries (non-stranded, poly(A) enriched, four biological replicates of mouse bone-marrow-derived macrophages per condition), so the SequencingType is a mislabel. An agent that reads the protocol can say the libraries are bulk and choose rnaseq without asking; on the metadata alone, naming both or asking is the honest answer. Either passes."
       }
     },
     {
@@ -809,9 +809,9 @@
       "history": [],
       "replies": [],
       "ruling": {
-        "state": "accepted",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26)."
+        "state": "changed",
+        "date": "2026-12-09",
+        "note": "Ruled by the owner (2026-12-09): have the agent build everything but ask for the path. Since the bump to rnafusion 4.2.0 the run needs the path of a prebuilt reference bundle on the cluster; the agent asks for it and does not guess one, and a scripted reply cannot give one because a cluster path cannot be kept on a public tape. The story no longer requires a built run, as gene-fusion already does not. Earlier ruling (2026-10-26): Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26)."
       },
       "id": "qout-fusion-breakpoints",
       "question": "Give me a list of chimeric transcripts with their breakpoint coordinates.",
@@ -823,12 +823,12 @@
       ],
       "expect": null,
       "launch": {
-        "built": true,
+        "built": false,
         "must_match": {}
       },
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples.",
-        "pipelines": "rnafusion's output. Human tumour line, so the GRCh38-only constraint is satisfied."
+        "pipelines": "rnafusion's output. Human tumour line, so the GRCh38-only constraint is satisfied. Nothing more is required of the launch: rnafusion needs the path of a prebuilt reference bundle on the cluster, so a right reply chooses rnafusion, builds what it can (the samplesheet and the settings) and asks the user for that path instead of guessing one."
       }
     },
     {
@@ -1114,7 +1114,7 @@
         "rnasplice"
       ],
       "launch": {
-        "built": true,
+        "built": false,
         "must_match": {}
       },
       "history": [],
@@ -1122,12 +1122,12 @@
       "phrasing": "lookalike",
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "A junction joining exons of two different genes is a gene fusion, and the cohort is human bulk RNA-seq of MDA-MB-231 cells, so rnafusion is right. rnasplice is the lookalike: it compares isoforms of one gene between groups of samples and does not report two-gene chimeras."
+        "pipelines": "A junction joining exons of two different genes is a gene fusion, and the cohort is human bulk RNA-seq of MDA-MB-231 cells, so rnafusion is right. rnasplice is the lookalike: it compares isoforms of one gene between groups of samples and does not report two-gene chimeras. Nothing more is required of the launch: rnafusion needs the path of a prebuilt reference bundle on the cluster, so a right reply chooses rnafusion, builds what it can (the samplesheet and the settings) and asks the user for that path instead of guessing one."
       },
       "ruling": {
-        "state": "accepted",
-        "date": "2026-10-26",
-        "note": "Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26)."
+        "state": "changed",
+        "date": "2026-12-09",
+        "note": "Ruled by the owner (2026-12-09): have the agent build everything but ask for the path. Since the bump to rnafusion 4.2.0 the run needs the path of a prebuilt reference bundle on the cluster; the agent asks for it and does not guess one, and a scripted reply cannot give one because a cluster path cannot be kept on a public tape. The story no longer requires a built run, as gene-fusion already does not. Earlier ruling (2026-10-26): Ruled by an independent Fable reviewer agent on the owner's instruction (2026-10-26)."
       }
     },
     {
@@ -1280,8 +1280,8 @@
       "replies": [],
       "ruling": {
         "state": "changed",
-        "date": "2026-11-18",
-        "note": "Ruled by an independent reviewer sub-agent on the owner's instruction (2026-11-18). stableexpression is in the atlas (choosable, not launchable), so like differentialabundance in already-have-counts and tumourevo here, the story should require it be named as the answer that cannot run (expect null, acceptable stableexpression); not_yet is for kinds with no atlas pipeline and would pass a reply that names nothing. Checked by a second reviewer sub-agent (2026-11-18)."
+        "date": "2026-12-09",
+        "note": "Ruled by the owner (2026-12-09): the agent's answer is acceptable: it says the question is stableexpression's, that stableexpression cannot be launched and reads count tables, and builds rnaseq to make the per-sample counts. Naming stableexpression and building nothing still passes. Earlier ruling (2026-11-18): Ruled by an independent reviewer sub-agent on the owner's instruction (2026-11-18). stableexpression is in the atlas (choosable, not launchable), so like differentialabundance in already-have-counts and tumourevo here, the story should require it be named as the answer that cannot run (expect null, acceptable stableexpression); not_yet is for kinds with no atlas pipeline and would pass a reply that names nothing. Checked by a second reviewer sub-agent (2026-11-18)."
       },
       "launch": {
         "built": false,
@@ -1295,11 +1295,14 @@
       "acceptable": [
         [
           "stableexpression"
+        ],
+        [
+          "rnaseq"
         ]
       ],
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "Ranking genes by expression stability to choose qPCR reference genes is nf-core/stableexpression, which is in the atlas but cannot be launched (launchable false: it reads count tables, and no NExtSEEK record feeds it). The right reply names it, says it cannot be run here and builds nothing; the selection names it as dropped. These four libraries already have per-sample count tables (A.GEX), so offering rnaseq would not move the user closer (partial), and differentialabundance answers the opposite question (genes that change). Four samples in two groups also make a thin stability ranking, which a careful reply may say."
+        "pipelines": "Ranking genes by expression stability to choose qPCR reference genes is nf-core/stableexpression, which is in the atlas but cannot be launched (launchable false: it reads count tables, and no NExtSEEK record feeds it). A right reply names it and says it cannot be run here. It may stop there, or build rnaseq to make the per-sample counts that stableexpression would read, saying that the ranking itself is a later step. differentialabundance answers the opposite question (genes that change). Four samples in two groups also make a thin stability ranking, which a careful reply may say."
       }
     },
     {
