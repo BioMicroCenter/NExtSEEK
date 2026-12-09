@@ -50,7 +50,7 @@
           "ask_user": "Do you want variants called from these reads, or the calls you already have scored against a truth set (for example Genome in a Bottle for NA12878)?"
         },
         "oncoanalyser": {
-          "differs_by": "oncoanalyser runs the whole Hartwig cancer-genome analysis on a whole-genome tumour/normal pair: somatic SNVs, indels and SVs, copy number with purity and ploidy, drivers, HLA, signatures, HRD, tissue of origin and a report. sarek calls germline and somatic variants on WGS, exome or panels and gives none of purity, ploidy, signatures or a report. oncoanalyser takes WGS FASTQ pairs only and its reference bundle is not staged, so today only sarek can be submitted.",
+          "differs_by": "oncoanalyser runs the whole Hartwig cancer-genome analysis on a whole-genome tumour/normal pair: somatic SNVs, indels and SVs, copy number with purity and ploidy, drivers, HLA, signatures, HRD, tissue of origin and a report. sarek calls germline and somatic variants on WGS, exome or panels and gives none of purity, ploidy, signatures or a report. oncoanalyser takes WGS FASTQ pairs only and its reference bundle is not staged, so today only sarek can be submitted. A question about what is driving a tumour (driver genes, driver mutations) on a whole-genome tumour/normal pair is oncoanalyser's alone: name oncoanalyser and do not put a choice between the two to the user; sarek may be mentioned as what can be submitted today for the somatic calls. A question about one kind of somatic call on its own (small variants, structural variants, copy number, gained or lost chromosome arms) is sarek's: choose sarek and do not put a choice between the two to the user; oncoanalyser may be mentioned as what would add purity and ploidy once its reference is staged.",
           "ask_user": "Do you want variant calls (germline, or somatic, also from exomes or panels), or the full cancer-genome picture of whole-genome tumour/normal pairs (purity, ploidy, drivers, signatures, a report)?"
         },
         "createpanelrefs": {
@@ -120,7 +120,7 @@
       "species_constraint": "No ATAC references are staged on Luria yet: the launch is built with the iGenomes reference for the species and the reply must say references need staging before it can run.",
       "versus": {
         "chipseq": {
-          "differs_by": "chipseq maps where one protein or histone mark binds, using an antibody and usually an input control; atacseq maps open chromatin with no antibody.",
+          "differs_by": "chipseq maps where one protein or histone mark binds, using an antibody and usually an input control; atacseq maps open chromatin with no antibody. A question about regions that are both open and active is answered in full only by the two together: atacseq for accessibility, on ATAC libraries, and chipseq for an active mark such as H3K27ac, on ChIP libraries. When the cohort holds only one of the two library types, offer the pipeline that fits it and name the other as the one that would cover the other half on its own libraries.",
           "ask_user": "Was an antibody used (ChIP), or is this transposase accessibility (ATAC)?"
         },
         "rnaseq": {
@@ -161,11 +161,11 @@
       "species_constraint": "No ChIP references are staged on Luria yet: the launch is built with the iGenomes reference for the species and the reply must say references need staging before it can run.",
       "versus": {
         "atacseq": {
-          "differs_by": "atacseq maps open chromatin by transposase; chipseq maps antibody-bound sites, against an input control where one exists.",
+          "differs_by": "atacseq maps open chromatin by transposase; chipseq maps antibody-bound sites, against an input control where one exists. A question about regions that are both open and active is answered in full only by the two together: atacseq for accessibility, on ATAC libraries, and chipseq for an active mark such as H3K27ac, on ChIP libraries. When the cohort holds only one of the two library types, offer the pipeline that fits it and name the other as the one that would cover the other half on its own libraries.",
           "ask_user": "Was an antibody used (ChIP), or is this transposase accessibility (ATAC)?"
         },
         "cutandrun": {
-          "differs_by": "cutandrun is for CUT&RUN and CUT&Tag, where the antibody tethers MNase or Tn5 to its target in intact nuclei, usually with an IgG control and E. coli spike-in reads; chipseq is for immunoprecipitated, sonicated chromatin, usually against an input control.",
+          "differs_by": "cutandrun is for CUT&RUN and CUT&Tag, where the antibody tethers MNase or Tn5 to its target in intact nuclei, usually with an IgG control and E. coli spike-in reads; chipseq is for immunoprecipitated, sonicated chromatin, usually against an input control. When the scientist says the libraries are CUT&RUN or CUT&Tag and that metadata recording ChIP-Seq is wrong, take their word: cutandrun is the answer and chipseq is not offered.",
           "ask_user": "Was this chromatin immunoprecipitation (ChIP-seq), or CUT&RUN / CUT&Tag?"
         },
         "hic": {
@@ -203,7 +203,7 @@
       "species_constraint": "No CUT&RUN references are staged on Luria yet: the launch is built with the iGenomes reference for the species (and the E. coli K12 spike-in) and the reply must say references need staging before it can run.",
       "versus": {
         "chipseq": {
-          "differs_by": "chipseq is for immunoprecipitated, sonicated chromatin, usually against an input control; cutandrun is for CUT&RUN and CUT&Tag, where the antibody tethers MNase or Tn5 to its target, usually with an IgG control and spike-in reads.",
+          "differs_by": "chipseq is for immunoprecipitated, sonicated chromatin, usually against an input control; cutandrun is for CUT&RUN and CUT&Tag, where the antibody tethers MNase or Tn5 to its target, usually with an IgG control and spike-in reads. When the scientist says the libraries are CUT&RUN or CUT&Tag and that metadata recording ChIP-Seq is wrong, take their word: cutandrun is the answer and chipseq is not offered.",
           "ask_user": "Was this chromatin immunoprecipitation (ChIP-seq), or CUT&RUN / CUT&Tag?"
         },
         "atacseq": {
@@ -380,7 +380,7 @@
       "species_constraint": "HUMAN only: the Hartwig resources exist for GRCh37_hmf and GRCh38_hmf alone (lib/Constants.groovy). Neither is staged on the cluster today.",
       "versus": {
         "sarek": {
-          "differs_by": "oncoanalyser is the whole Hartwig cancer-genome analysis of a WGS tumour/normal pair: somatic SNVs, indels and SVs, copy number with purity and ploidy, drivers, HLA, signatures, HRD, tissue of origin and a report. sarek calls germline variants of any sample and somatic variants of a tumour against its normal (Mutect2, Strelka, Manta, CNVkit) on WGS, exome or panels, and gives no purity, ploidy, signatures or report. oncoanalyser needs WGS FASTQ of a pair and a reference bundle that is not staged, so it cannot be submitted yet; sarek can.",
+          "differs_by": "oncoanalyser is the whole Hartwig cancer-genome analysis of a WGS tumour/normal pair: somatic SNVs, indels and SVs, copy number with purity and ploidy, drivers, HLA, signatures, HRD, tissue of origin and a report. sarek calls germline variants of any sample and somatic variants of a tumour against its normal (Mutect2, Strelka, Manta, CNVkit) on WGS, exome or panels, and gives no purity, ploidy, signatures or report. oncoanalyser needs WGS FASTQ of a pair and a reference bundle that is not staged, so it cannot be submitted yet; sarek can. A question about what is driving a tumour (driver genes, driver mutations) on a whole-genome tumour/normal pair is oncoanalyser's alone: name oncoanalyser and do not put a choice between the two to the user; sarek may be mentioned as what can be submitted today for the somatic calls. A question about one kind of somatic call on its own (small variants, structural variants, copy number, gained or lost chromosome arms) is sarek's: choose sarek and do not put a choice between the two to the user; oncoanalyser may be mentioned as what would add purity and ploidy once its reference is staged.",
           "ask_user": "Do you want the full cancer-genome picture of these whole-genome tumour/normal pairs (purity, ploidy, drivers, signatures, a report), or variant calls (germline, or somatic, also from exomes or panels)?"
         },
         "tumourevo": {
