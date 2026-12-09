@@ -127,8 +127,8 @@
       "replies": [],
       "ruling": {
         "state": "changed",
-        "date": "2026-12-02",
-        "note": "Changed on the owner's instruction (2026-12-02) after a science review of every story against the prod metadata and the protocol documents: the question asked about translocations in 'these samples' with no reason a user would ask it of normal primary cells (250409KAM is HUVEC and lung-fibroblast cultures from microfluidic devices); reworded as the check a user would run on such cultures. Answer unchanged."
+        "date": "2026-12-09",
+        "note": "Changed on the owner's instruction (2026-12-09): the launch no longer has to be built. Since the bump to rnafusion 4.2.0 (2026-12-07) the run needs the path of a prebuilt reference bundle on the cluster; the agent asks for it and does not guess one, and a scripted reply cannot give one because a cluster path cannot be kept on a public tape. On a paid check that day the agent chose rnafusion, wrote the samplesheet and stopped at that question. The story passes when rnafusion is offered. Earlier ruling (2026-12-02, after the science review of every story): the question was reworded as the check a user would run on normal primary cultures; answer unchanged."
       },
       "id": "gene-fusion",
       "question": "I want to rule out a rearranged culture: do any of these endothelial or fibroblast samples express a gene fusion?",
@@ -139,12 +139,12 @@
         ]
       ],
       "launch": {
-        "built": true,
+        "built": false,
         "must_match": {}
       },
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "Human bulk paired-end 2x50 total-RNA libraries of primary HUVEC and lung fibroblasts grown in microfluidic devices, so rnafusion runs. Normal primary cells should carry no fusion, which a careful reply may say; the question is a quality check, and fusion calling on human bulk RNA answers it."
+        "pipelines": "Human bulk paired-end 2x50 total-RNA libraries of primary HUVEC and lung fibroblasts grown in microfluidic devices, so rnafusion runs. Normal primary cells should carry no fusion, which a careful reply may say; the question is a quality check, and fusion calling on human bulk RNA answers it. The run is not required to be built: rnafusion needs the path of a prebuilt reference bundle on the cluster, which the agent asks the user for and does not guess."
       }
     },
     {

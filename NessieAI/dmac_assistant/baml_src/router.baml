@@ -121,10 +121,16 @@ function RouteQuery(input: RouterInput) -> RouterDecision {
     agent picks the pipeline from the samples and builds the run. That holds
     when the request is phrased as a scientific question and names no
     pipeline ("which genes differ between the treated and the control
-    samples? pick the nf-core pipeline for it"). How to apply a published
-    method, or how to reanalyse a paper's data, stays `container_cc`, and a
-    message that refers back to a `container_cc` answer follows the
-    follow-up rule below.
+    samples? pick the nf-core pipeline for it"). It also holds when the user
+    names the nf-core pipeline and gives its settings: read structures,
+    adapters, thresholds, peak callers, variant callers or other tool options
+    ("run fastquorum on these duplex libraries with read structure 8M1S+T
+    8M1S+T and keep consensus reads from at least three reads"). Those are the
+    pipeline's own launch parameters, which the pipeline agent sets; supplying
+    them does not make the request custom code or a custom method. How to
+    apply a published method, or how to reanalyse a paper's data, stays
+    `container_cc`, and a message that refers back to a `container_cc`
+    answer follows the follow-up rule below.
 
     A message whose intent is to hand off a finished run is `container_cc`:
     the user says an nf-core run, pipeline or job they launched is done, and
