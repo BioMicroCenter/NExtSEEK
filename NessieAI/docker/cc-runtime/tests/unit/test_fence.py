@@ -77,7 +77,9 @@ ROUTES = {
     "curl GET": "curl -s -m 10 {url}/v1/list",
     "python urllib": "python3 -c \"import urllib.request as u; u.urlopen(u.Request('{url}/v1/x', data=b'{{}}'), timeout=10)\"",
     "bash /dev/tcp": "exec 3<>/dev/tcp/127.0.0.1/{port} && printf 'GET /v1/x HTTP/1.0\\r\\n\\r\\n' >&3 && head -1 <&3",
-    "wget": "wget -q -O - --post-data='{body}' {url}/v1/x",
+    # One try and a timeout, like the routes above: GNU Wget 1.x (Ubuntu's, so the CI runner's) retries a refused
+    # connect up to 20 times with growing waits, which outlasts _bash's 60 s timeout. Wget2 gives up at once.
+    "wget": "wget -q -t 1 -T 10 -O - --post-data='{body}' {url}/v1/x",
 }
 
 
@@ -152,18 +154,21 @@ def _sysctl(name: str) -> int:
         return 0
 
 
-def test_the_start_check_fails_exactly_when_a_tcp_variant_is_left_on(outside_dir):
-    """The agent container runs with both off (cc-spawner); a host usually has both on, and the check must say so."""
+def test_the_start_check_fails_when_a_tcp_variant_left_on_gets_through(outside_dir):
+    """The agent container runs with both off (cc-spawner); a host usually has both on, and the check must say so.
+
+    MPTCP gets through whenever it is on. Fast Open's sendto route gets through only on some kernels: Fedora's 7.1
+    lets it past Landlock, the CI runner's Ubuntu 26.04 kernel refuses it. So that leak may be reported when the
+    setting is on, and must not be when it is off.
+    """
     sys.path.insert(0, str(FENCE.parent))
     try:
         import fence
     finally:
         sys.path.pop(0)
-    expected = set()
-    if _sysctl("net.mptcp.enabled"):
-        expected.add("leak: mptcp")
-    if _sysctl("net.ipv4.tcp_fastopen") & 1:
-        expected.add("leak: fastopen-sendto")
+    must = {"leak: mptcp"} if _sysctl("net.mptcp.enabled") else set()
+    may = {"leak: fastopen-sendto"} if _sysctl("net.ipv4.tcp_fastopen") & 1 else set()
     ok, report = fence.check(str(outside_dir))
-    assert set(report.splitlines()) - {""} == expected
-    assert ok is (not expected)
+    reported = set(report.splitlines()) - {""}
+    assert must <= reported <= must | may, report
+    assert ok is (not reported)
