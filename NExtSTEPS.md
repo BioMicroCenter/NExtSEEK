@@ -5,6 +5,9 @@ TLS, no real API keys, public-facing logins disabled. Anything beyond "running
 on my laptop to try things out" needs at minimum the steps in §1 below.
 Anything internet-facing needs §1 + §2 + §3.
 
+For your own data (new sample types and assays, and how Nessie picks them up), see
+[`themes/NextSeek/docs/your-own-data.md`](themes/NextSeek/docs/your-own-data.md).
+
 This doc is meant to be skimmed. Each item shows what to change, where, and
 what to run to apply.
 

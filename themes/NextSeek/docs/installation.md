@@ -89,4 +89,4 @@ To run a second, separate copy beside the first, use `./startup.sh install --ins
 
 ## Next steps
 
-If the instance will be reachable by anyone but you, go to [Production setup](production-setup.md). To learn how to use NExtSEEK once it is running, start at the [Overview](overview.md).
+If the instance will be reachable by anyone but you, go to [Production setup](production-setup.md). To learn how to use NExtSEEK once it is running, start at the [Overview](overview.md). To add the sample types and assays your own data needs, see [Using NExtSEEK and Nessie for your own data](your-own-data.md).
