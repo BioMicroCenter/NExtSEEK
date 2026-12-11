@@ -34,3 +34,4 @@ How to write and add a page: `docs/ui/docs-and-help.md`.
 
 - [Installation](installation.md)
 - [Production setup](production-setup.md)
+- [Using NExtSEEK and Nessie for your own data](your-own-data.md)
