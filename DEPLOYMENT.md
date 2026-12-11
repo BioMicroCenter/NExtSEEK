@@ -25,11 +25,12 @@ Related docs (each has a distinct job; don't cross-purpose them):
 ## 0. Topology at a glance
 
 One `docker-compose.yml` at the repo root defines the whole stack:
-**12 services, 3 networks, and 10 named volumes**. Seven volumes are external;
-three are Compose-managed: the attribute Celery SQLite broker, the batch-upload
-queue state and `nextseek-media` (`/media`, shared by `nextseek` and `web`).
-No service is profile-gated: `docker compose ps` shows the whole stack, and
-`docker compose up -d` starts the whole stack.
+**13 services, 4 networks, and 12 named volumes**. Seven volumes are external;
+five are Compose-managed: the attribute Celery SQLite broker, the batch-upload
+queue state, `nextseek-media` (`/media`, shared by `nextseek` and `web`),
+`nextseek-luria-ssh` and `nextseek-throttle`. One service is profile-gated:
+`laya-router` starts only under the `laya` profile. Every other service shows in
+`docker compose ps` and starts with `docker compose up -d`.
 
 | Service | Image | Host port | Network(s) | Role |
 |---|---|---|---|---|
@@ -43,6 +44,7 @@ No service is profile-gated: `docker compose ps` shows the whole stack, and
 | `solr` | `fairdom/seek-solr:8.11` | none | default | SEEK search index |
 | `bedrock-proxy` | built from `NessieAI/docker/bedrock-proxy/` | none | dmac-cc-net | holds the Bedrock token; model-allowlist auth proxy (container name `dmac-bedrock-proxy`) |
 | `nextseek-sidecar` | built from `NessieAI/docker/ns-sidecar/` | none | dmac-cc-net | NS sidecar for the CC agent (healthchecked) |
+| `laya-router` | built from `docker/laya/` | none | laya-net | the laya routing model the app can consult (`NESSIE_LAYA_SHADOW`, `NESSIE_LAYA_LIVE`); profile `laya`, so it does not start by default |
 | `cc-agent` | built from `NessieAI/docker/cc-runtime/` → `dmac-assistant:poc` | none | none | **build-target only**: never runs as a service; per-turn agent containers are spawned from this image by `cc-spawner` |
 
 Key facts every operator must internalize:
@@ -239,8 +241,9 @@ SEEK filestore blobs (~215 MB) are fetched from S3 and streamed in.
 docker compose up -d --no-deps --force-recreate nextseek web
 
 # 6. Verify:
-./startup.sh doctor          # 13 read-only checks (4 prereq + instance
-                             # state + 8 health), non-zero on failure
+./startup.sh doctor          # read-only: 4 prereqs, instance state, CI profile
+                             # and credentials, then the health checks
+                             # (validate.run_all_health_checks); non-zero on failure
 #    ...then run the full checklist in §6.
 ```
 
@@ -353,7 +356,7 @@ git diff --name-only HEAD@{1} HEAD -- '*migrations*'
 #       a FILE (chmod 666) before the seek service is ever recreated; if it is
 #       missing, Docker creates a directory there and SEEK crash-loops. Render it
 #       with the image's own template if absent:
-#         docker run --rm fairdom/seek:1.15.1 sh -c 'cd /seek && SEEK_LOCATION= \
+#         docker run --rm fairdom/seek:1.18 sh -c 'cd /seek && SEEK_LOCATION= \
 #           SEEK_SUB_URI= envsubst "\${SEEK_LOCATION} \${SEEK_SUB_URI}" \
 #           < docker/nginx.conf.template' > docker/seek-nginx.conf
 #       Never `compose up` a single service without --no-deps on this stack.
@@ -412,7 +415,7 @@ exits non-zero rather than blocking on a question nobody can answer.
 | `static/` assets | rebuild + recreate, **then** `docker compose exec web uv run manage.py collectstatic --noinput` |
 | `NessieAI/chat_frontend/` React source | `npm run build:embedded` in `NessieAI/chat_frontend/`, commit the emitted assets, then rebuild + recreate + collectstatic |
 | `NessieAI/docker/cc-runtime/**` (agent plugin/skills/CLAUDE.md/deps) | `./startup.sh rebuild --component cc-agent`: next turn uses it; no service restart. Also the recovery command when `dmac-assistant:poc` has been pruned: a first build with no rollback source is announced and allowed, not refused |
-| The canonical context files in `NessieAI/chat_nextseek/src/chat_nextseek/context/` (`capabilities.md`, `projects_db.json`, the four `min_*.json`, `ONTOLOGIES.json` and the `ontology_*.json` files; list in `startup/lib/layout.py`) | both `./startup.sh rebuild` and `./startup.sh rebuild --component cc-agent`: the agent image bakes its own copy through the compose named context `chat_nextseek`. Skip the second and every rebuild's stack health fails `cc-agent context`, naming the files, until it is run |
+| The canonical context files in `NessieAI/chat_nextseek/src/chat_nextseek/context/` (`capabilities.md`, `projects_db.json`, the three `min_*.json`, `ONTOLOGIES.json` and the `ontology_*.json` files; list in `startup/lib/layout.py`) | both `./startup.sh rebuild` and `./startup.sh rebuild --component cc-agent`: the agent image bakes its own copy through the compose named context `chat_nextseek`. Skip the second and every rebuild's stack health fails `cc-agent context`, naming the files, until it is run |
 | `NessieAI/dmac_assistant/baml_src/**` (BAML prompts and schemas) | both `./startup.sh rebuild` (the router client in the app image) and `./startup.sh rebuild --component cc-agent` (the judge client; the agent image reads this tree through the compose named context `dmac_assistant_baml`) |
 | `docker/nextseek.env` / `dmac/local_settings.py` (config only) | no build: `docker compose up -d --no-deps --force-recreate nextseek web` |
 | `NessieAI/docker/bedrock-proxy/**` or its secret env | `./startup.sh rebuild --component bedrock-proxy` |
@@ -888,7 +891,7 @@ NEXTSEEK_PORT=$(grep '^NEXTSEEK_PORT=' .env | cut -d= -f2)
 curl -s -o /dev/null -w '%{http_code}\n' "http://127.0.0.1:${NEXTSEEK_PORT:-8000}/"
 
 # 2. Server mode. Expect: NEXTSEEK_SERVER=gunicorn; 'gunicorn dmac.wsgi'
-#    workers + a 'celery … batch_upload' worker; ZERO daphne lines
+#    workers and ZERO daphne lines (the celery workers run in `nextseek`)
 docker compose exec web printenv NEXTSEEK_SERVER
 docker compose top web | grep -c daphne          # expect: 0
 
@@ -1280,12 +1283,14 @@ Sharp edges an operator must know:
   rotation is a cypher `ALTER` plus a recreate:
   [`docs/neo4j-programmatic-access.md`](docs/neo4j-programmatic-access.md), "Passwords".
 - **`NEXTSEEK_INTERNAL_BASE_URL` vs `NEXTSEEK_BASE_URL`:** the internal URL
-  is fixed `http://127.0.0.1:8000` (container-internal) and must **not**
+  is container-internal (`http://127.0.0.1:8000` from `docker/nextseek.env` in
+  `web`; `docker-compose.yml` sets `http://nextseek_nginx` for the `nextseek`
+  worker and `cc-spawner`, which serve nothing) and must **not**
   derive from the host-published port; the public URL derives from
   `NEXTSEEK_HOSTNAME`+port. Both templates carry the warning; `doctor`
   checks for a stale hand-maintained overlay missing the guard.
 - **Switching the Container-CC ops road** (`NEXTSEEK_CC_OPS_ROAD`, `direct` by default, `sidecar` for one release):
-  set it in `docker/nextseek.env`, then `docker compose up -d --no-deps --force-recreate nextseek` (a restart does
+  set it in `docker/nextseek.env`, then `docker compose up -d --no-deps --force-recreate nextseek web` (a restart does
   not re-read the env file). Check `docker compose exec -T nextseek printenv NEXTSEEK_CC_OPS_ROAD`, then, during the
   next Container-CC turn, `docker exec <dmac-cc-agent-...> printenv NEXTSEEK_CC_OPS_ROAD` in the agent container.
 - `SEEK_PUBLIC_URL` must agree in three places (`startup/.instance.json`,
@@ -1355,8 +1360,8 @@ acceptance runs: [`NessieAI/cc/DEPLOY.md`](NessieAI/cc/DEPLOY.md) and
 - **Rebuild ≠ collectstatic.** Static-asset changes need an explicit
   `collectstatic` after the rebuild (the entrypoint's boot-time collectstatic
   covers the new image's own assets, but hand-check when in doubt).
-- **nginx resolves `nextseek` dynamically** (Docker DNS, 10s TTL) so an app
-  recreate does not 502 through a stale IP; nginx itself rarely needs
+- **nginx resolves `web` dynamically** (Docker DNS, 10s TTL; or the one
+  container a swap pins) so an app recreate does not 502 through a stale IP; nginx itself rarely needs
   recreation.
 - **SEEK boot order matters:** `seek` must create the filestore tree before
   `seek_workers` starts (the startup CLI sequences this; if bringing services
@@ -1375,9 +1380,10 @@ acceptance runs: [`NessieAI/cc/DEPLOY.md`](NessieAI/cc/DEPLOY.md) and
 ### Periodic jobs (Celery beat)
 
 The app container runs one `celery ... beat` process (schedule file `/var/celery/celerybeat-schedule`).
-It queues four jobs, each dropped if it waits longer than its own interval: the
-Container-CC summary sweep (300 s), the stuck-turn reaper (300 s), the durable-state purge (daily) and Django `clearsessions` (daily). A long upload
-delays the reaper, the purge and `clearsessions`.
+It queues six jobs, each dropped if it waits longer than its own expiry: the
+Container-CC summary sweep (300 s), the stuck-turn reaper (300 s), the durable-state purge (daily), the chat spill
+sweep (daily), Django `clearsessions` (daily) and the weekly Nessie digest (below; expires after an hour). A long
+upload delays every job but the summary sweep.
 The sweep runs on its own `cc_summaries` worker, so it never delays an upload. It sends idle Container-CC transcripts (already scrubbed) to the summary model: set
 `NEXTSEEK_CC_SUMMARY_SWEEP=0` in `nextseek.env` and restart the app to stop it; the rest of the beat keeps running.
 `DMAC_CC_MEMORY_SWEEP_MAX_PER_RUN` (20) bounds one run's summaries.
@@ -1431,7 +1437,8 @@ among them, and the ones it used to leave in `MEDIA_ROOT/uploads/`); the entrypo
   long-lived deployments set rotation (daemon-wide `log-opts` `max-size`/
   `max-file`, or per-service compose `logging:` options).
 - **App logs:** `./logs/` is bind-mounted into the container
-  (`logs/django.log`, root-owned) and grows on the deploy host; rotate or
+  (`logs/django.log`, owned by the app uid 10001 like every bind the app
+  writes, `startup/lib/ownership.py`) and grows on the deploy host; rotate or
   clear deliberately.
 - **Database backups:** the §5.3 mysqldump gate covers deploys; scheduled
   backups (MySQL dumps, Neo4j exports, SEEK filestore) are the operator's

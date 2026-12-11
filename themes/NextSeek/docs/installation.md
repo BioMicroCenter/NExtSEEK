@@ -79,7 +79,7 @@ Edit a file, then apply it with `docker compose up -d --no-deps --force-recreate
 | Command | What it does |
 |---|---|
 | `./startup.sh doctor` | Read-only check of prerequisites and health. Run this first when something is wrong |
-| `./startup.sh rebuild` | Rebuild and restart the app image without touching data, then run the smoke tests (`--no-ci` skips them). Pass `--component` to pick another: `app` (the default), `cc-agent`, `nextseek-sidecar`, `bedrock-proxy` or `custom-stack` |
+| `./startup.sh rebuild` | Rebuild and restart the app image without touching data, then run the smoke tests (`--no-ci` skips them). Pass `--component` to pick another: `app` (the default), `cc-agent`, `cc-spawner`, `nextseek-sidecar`, `bedrock-proxy` or `custom-stack` |
 | `./startup.sh reset` | Deletes the config files and the queue volumes (attribute broker, batch upload state, Luria ssh) and re-runs install. Your data volumes (MySQL, Neo4j, SEEK files, Solr, CC users) are kept. Without `--keep-config` it also writes the config files back to the demo values. **`--drop-data` also deletes the data volumes and re-seeds** (you type the instance name; `--yes` does not skip that) |
 | `./startup.sh ci` | Run the smoke test suite against the running stack |
 | `./startup.sh seed-filestore` | Load the SEEK file blobs into a running stack (skipped if the volume already has files, unless you pass `--force`) |
