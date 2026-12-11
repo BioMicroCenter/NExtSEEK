@@ -9,6 +9,7 @@ from pathlib import Path
 from startup.lib import ui
 from startup.lib.docker_ops import DockerOpsError, compose_build, compose_exec, compose_up, MYSQL_ROOT_CMD, CYPHER_SHELL_CMD
 from startup.lib.rebuild_policy import app_runtime_services
+from startup.steps import volumes
 
 
 def wait_for_nextseek_http(port: int, max_attempts: int = 180, interval: float = 1.0) -> None:
@@ -124,8 +125,15 @@ def start_seek_side(repo_root: Path, env: dict[str, str]) -> None:
 
 
 def build_and_start_nextseek(repo_root: Path, env: dict[str, str]) -> None:
-    """Build the shared app image and start every app-code runtime + nginx."""
+    """Build the shared app image, hand it the folders it writes, and start every app-code runtime + nginx.
+
+    A fresh clone has no logs/ or outputs/, so docker makes those binds as root and the app, which runs as
+    the app uid, cannot open its log file: it crash-loops before it answers anything. The ownership pass
+    needs the built image (it runs in it), so it sits between the build and the first start.
+    """
     compose_build(services=["nextseek"], project_dir=repo_root, env=env)
+    volumes.ensure_app_ownership(
+        repo_root, env, check_only=False, skip_cc_users=volumes.before_switchover(repo_root, env))
     compose_up(
         services=[*app_runtime_services(), "nextseek_nginx"],
         project_dir=repo_root,

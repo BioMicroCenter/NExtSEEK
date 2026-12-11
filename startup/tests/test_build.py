@@ -80,3 +80,33 @@ def test_start_databases_defaults_to_the_demo_passwords(
     build.start_databases(Path("/repo"), env)
     mock_mysql.assert_called_once_with(Path("/repo"), env)
     mock_neo4j.assert_called_once_with(Path("/repo"), env)
+
+
+@patch("startup.steps.build.volumes.before_switchover", return_value=False)
+@patch("startup.steps.build.volumes.ensure_app_ownership")
+@patch("startup.steps.build.compose_up")
+@patch("startup.steps.build.compose_build")
+def test_the_app_owns_its_folders_before_it_first_starts(
+    mock_build: MagicMock, mock_up: MagicMock, mock_own: MagicMock, mock_before: MagicMock
+) -> None:
+    """A fresh clone has no logs/ or outputs/: docker makes them as root, and the app (not root) crash-loops."""
+    order = MagicMock()
+    for name, mock in (("build", mock_build), ("own", mock_own), ("up", mock_up)):
+        order.attach_mock(mock, name)
+    env = {"COMPOSE_PROJECT_NAME": "nextseek-test"}
+
+    build.build_and_start_nextseek(Path("/repo"), env)
+
+    assert [c[0] for c in order.mock_calls] == ["build", "own", "up"]
+    mock_own.assert_called_once_with(Path("/repo"), env, check_only=False, skip_cc_users=False)
+
+
+@patch("startup.steps.build.volumes.before_switchover", return_value=True)
+@patch("startup.steps.build.volumes.ensure_app_ownership")
+@patch("startup.steps.build.compose_up")
+@patch("startup.steps.build.compose_build")
+def test_a_reinstall_before_the_switchover_leaves_the_agents_files_alone(
+    mock_build: MagicMock, mock_up: MagicMock, mock_own: MagicMock, mock_before: MagicMock
+) -> None:
+    build.build_and_start_nextseek(Path("/repo"), {})
+    assert mock_own.call_args.kwargs["skip_cc_users"] is True
