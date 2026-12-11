@@ -191,7 +191,9 @@ Key facts every operator must internalize:
 
 - **Docker Engine ≥ 26** (API 1.45+, required for the volume *subpath*
   mounts the sidecar uses) and **Compose plugin ≥ 2.26**. Check:
-  `docker version` and `docker compose version`.
+  `docker version` and `docker compose version`. On RHEL, Rocky or Alma 10 also install `iptables-nft` and
+  restart `firewalld` first: Docker's packages do not bring it in, and without it `docker.service` fails with
+  `INVALID_IPV: 'ipv4' is not a valid backend`.
 - [`uv`](https://docs.astral.sh/uv/) on PATH (the startup CLI runs under it).
 - Disk: plan for **≥ 60 GB free** for a comfortable single instance
   (~19 GB of images, seed volumes, plus Docker build cache which grows into
