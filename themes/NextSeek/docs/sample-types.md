@@ -78,4 +78,4 @@ Click a code to open the detail page. It shows the definition, what the type der
 
 ## Need a new type or attribute?
 
-Contact the data team from the docs menu. Administrators can edit attributes on the [Admin pages](admin-pages.md).
+Contact the data team from the docs menu. Administrators can edit attributes on the [Admin pages](admin-pages.md). [Using NExtSEEK and Nessie for your own data](your-own-data.md) walks through adding a new type and assay end to end.

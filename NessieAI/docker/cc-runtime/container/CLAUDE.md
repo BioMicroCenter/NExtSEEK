@@ -213,7 +213,7 @@ Two attempts is the budget for any single user question. The user wants accurate
 
 NExtSEEK is a layer built over [FAIRDOM-SEEK](https://seek4science.org/) for the active management of data from research projects that are…
 
-Top-level sections: Overview, Using NExtSEEK, Statistics, The data model, Sample types, Assays, Projects and templates, Uploading, Searching and downloading, Graph search, Nessie, the assistant, API, Admin pages, Useful links, Installation, Production setup.
+Top-level sections: Overview, Using NExtSEEK, Statistics, The data model, Sample types, Assays, Projects and templates, Uploading, Searching and downloading, Graph search, Nessie, the assistant, API, Admin pages, Useful links, Installation, Production setup, Using NExtSEEK and Nessie for your own data.
 
 For detail, read `/app/docs/nextseek/README.md` first.
 <!-- END NEXTSEEK-DOCS (auto-generated) -->

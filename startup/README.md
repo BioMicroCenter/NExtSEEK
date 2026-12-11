@@ -27,33 +27,32 @@ mostly an external binary, a Compose service name or a repo-relative path, not a
 import. The two directions are worked out separately under *Depends on / depended on
 by*.
 
-**Seven subcommands**, all declared with `@app.command()` in one file.
+**Ten subcommands**, all declared with `@app.command()` in `startup/cli.py`, each named below by its function.
 
 | Command | Defined at | What it drives |
 |---|---|---|
-| `install` | `startup/cli.py:378` | 9 numbered phases, body in `_install_impl` (`startup/cli.py:86`) |
-| `doctor` | `startup/cli.py:421` | read-only diagnosis, `startup/steps/doctor.py:75` |
-| `reset` | `startup/cli.py:450` | config and queue volumes removed, data volumes kept (`--drop-data` deletes them too), then a re-entry into install |
-| `rebuild` | `startup/cli.py:511` | one first-party component, rollback-tagged |
-| `ci` | `startup/cli.py:697` | the smoke suite as a subprocess |
-| `seed-filestore` | `startup/cli.py:746` | the SEEK blob archive into a running stack |
-| `dump-db` | `startup/cli.py:781` | maintainer-only seed regeneration |
-| `key-check` | `startup/cli.py` `key_check` | free Bedrock key check (`startup/steps/bedrock_key.py`); `--notify` emails the team, for the hourly cron (`DEPLOYMENT.md` §8) |
-| `set-bedrock-key` | `startup/cli.py` `set_bedrock_key` | installs a new Bedrock API key from stdin, recreates the three services that hold it, checks them |
+| `install` | `install` | 9 numbered phases, body in `_install_impl` |
+| `doctor` | `doctor` | read-only diagnosis, `startup/steps/doctor.py` |
+| `reset` | `reset` | config and queue volumes removed, data volumes kept (`--drop-data` deletes them too), then a re-entry into install |
+| `rebuild` | `rebuild` | one first-party component, rollback-tagged |
+| `ci` | `ci` | the smoke suite as a subprocess |
+| `seed-filestore` | `seed_filestore_cmd` | the SEEK blob archive into a running stack |
+| `dump-db` | `dump_db` | maintainer-only seed regeneration |
+| `fix-ownership` | `fix_ownership` | hands every writable volume and bind of `web` and `nextseek` to the app uid 10001; `--check` only counts |
+| `key-check` | `key_check` | free Bedrock key check (`startup/steps/bedrock_key.py`); `--notify` emails the team, for the hourly cron (`DEPLOYMENT.md` §8) |
+| `set-bedrock-key` | `set_bedrock_key` | installs a new Bedrock API key from stdin, recreates the three services that hold it, checks them |
 
-**The nine install phases** are printed by nine `ui.step(n, 9, …)` calls in
-`_install_impl`: prerequisites (`startup/cli.py:171`), in-tree
-`NessieAI/chat_nextseek` verification (`startup/cli.py:196`), instance and port
-resolution (`startup/cli.py:204`), config rendering (`startup/cli.py:292`), volume
-creation (`startup/cli.py:312`), seed import (`startup/cli.py:322`), image build and
-stack start (`startup/cli.py:379`), test-user verification (`startup/cli.py:425`) and
-health checks (`startup/cli.py:433`). Unnumbered steps run around them: schema fixups
-(`startup/cli.py:359`) and SEEK's `site_base_host` (`startup/cli.py:371-373`) between
-phases 6 and 7, and, after phase 7, stale-chat cleanup (`startup/cli.py:420`).
+**The nine install phases** are printed by nine `ui.step(n, total, …)` calls in
+`_install_impl`: prerequisites, in-tree `NessieAI/chat_nextseek` verification, instance
+and port resolution, config rendering, volume creation, seed import, image build and
+stack start, test-user verification and health checks. Unnumbered steps run around
+them: schema fixups (`schema_fixups.apply_all`) and SEEK's `site_base_host`
+(`seek_settings.apply_site_base_host`) between phases 6 and 7, and, inside phase 7,
+stale-chat cleanup (`seed_cleanup.clear_stale_chat_sessions`).
 
 **Three layers.** `cli.py` holds argument parsing and phase ordering and nothing else.
-`steps/` holds one module per phase: 14 of them, each a pure-ish function over
-`(repo_root, compose_env)`. `lib/` holds 7 primitives: subprocess wrappers around
+`steps/` holds the phase modules and the checks: 18 of them, each a pure-ish function over
+`(repo_root, compose_env)`. `lib/` holds 12 primitives, among them subprocess wrappers around
 docker (`startup/lib/docker_ops.py:1`), `.env` read/write that preserves comments and
 key order (`startup/lib/env.py:1`), per-instance state
 (`startup/lib/instance.py:1`), port probing (`startup/lib/ports.py:1`), the rebuild
@@ -90,17 +89,17 @@ lane needs against a committed manifest (`docker/models/`, the pins the app imag
 
 `install` is idempotent for prerequisites, config, volumes, users and validation, and
 each seed is skipped independently when its target already holds tables
-(`startup/cli.py:262-273`). Ports are not merely checked: `allocate_ports` walks forward
+(phase 6 of `_install_impl`). Ports are not merely checked: `allocate_ports` walks forward
 from each default until it finds a free one, up to 200 attempts
 (`startup/lib/ports.py:28-42`), so a busy 8000 produces a working install on a different
 port rather than an error. `--seek-public-url` resolves in a never-clobber order:
 explicit flag, then the value already rendered into `docker/nextseek.env`, then the
 stored instance value, then `http://localhost:<seek port>`
 (`resolve_seek_public_url` in `startup/steps/config.py`). One resolved value feeds both the app's link
-building and SEEK's own DB-backed identity (`startup/cli.py:145-156`). That second layer
+building and SEEK's own DB-backed identity (`_install_impl`). That second layer
 is set only when the row is absent; an existing row is reported as an admin decision and
 left alone (`startup/steps/seek_settings.py:167-194`). An unknown `--ci-profile` exits 2
-before anything is written (`startup/cli.py:104-109`).
+before anything is written (`_install_impl`).
 
 A re-run keeps every value already in `docker/db.env` and `docker/nextseek.env`,
 credentials included, and its database steps log in with the kept passwords; it
@@ -114,35 +113,34 @@ credential file is opened only to learn which keys it names, never their values
 (`startup/steps/doctor.py:40-44`).
 
 `rebuild` creates and verifies a local rollback tag for every affected image before it
-builds anything (`startup/cli.py:580-590`), then recreates long-running targets with
-`--no-deps --force-recreate` (`startup/cli.py:599-607`). It ends by running the smoke
+builds anything (`rebuild`), then recreates long-running targets with
+`--no-deps --force-recreate` (`rebuild`). It ends by running the smoke
 suite with the readiness gate on, and skips that step automatically after
 `--no-restart`, where the containers still carry the old image
-(`startup/cli.py:631-637`). A CI failure is reported with its counts and the junit path
+(`rebuild`). A CI failure is reported with its counts and the junit path
 and exits with the suite's own code, and the rebuild is deliberately not undone
-(`startup/cli.py:646-656`).
+(`rebuild`).
 
 `ci` prints what is about to run first: profile and where it came from, the stack URL,
-the credential file as a path only, and the exact argv (`startup/cli.py:660-681`).
+the credential file as a path only, and the exact argv (`_ci_banner`).
 Widening past the box's declaration needs an answered terminal prompt, and the
 acknowledgement is set for that one subprocess and never written back
-(`startup/cli.py:716-728`, `startup/ci/runner.py:64-67`).
+(`ci`, `startup/ci/runner.py`).
 
 `seed-filestore` skips when the volume already holds assets unless `--force`
-(`startup/cli.py:772-774`). The ~215MB archive is not in git; it is fetched from a fixed
+(`seed_filestore_cmd`). The ~215MB archive is not in git; it is fetched from a fixed
 S3 URL and sha256-verified (`startup/steps/seed_filestore.py:30-34`), and during install
 a failed download only warns so the rest of the install still completes
-(`startup/cli.py:328-334`).
+(phase 7 of `_install_impl`).
 
 `dump-db` refuses without `startup/seed/regenerate/dump-source.env`
-(`startup/cli.py:788-792`), and runs the MySQL and Neo4j dump scripts in turn
-(`startup/cli.py:796-805`).
+(`dump_db`), and runs the MySQL and Neo4j dump scripts in turn
+(`dump_db`).
 
 For a second install on one machine, pass `--instance NAME`: that is what produces a
-non-empty volume prefix and a distinct Compose project (`startup/cli.py:144`,
-`startup/cli.py:165`), which are then exported to every docker invocation
+non-empty volume prefix and a distinct Compose project (`_install_impl`), which are then exported to every docker invocation
 (`startup/lib/instance.py:27-43`). `--port-offset N` shifts every default port
-(`startup/cli.py:139-142`).
+(`_install_impl`).
 
 **What startup writes** (all gitignored): `docker/db.env`, `docker/nextseek.env`,
 `dmac/local_settings.py` (`render_db_env`, `render_nextseek_env` and
@@ -195,18 +193,19 @@ infrastructure this host does not have: a MySQL server and the pinned
 ### When bring-up misbehaves
 
 `./startup.sh doctor` first: it runs the same prerequisite and health checks install
-does and exits non-zero if any of them fail (`startup/cli.py:438-446`). Then, by
+does and exits non-zero if any of them fail (`doctor`). Then, by
 symptom:
 
 - A missing or empty `docker/nextseek.env` shows up as the containerised
   `manage.py check` failing (`startup/steps/validate.py:33-42`); re-running `install`
   regenerates config without dropping volumes.
 - Chat features staying inert usually means the three API keys are still their rendered
-  placeholders (`startup/templates/nextseek.env.template:37-39`), and the Bedrock path
+  placeholders (`GCP_API_KEY`, `AWS_BEARER_TOKEN_BEDROCK` and `FDH_API` in
+  `startup/templates/nextseek.env.template`, all `SET_IN_LOCAL_ENV`), and the Bedrock path
   additionally warns at install time when its own env file has no token
-  (`startup/cli.py:50-55`).
+  (`_warn_if_proxy_token_empty`).
 - A cloned tree with no `NessieAI/chat_nextseek/pyproject.toml` aborts phase 2 with the
-  remediation printed (`startup/cli.py:197-200`).
+  remediation printed (phase 2 of `_install_impl`).
 
 `startup/pytest.ini:2` sets `pythonpath = ..`, which is what makes both `startup.*` and
 `nextseek_api.*` importable from inside `startup/tests/`.
@@ -220,7 +219,7 @@ in any `.py` file under `startup/cli.py`, `startup/lib/`, `startup/steps/` or
 
 - External binaries: `docker`, `docker compose` and `uv` are each probed
   (`startup/steps/prereqs.py:77-82`) in the first install phase, before anything is
-  written (`startup/cli.py:114-122`), plus `git`, shelled out to for the
+  written (phase 1 of `_install_impl`), plus `git`, shelled out to for the
   clean-source check (`startup/lib/deploy_source.py:20-29`) and the rollback tag
   (`startup/steps/rollback_tags.py:47`).
 - Compose service names as build and restart targets: `nextseek`, `cc-agent`,
@@ -235,7 +234,7 @@ in any `.py` file under `startup/cli.py`, `startup/lib/`, `startup/steps/` or
   all seven are declared `external: true` in the top-level `volumes:` block of
   `docker-compose.yml`, so Compose fails rather than creating them itself.
 - The in-tree `NessieAI/chat_nextseek/pyproject.toml` (`CHAT_NEXTSEEK_DIR` in
-  `startup/lib/layout.py`), whose absence aborts install phase 2 (`startup/cli.py:197-200`).
+  `startup/lib/layout.py`), whose absence aborts install phase 2 (phase 2 of `_install_impl`).
 - `ci/smoke/` by path string, launched as a subprocess and never imported, precisely so
   requests and playwright stay out of this project (`startup/ci/runner.py:1-5` and
   `startup/ci/runner.py:38`).

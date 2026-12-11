@@ -35,13 +35,14 @@ If port 8000 is busy, the installer picks the next free port and tells you which
 
 | Service | What it is | Port |
 |---|---|---|
-| `nextseek` | The Django app, with its background workers | behind nginx |
+| `web` | The Django app's web server | behind nginx |
+| `nextseek` | The app's background workers (uploads, graph sync, periodic jobs); no web server | none |
 | `nextseek_nginx` | Static files and reverse proxy | 8000 |
 | `db` | MySQL 8.0 with two schemas: `dmac` (NExtSEEK) and `seek_production` (SEEK) | 3306 |
 | `neo4j` | The sample graph | 7474 and 7687 |
 | `seek` and `seek_workers` | The companion FAIRDOM-SEEK app and its workers | 3000 |
 | `solr` | SEEK's search index | none |
-| `bedrock-proxy`, `nextseek-sidecar`, `cc-agent` | Services behind the Nessie assistant (see [Nessie](nessie.md)) | none |
+| `bedrock-proxy`, `nextseek-sidecar`, `cc-spawner`, `cc-agent` | Services behind the Nessie assistant (see [Nessie](nessie.md)); `cc-agent` is an image that each chat turn starts, not a running service | none |
 
 ## What install does
 
@@ -69,7 +70,7 @@ Install writes three files for you to edit. All are ignored by git:
 | `docker/nextseek.env` | The Django secret key, the Neo4j password and the LLM API keys (chat stays off until you add keys) |
 | `dmac/local_settings.py` | Django settings overlay |
 
-Edit a file, then apply it with `docker compose up -d --no-deps --force-recreate nextseek`.
+Edit a file, then apply it with `docker compose up -d --no-deps --force-recreate nextseek web`.
 
 !!! warning
     Do not use `./startup.sh reset` to re-render config. `reset` deletes the config files and the queue volumes and re-runs install; your data volumes are kept. Without `--keep-config` it also writes the config files back to the demo values, keeping only the host names the site is served on. `reset --drop-data` also deletes the data volumes (MySQL, Neo4j, SEEK files, Solr, CC users) and asks you to type the instance name first.
@@ -79,7 +80,7 @@ Edit a file, then apply it with `docker compose up -d --no-deps --force-recreate
 | Command | What it does |
 |---|---|
 | `./startup.sh doctor` | Read-only check of prerequisites and health. Run this first when something is wrong |
-| `./startup.sh rebuild` | Rebuild and restart the app image without touching data, then run the smoke tests (`--no-ci` skips them). Pass `--component` to pick another: `app` (the default), `cc-agent`, `nextseek-sidecar`, `bedrock-proxy` or `custom-stack` |
+| `./startup.sh rebuild` | Rebuild and restart the app image without touching data, then run the smoke tests (`--no-ci` skips them). Pass `--component` to pick another: `app` (the default), `cc-agent`, `cc-spawner`, `nextseek-sidecar`, `bedrock-proxy` or `custom-stack` |
 | `./startup.sh reset` | Deletes the config files and the queue volumes (attribute broker, batch upload state, Luria ssh) and re-runs install. Your data volumes (MySQL, Neo4j, SEEK files, Solr, CC users) are kept. Without `--keep-config` it also writes the config files back to the demo values. **`--drop-data` also deletes the data volumes and re-seeds** (you type the instance name; `--yes` does not skip that) |
 | `./startup.sh ci` | Run the smoke test suite against the running stack |
 | `./startup.sh seed-filestore` | Load the SEEK file blobs into a running stack (skipped if the volume already has files, unless you pass `--force`) |
@@ -89,5 +90,5 @@ To run a second, separate copy beside the first, use `./startup.sh install --ins
 
 ## Next steps
 
-If the instance will be reachable by anyone but you, go to [Production setup](production-setup.md). To learn how to use NExtSEEK once it is running, start at the [Overview](overview.md).
+If the instance will be reachable by anyone but you, go to [Production setup](production-setup.md). To learn how to use NExtSEEK once it is running, start at the [Overview](overview.md). To add the sample types and assays your own data needs, see [Using NExtSEEK and Nessie for your own data](your-own-data.md).
 

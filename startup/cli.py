@@ -562,6 +562,8 @@ def _install_impl(
     ui.info("Next steps before this install goes beyond a private localhost demo:")
     ui.info("  → Read NExtSTEPS.md (top of the repo)")
     ui.info(f"  → Log in: http://localhost:{ports['nextseek']}/")
+    ui.info(f"  → Your own sample types and assays: http://localhost:{ports['nextseek']}/docs/your-own-data/ "
+            "(themes/NextSeek/docs/your-own-data.md)")
     if not new_logins:
         ui.info("  → If this install loaded the seed with --keep-demo-passwords, rotate the "
                 "published demo/user passwords via the SEEK admin UI")

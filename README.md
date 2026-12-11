@@ -19,6 +19,9 @@ random passwords, printed once at the end. `./startup.sh install --keep-demo-pas
 keeps the seed's published logins instead (a private laptop only; see `NExtSTEPS.md`).
 Open http://localhost:8000 to log in.
 
+To load your own lab's data, the sample types and assays it needs and how Nessie learns them are in
+[`themes/NextSeek/docs/your-own-data.md`](themes/NextSeek/docs/your-own-data.md) (on a running site, `/docs/your-own-data/`).
+
 `./startup.sh doctor` runs every prerequisite and health check when something is wrong.
 
 Requirements: Docker Engine 26+ with the Compose plugin 2.26+, and [`uv`](https://docs.astral.sh/uv/).
@@ -36,6 +39,7 @@ Disk, RAM and network needs are in [`DEPLOYMENT.md`](DEPLOYMENT.md) §2.1.
 | Harden an install before exposing it | [`NExtSTEPS.md`](NExtSTEPS.md) |
 | Understand the repo: every folder, skill and sub-doc | [`CLAUDE.md`](CLAUDE.md) |
 | Understand the AI assistant | [`NessieAI/README.md`](NessieAI/README.md) |
+| Add your own sample types and assays, and teach Nessie about them | [`themes/NextSeek/docs/your-own-data.md`](themes/NextSeek/docs/your-own-data.md) |
 | Read or edit the user docs (the site's `/docs/` pages) | [`themes/NextSeek/docs/README.md`](themes/NextSeek/docs/README.md) |
 | Find a cross-cutting doc | [`docs/INDEX.md`](docs/INDEX.md) |
 | Report a bug or request a feature | [`docs/ISSUE-CONVENTIONS.md`](docs/ISSUE-CONVENTIONS.md) |

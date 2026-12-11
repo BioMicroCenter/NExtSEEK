@@ -35,7 +35,8 @@ subpackage of `nextseek_api/` with its own README:
 **Graph search and sync.** A Neo4j copy of the sample records that search reads, kept equal to MySQL by one
 writer. See "The Neo4j graph" below.
 
-**Catalog context.** The hand-owned sample type, assay and project catalogs that Nessie reads:
+**Catalog context.** The sample type, assay and project catalogs that Nessie reads. The sample type and assay
+files are a snapshot of production's database, where they are edited; the project catalog is hand-owned:
 [`context/README.md`](context/README.md).
 
 **Storage.** SEEK's MySQL schema (SEEK owns it; NExtSEEK reads it and writes through SEEK or its own writers),
@@ -43,8 +44,8 @@ the `dmac` schema (NExtSEEK's own tables, Django models and migrations in `nexts
 the two, never a source of truth), and the file store. Topology, volumes and ports: `DEPLOYMENT.md` §0.
 
 **Images and bring-up.** One Compose stack: the app image (Django, its Celery workers and the graph sync
-loop), SEEK with its workers and Solr, MySQL, Neo4j, nginx, a message broker, and the AI images
-(`NessieAI/docker/`). `./startup.sh` brings it up
+loop), SEEK with its workers and Solr, MySQL, Neo4j, nginx, and the AI images (`NessieAI/docker/`). The
+Celery broker is a SQLite file on a volume, not a separate service. `./startup.sh` brings it up
 ([`startup/README.md`](startup/README.md)); deploys follow [`DEPLOYMENT.md`](DEPLOYMENT.md); CI is
 [`ci/README.md`](ci/README.md).
 
@@ -61,7 +62,7 @@ Found by the code graph; each is a real import, not a graph artefact.
   imports `nextseek_api.assistant.excel_export`, and `NessieAI/chat_nextseek/src/chat_nextseek/luria/submitter.py` records a launch's
   cohort through `NessieAI.ns.reingest.launch_record`, which reaches `PipelineRun`, so `chat_nextseek` is not
   the standalone package its `pyproject.toml` suggests.
-- The engine packages `NessieAI.ns`, `.router`, `.cc`, `.schema_rag` and `.hibayes` import `nextseek_api` in 27
+- The engine packages `NessieAI.ns`, `.router`, `.cc`, `.schema_rag` and `.hibayes` import `nextseek_api` in 28
   places (mostly `nextseek_api.assistant.models_db`, the ORM tables the engine reads and writes, reingest's
   `PipelineRun` and `ReingestAttributeProposal` among them; also
   `turn_pass`, `session_adapter`, `models_evaluator`, `batch_upload.helpers` and `models`). They are the

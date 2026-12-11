@@ -37,9 +37,9 @@ The built-in nginx serves plain HTTP. Put a TLS-terminating reverse proxy (Caddy
 The chat assistant stays off until you add at least one key in `docker/nextseek.env`.
 
 - `GCP_API_KEY` for Google Gemini, `AWS_BEARER_TOKEN_BEDROCK` for AWS Bedrock, `FDH_API` for the FAIRDOMHub API.
-- For AWS Bedrock, put the same token in `NessieAI/docker/bedrock-proxy/proxy-secret.env` too: the assistant's sandboxed side reads only that file. If you export `AWS_BEARER_TOKEN_BEDROCK` before you run install, install writes it there for you. Apply that file with `docker compose up -d --no-deps --force-recreate bedrock-proxy`.
+- For AWS Bedrock, the token's one home is `NessieAI/docker/bedrock-proxy/proxy-secret.env`, which both the app and the assistant's sandboxed side read (it wins over a copy in `docker/nextseek.env`). Install it with `./startup.sh set-bedrock-key`, which reads the key from the keyboard, checks it with AWS, writes that file and recreates the three services that hold it. If you export `AWS_BEARER_TOKEN_BEDROCK` before you run install, install writes it there for you.
 
-Apply: `docker compose up -d --no-deps --force-recreate nextseek`. See [Nessie](nessie.md).
+Apply: `docker compose up -d --no-deps --force-recreate nextseek web`. See [Nessie](nessie.md).
 
 ### 7. Set up backups
 
@@ -59,7 +59,8 @@ Back up three things on a schedule: the MySQL databases `dmac` and `seek_product
 | Setting | File | Apply with |
 |---|---|---|
 | Demo user passwords | SEEK web interface | Immediate |
-| MySQL passwords | `docker/db.env`, plus `ALTER USER` in the database | Recreate `nextseek`, `seek` and `seek_workers` |
-| Neo4j password | `docker/nextseek.env`, plus Cypher in the database | Recreate `nextseek` |
-| Django secret, allowed hosts, CSRF origins | `docker/nextseek.env` | Recreate `nextseek` |
-| LLM keys | `docker/nextseek.env` | Recreate `nextseek` |
+| MySQL passwords | `docker/db.env`, plus `ALTER USER` in the database | Recreate `nextseek`, `web`, `seek` and `seek_workers` |
+| Neo4j password | `docker/nextseek.env`, plus Cypher in the database | Recreate `nextseek` and `web` |
+| Django secret, allowed hosts, CSRF origins | `docker/nextseek.env` | Recreate `nextseek` and `web` |
+| LLM keys | `docker/nextseek.env` | Recreate `nextseek` and `web` |
+
