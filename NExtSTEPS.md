@@ -197,6 +197,11 @@ FDH_API="..."                        # FairDOMHub API token (NExtSEEK-specific)
 
 Apply: `docker compose up -d --no-deps --force-recreate nextseek web`
 
+The Bedrock key's one home is `NessieAI/docker/bedrock-proxy/proxy-secret.env`,
+which the app and the Container-CC proxy both read and which wins over a copy in
+`docker/nextseek.env`. Install or replace it with `./startup.sh set-bedrock-key`
+(`DEPLOYMENT.md` §8).
+
 The chat panel's PROD toggle (admin-only) uses a separate `_PROD_OVERRIDES`
 block in `dmac/local_settings.py`; fill that in only if you want admins to
 be able to switch between dev and prod credential sets at runtime.
