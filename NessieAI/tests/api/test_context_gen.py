@@ -20,7 +20,7 @@ import scripts.context_gen as cg
 
 def test_load_source_reads_every_curated_row():
     rows = cg.load_source(Path("context/sample_types.json"))
-    assert len(rows) == 119
+    assert len(rows) == 138
     assert all("sample_type" in r for r in rows)
 
 
@@ -259,7 +259,7 @@ def _rows_for(table: str) -> list[dict]:
 
 
 def test_update_writes_one_update_and_one_guarded_insert_per_row():
-    for table, expected in (("sample_types", 119), ("assays", 156), ("projects", 21)):
+    for table, expected in (("sample_types", 138), ("assays", 177), ("projects", 21)):
         spec = cg.TABLES[table]
         sql = cg.render_update(table, _rows_for(table))
         assert len(INSERT_RE.findall(sql)) == expected, table
@@ -902,7 +902,9 @@ def test_the_guide_columns_are_in_both_tables_and_similar_types_is_json():
         assert "similar_types" in spec.json_columns and "when_to_use" not in spec.json_columns
         ddl = cg.DDL[table]
         assert "when_to_use" in ddl and "similar_types" in ddl
-        assert all(r["when_to_use"] is None and r["similar_types"] is None for r in _rows_for(table))
+        for r in _rows_for(table):      # production's text since the first snapshot (2026-12-11)
+            assert r["when_to_use"] is None or isinstance(r["when_to_use"], str)
+            assert r["similar_types"] is None or all(set(s) == {"code", "differs"} for s in r["similar_types"])
 
 
 def test_no_curated_value_needs_a_backslash():
@@ -948,7 +950,7 @@ def test_seed_ddl_declares_the_unique_key_the_upsert_needs():
 
 
 def test_seed_writes_the_ddl_then_one_insert_per_line():
-    for table, expected in (("sample_types", 119), ("assays", 156), ("projects", 21)):
+    for table, expected in (("sample_types", 138), ("assays", 177), ("projects", 21)):
         sql = cg.render_seed(table, _rows_for(table))
         assert sql.startswith("-- ")                      # the header comment
         assert cg.DDL[table] in sql
@@ -979,7 +981,7 @@ def test_a_seed_literal_means_the_same_with_and_without_backslash_escapes():
 def test_seed_escapes_a_newline_so_every_insert_is_one_line():
     # 79 curated sample type values and 30 assay values contain a newline.
     sql = cg.render_seed("sample_types", _rows_for("sample_types"))
-    body = sql.split(");", 1)[1]                            # past the CREATE TABLE
+    body = sql[sql.index("\nINSERT INTO "):]               # past the CREATE TABLE; a value may hold ");"
     assert "CHAR(10 USING utf8mb4)" in sql
     for line in body.splitlines():
         # `startswith(("INSERT INTO ", "--", ""))` was the old form, and `""` makes
@@ -1256,15 +1258,33 @@ def test_mappings_refuse_a_missing_key_for_a_known_action():
 
 
 def test_every_new_internal_assay_is_named_by_both_files():
-    """context/README.md: a row in assays.json with internal_assay_id null IS a
-    create_internal entry, named identically. 25 each way, so a rename in one
-    file that misses the other fails here rather than at write time."""
+    """Every create_internal title is an assays.json row, so a rename in one file that
+    misses the other fails here rather than at write time. The reverse no longer holds:
+    assays.json is production's snapshot, and production keeps definitions that no
+    internal assay carries (19 of 166 on 2026-12-11)."""
     assays = cg.load_source(cg.TABLES["assays"].source)
     mappings = cg.load_source(cg.TABLES_EXTRA["mappings"])
     cg.check_mapping_consistency(assays, mappings)
-    nameless = {r["assay_name"] for r in assays if r.get("internal_assay_id") is None}
     created = {m["internal_assay_title"] for m in mappings if m["action"] == "create_internal"}
-    assert nameless == created and len(created) == 25
+    assert created <= {r["assay_name"] for r in assays} and len(created) == 25
+
+
+def test_a_definition_no_internal_assay_carries_is_accepted():
+    cg.check_mapping_consistency(
+        [{"assay_name": "Made", "internal_assay_id": None}, {"assay_name": "Unlinked", "internal_assay_id": None}],
+        [{"action": "create_internal", "internal_assay_title": "Made"}],
+    )
+
+
+def test_an_update_with_the_mappings_leaves_unlinked_only_what_no_internal_assay_names():
+    """With the mappings in the script every created assay gets its internal assay, but production
+    keeps definitions no internal assay carries, so the check is "unlinked though an internal assay
+    carries the name", never "every row linked"."""
+    sql = cg.render_update_script([(t, cg.rows_for(t)) for t in cg.UPDATE_ORDER],
+                                  assays_for_mappings=cg.rows_for("assays"))
+    checks = sql.split(cg.CHECKS_MARKER, 1)[1]
+    assert "unlinked though an internal assay carries their name" in checks
+    assert "rows have no internal assay" not in checks
 
 
 def test_a_created_internal_assay_with_no_assays_row_is_refused():

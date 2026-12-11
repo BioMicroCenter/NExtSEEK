@@ -483,7 +483,7 @@
     "similar_types": [
       {
         "code": "A.VCF",
-        "differs": "Copy number analysis asks, \"How many copies of this stretch of DNA are present?\" What's often labeled variant calling asks, \"Which DNA letters differ from the reference?\" Strictly speaking, though, copy number changes are also variants, so copy number calling is one type of variant calling. When the two appear separately in a report or pipeline, \"variant calls\" usually means small sequence variants."
+        "differs": "Copy number analysis asks, 'How many copies of this stretch of DNA are present?' What's often labeled variant calling asks, 'Which DNA letters differ from the reference?' Strictly speaking, though, copy number changes are also variants, so copy number calling is one type of variant calling. When the two appear separately in a report or pipeline, 'variant calls' usually means small sequence variants."
       },
       {
         "code": "A.FUS",
@@ -1276,7 +1276,7 @@
     "similar_types": [
       {
         "code": "A.VCF",
-        "differs": "A.VCF asks, \"Which DNA changes are present, where are they, and how confident are we in them?\" A.MUSP asks, \"Across those changes, what kinds of mutations occur, and in what proportions?\" They are usually complementary stages: variant calling identifies individual changes; spectrum analysis summarizes their collective pattern. A.VCF will receive sequencing reads aligned to a genome as its input or an existing variant call. A.MUSP will receive a filtered mutation list, often in a variant call format file, plus reference sequence for sequence context. A.VCF will output a variant list with genomic coordinates, reference and alternate alleles, and supporting annotations. A.MUSP will output counts or proportions of mutation categories, spectrum plots, and sometimes estimates of mutational-signature contributions."
+        "differs": "A.VCF asks, 'Which DNA changes are present, where are they, and how confident are we in them?' A.MUSP asks, 'Across those changes, what kinds of mutations occur, and in what proportions?' They are usually complementary stages: variant calling identifies individual changes; spectrum analysis summarizes their collective pattern. A.VCF will receive sequencing reads aligned to a genome as its input or an existing variant call. A.MUSP will receive a filtered mutation list, often in a variant call format file, plus reference sequence for sequence context. A.VCF will output a variant list with genomic coordinates, reference and alternate alleles, and supporting annotations. A.MUSP will output counts or proportions of mutation categories, spectrum plots, and sometimes estimates of mutational-signature contributions."
       }
     ]
   },
@@ -1777,11 +1777,11 @@
     "similar_types": [
       {
         "code": "A.CNV",
-        "differs": "Copy number analysis asks, \"How many copies of this stretch of DNA are present?\" What's often labeled variant calling asks, \"Which DNA letters differ from the reference?\" Strictly speaking, though, copy number changes are also variants, so copy number calling is one type of variant calling. When the two appear separately in a report or pipeline, \"variant calls\" usually means small sequence variants."
+        "differs": "Copy number analysis asks, 'How many copies of this stretch of DNA are present?' What's often labeled variant calling asks, 'Which DNA letters differ from the reference?' Strictly speaking, though, copy number changes are also variants, so copy number calling is one type of variant calling. When the two appear separately in a report or pipeline, 'variant calls' usually means small sequence variants."
       },
       {
         "code": "A.MUSP",
-        "differs": "A.VCF asks, \"Which DNA changes are present, where are they, and how confident are we in them?\" A.MUSP asks, \"Across those changes, what kinds of mutations occur, and in what proportions?\" They are usually complementary stages: variant calling identifies individual changes; spectrum analysis summarizes their collective pattern. A.VCF will receive sequencing reads aligned to a genome as its input or an existing variant call. A.MUSP will receive a filtered mutation list, often in a variant call format file, plus reference sequence for sequence context. A.VCF will output a variant list with genomic coordinates, reference and alternate alleles, and supporting annotations. A.MUSP will output counts or proportions of mutation categories, spectrum plots, and sometimes estimates of mutational-signature contributions."
+        "differs": "A.VCF asks, 'Which DNA changes are present, where are they, and how confident are we in them?' A.MUSP asks, 'Across those changes, what kinds of mutations occur, and in what proportions?' They are usually complementary stages: variant calling identifies individual changes; spectrum analysis summarizes their collective pattern. A.VCF will receive sequencing reads aligned to a genome as its input or an existing variant call. A.MUSP will receive a filtered mutation list, often in a variant call format file, plus reference sequence for sequence context. A.VCF will output a variant list with genomic coordinates, reference and alternate alleles, and supporting annotations. A.MUSP will output counts or proportions of mutation categories, spectrum plots, and sometimes estimates of mutational-signature contributions."
       },
       {
         "code": "D.ONC",

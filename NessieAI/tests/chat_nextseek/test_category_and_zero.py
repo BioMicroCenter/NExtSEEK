@@ -79,8 +79,8 @@ def test_process_words_expand_nothing_on_the_real_catalog(query, start):
 
 
 @pytest.mark.parametrize("query,start,word,expect", [
-    ("how many mice have transcriptomic data", "A.GEX", "transcriptomic", {"A.GEX", "A.SCXP", "A.SPTX", "RNA"}),
-    ("which samples have transcriptomics files", "RNA", "transcriptomics", {"A.GEX", "A.SCXP", "A.SPTX", "RNA"}),
+    ("how many mice have transcriptomic data", "A.GEX", "transcriptomic", {"A.GEX", "A.SCXP", "A.SPTX", "A.TXA", "RNA"}),
+    ("which samples have transcriptomics files", "RNA", "transcriptomics", {"A.GEX", "A.SCXP", "A.SPTX", "A.TXA", "RNA"}),
 ])
 def test_a_data_category_word_still_expands_on_the_real_catalog(query, start, word, expect):
     out = entity(start)

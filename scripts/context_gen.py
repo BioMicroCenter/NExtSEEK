@@ -1065,7 +1065,7 @@ def _table_data(table: str, rows: list[dict]) -> list[str]:
     return out
 
 
-def _table_checks(table: str, rows: list[dict], *, every_assay_linked: bool) -> list[str]:
+def _table_checks(table: str, rows: list[dict]) -> list[str]:
     """SQL expressions naming what is wrong with one table, each NULL when nothing is."""
     spec = TABLES[table]
     checks = [
@@ -1085,16 +1085,13 @@ def _table_checks(table: str, rows: list[dict], *, every_assay_linked: bool) -> 
             "of more than one internal assay')) FROM `assay_context` `ac`\n"
             f"  WHERE (SELECT COUNT(*) FROM `internal_assays` `ia` WHERE {own}) > 1)",
         ]
-        if every_assay_linked:
-            checks.append(
-                "(SELECT IF(COUNT(*) = 0, NULL, CONCAT(COUNT(*), ' assay_context rows have no "
-                "internal assay')) FROM `assay_context` WHERE `internal_assay_id` IS NULL)")
-        else:
-            checks.append(
-                "(SELECT IF(COUNT(*) = 0, NULL, CONCAT(COUNT(*), ' assay_context rows are unlinked "
-                "though an internal assay carries their name')) FROM `assay_context` `ac`\n"
-                "  WHERE `ac`.`internal_assay_id` IS NULL AND EXISTS "
-                f"(SELECT 1 FROM `internal_assays` `ia` WHERE {own}))")
+        # Production keeps definitions no internal assay carries, so a null link is wrong only
+        # where an internal assay carries the name (the mappings' creates included).
+        checks.append(
+            "(SELECT IF(COUNT(*) = 0, NULL, CONCAT(COUNT(*), ' assay_context rows are unlinked "
+            "though an internal assay carries their name')) FROM `assay_context` `ac`\n"
+            "  WHERE `ac`.`internal_assay_id` IS NULL AND EXISTS "
+            f"(SELECT 1 FROM `internal_assays` `ia` WHERE {own}))")
     return checks
 
 
@@ -1135,7 +1132,7 @@ def render_update_script(sections, *, assays_for_mappings=None) -> str:
             schema += _rekey_projects()
         preflight.append(_target_problems(table, rows))
         data += ["", f"-- ---- {spec.name} ----", *_table_data(table, rows)]
-        checks += _table_checks(table, rows, every_assay_linked="mappings" in tables)
+        checks += _table_checks(table, rows)
         if len(spec.key_columns) == 1:
             keys += [f"-- {spec.name}: the unique key on `{spec.key}`",
                      _add_unique_key(spec.name, spec.key)]
@@ -1497,21 +1494,19 @@ def _comment(text: str) -> str:
 
 
 def check_mapping_consistency(assays: list[dict], mappings: list[dict]) -> None:
-    """Refuse a new internal assay that only one of the two files knows about.
+    """Refuse a new internal assay that `assays.json` does not name.
 
-    context/README.md: a row in `assays.json` with `internal_assay_id: null` IS a
-    `create_internal` entry, and its `assay_name` must equal that entry's title.
-    A rename in one file that misses the other fails here rather than leaving an
-    assay_context row pointing at nothing.
+    Every `create_internal` title must be an `assay_name` in `assays.json`, so a rename
+    in one file that misses the other fails here rather than creating an internal assay
+    no definition describes. The reverse is not required: `assays.json` is production's
+    snapshot, and production keeps definitions that no internal assay carries (their
+    `internal_assay_id` is null and no mapping creates one).
     """
-    nameless = {r.get("assay_name") for r in assays if r.get("internal_assay_id") is None}
+    names = {r.get("assay_name") for r in assays}
     created = {m.get("internal_assay_title") for m in mappings
                if m.get("action") == "create_internal"}
-    if nameless != created:
-        raise MappingMismatch(
-            f"created but not in assays.json: {sorted(created - nameless)}; "
-            f"null internal_assay_id but never created: {sorted(nameless - created)}"
-        )
+    if not created <= names:
+        raise MappingMismatch(f"created but not in assays.json: {sorted(created - names)}")
 
 
 def _check_mapping_rows(rows: list[dict]) -> None:
