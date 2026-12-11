@@ -1285,6 +1285,11 @@ def test_an_update_with_the_mappings_leaves_unlinked_only_what_no_internal_assay
     checks = sql.split(cg.CHECKS_MARKER, 1)[1]
     assert "unlinked though an internal assay carries their name" in checks
     assert "rows have no internal assay" not in checks
+    held = checks.split("held by exactly one internal assay", 1)[1].split("WHERE (SELECT COUNT(*)", 1)[0]
+    assays = cg.rows_for("assays")
+    linked = next(r["assay_name"] for r in assays if r.get("internal_assay_id") is not None)
+    assert cg.literal("PCR Analysis") not in held          # a definition production keeps unlinked
+    assert cg.literal(linked) in held                       # a linked one must keep its internal assay
 
 
 def test_a_created_internal_assay_with_no_assays_row_is_refused():

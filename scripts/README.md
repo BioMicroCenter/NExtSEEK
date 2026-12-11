@@ -85,8 +85,8 @@ python scripts/context_gen.py --emit capabilities --counts /tmp/counts-local.jso
 `--emit update` writes one re-runnable script for a live database. Its schema part adds
 missing columns, widens narrower ones and moves text columns to utf8mb4, removing nothing.
 Then every row change of every section runs in ONE transaction, and checks at its end
-(row counts, a digest of every curated value, every assay's internal assay link, every
-mapping operation's post-condition) decide whether it commits. On any problem the client
+(row counts, a digest of every curated value, the internal assay link of every assay an internal
+assay names, every mapping operation's post-condition) decide whether it commits. On any problem the client
 stops at `ERROR 1231 ... context_gen REFUSED ...`, the full list printed above it, and
 nothing was committed. A second run changes no row. `assay_context` rows are linked to
 `internal_assays` by title at apply time, never by the curated number, so a stack whose

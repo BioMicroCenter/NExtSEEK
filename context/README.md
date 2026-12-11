@@ -196,9 +196,10 @@ generator applies them grouped in this order: renames, creates, maps and remaps,
 | `merge_internal` | `internal_assay_id`, `from_title`, `into_internal_assay_title` | delete an internal assay whose SEEK assays were all remapped into the survivor |
 
 Targets are named by title, after renames. `from_*` keys are the production values, so the
-generator can refuse if production has moved. A row in `assays.json` with
-`internal_assay_id: null` is a new internal assay: its `assay_name` must equal the title of a
-`create_internal` entry. Every rename and merge is also a graph relabel (TASKS.md D-1).
+generator can refuse if production has moved. Every `create_internal` title must be an
+`assay_name` in `assays.json`. A row with `internal_assay_id: null` is either such a new internal
+assay or a definition production keeps with no internal assay; only a row that names an internal
+assay must keep one. Every rename and merge is also a graph relabel (TASKS.md D-1).
 
 ## Provenance
 

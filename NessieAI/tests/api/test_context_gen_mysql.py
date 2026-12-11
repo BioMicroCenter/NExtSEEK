@@ -204,6 +204,8 @@ def production_like_rows(*, id_offset: int = 0) -> str:
     for m in mappings:
         if m["action"] == "merge_internal":
             titles[m["internal_assay_id"]] = m["from_title"]
+        elif m["action"] == "rename_internal":       # its assays.json row may be unlinked (production's snapshot)
+            titles.setdefault(m["internal_assay_id"], m["from_title"])
     out = ["INSERT INTO `internal_assays` (`id`, `internal_assay_title`) VALUES " + ", ".join(
         f"({ident + id_offset}, {_q(title)})" for ident, title in sorted(titles.items())) + ";"]
     links = [(m["seek_assay_id"], None) for m in mappings if m["action"] == "map"]
@@ -279,16 +281,25 @@ def test_every_curated_value_lands_byte_for_byte(mysql):
                     f"{table}.{column} of {row[spec.key]!r}"
 
 
+def _unlinked_by_design() -> set[str]:
+    """The definitions no internal assay carries after the mappings run: production's snapshot holds
+    them unlinked (internal_assay_id null) and no create, rename or merge target bears their name."""
+    assays, mappings = _curated()
+    carried = {m["internal_assay_title"] for m in mappings if m["action"] in ("create_internal", "rename_internal")}
+    carried |= {m["into_internal_assay_title"] for m in mappings if m["action"] == "merge_internal"}
+    return {r["assay_name"] for r in assays if r.get("internal_assay_id") is None} - carried
+
+
 def test_every_assay_links_to_the_internal_assay_carrying_its_name(mysql):
     db = load_prestate(mysql, "links")
     code, _, err = mysql.apply(update_sql(), db)
     assert code == 0, err
-    unlinked = mysql.scalar(db, "SELECT COUNT(*) FROM assay_context WHERE internal_assay_id IS NULL")
+    unlinked = mysql.value(db, "SELECT JSON_ARRAYAGG(assay_name) FROM assay_context WHERE internal_assay_id IS NULL")
     mislinked = mysql.scalar(db, (
         "SELECT COUNT(*) FROM assay_context ac JOIN internal_assays ia "
         "ON ia.id = ac.internal_assay_id "
         "WHERE CAST(ia.internal_assay_title AS BINARY) <> CAST(ac.assay_name AS BINARY)"))
-    assert (unlinked, mislinked) == (0, 0)
+    assert (set(unlinked or []), mislinked) == (_unlinked_by_design(), 0)
     _, mappings = _curated()
     for m in mappings:
         if m["action"] in ("map", "remap"):
@@ -441,7 +452,8 @@ def test_the_assays_section_alone_after_a_full_apply_changes_nothing(mysql):
     code, out, err = mysql.apply(update_sql("assays"), db, verbose=True)
     assert code == 0, err
     assert _rows_changed(out) == []
-    assert mysql.scalar(db, "SELECT COUNT(*) FROM assay_context WHERE internal_assay_id IS NULL") == 0
+    assert mysql.scalar(db, "SELECT COUNT(*) FROM assay_context WHERE internal_assay_id IS NULL") == \
+        len(_unlinked_by_design())
 
 
 def test_the_dedupe_keeps_the_lowest_id_and_loses_no_value(mysql):

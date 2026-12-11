@@ -1659,7 +1659,9 @@ def _mapping_parts(rows: list[dict], assays=None) -> tuple[list[str], list[str]]
         titles += [r["internal_assay_title"] for r in grouped[action]]
     titles += [r["internal_assay_title"] for r in grouped["map"] + grouped["remap"]]
     titles += [r["into_internal_assay_title"] for r in grouped["merge_internal"]]
-    titles += [r["assay_name"] for r in assays]
+    # A definition production links must keep its internal assay; one no internal assay carries
+    # (internal_assay_id null in the snapshot) is not required to have one.
+    titles += [r["assay_name"] for r in assays if r.get("internal_assay_id") is not None]
     titles = sorted(set(titles))
     held = _exact("`ia`.`internal_assay_title`", "`t`.`c0`")
     checks = [
