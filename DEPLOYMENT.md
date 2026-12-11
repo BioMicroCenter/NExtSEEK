@@ -200,7 +200,9 @@ Key facts every operator must internalize:
 - Disk: plan for **≥ 60 GB free** for a comfortable single instance
   (~19 GB of images, seed volumes, plus Docker build cache which grows into
   tens of GB over repeated rebuilds; see §11).
-- RAM: ≥ 8 GB free. Do not co-host a second full instance on a small box.
+- RAM: ≥ 12 GB free. A fresh install uses about 11 GB once running, half of it the `nextseek` worker
+  (about seven Django processes); below about 5.5 GB that container restarts in a loop. Do not co-host
+  a second full instance on a small box.
 - Outbound network for: Docker Hub / GHCR pulls, the S3 filestore seed
   (~215 MB), and (first use only) Hugging Face model downloads (§2.4).
 

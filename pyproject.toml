@@ -1,6 +1,6 @@
 [project]
 name = "NExtSEEK"
-version = "1.3.0"
+version = "2.0.0"
 description = "Extending SEEK for active management of scientific metadata"
 readme = "README.md"
 requires-python = ">=3.14"

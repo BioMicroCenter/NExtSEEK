@@ -10,7 +10,7 @@ NExtSEEK runs as one Docker Compose stack: the NExtSEEK app, a companion SEEK in
 * Docker Engine 26 or newer, with the Compose plugin 2.26 or newer
 * [`uv`](https://docs.astral.sh/uv/), the Python package manager that runs the startup tool
 * About 60 GB of free disk for a comfortable single instance (images, seed data and build cache)
-* 8 GB of free RAM or more
+* 12 GB of free RAM or more: a fresh install uses about 11 GB once it is running
 * Internet access to pull images, download the SEEK file seed (about 215 MB) and, the first time you use chat, download embedding models
 
 Check Docker with `docker version` and `docker compose version`.
