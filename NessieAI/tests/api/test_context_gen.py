@@ -13,6 +13,7 @@ capabilities block against drift's own parser; the rest run under `--noconftest`
 with no Django at all. What only MySQL can prove -- target widths and charsets, the
 guards, the transaction, the checks -- is test_context_gen_mysql.py's.
 """
+import json
 from pathlib import Path
 
 import scripts.context_gen as cg
@@ -251,6 +252,16 @@ def test_the_curated_pi_text_is_written_unchanged():
 # on the text.
 
 INSERT_RE = re.compile(r"^INSERT INTO ", re.M)
+
+
+# The curated map merges nothing since 2026-12-11 (the operator's ruling: production keeps a definition under
+# every merged name), so the merge machinery runs on the last merge it carried: Library Preparation (174) into
+# Library Creation, with the 13 SEEK assays it moved. context_gen_sample_merge.json holds those rows verbatim.
+SAMPLE_MERGE = json.loads((Path(__file__).with_name("context_gen_sample_merge.json")).read_text())
+
+
+def _mappings_with_a_merge() -> list[dict]:
+    return cg.load_source(cg.TABLES_EXTRA["mappings"]) + SAMPLE_MERGE
 
 
 def _rows_for(table: str) -> list[dict]:
@@ -1056,15 +1067,15 @@ def test_render_seed_refuses_the_mapping_operations():
 
 
 def test_mappings_render_every_operation_in_the_readme_order():
-    rows = cg.load_source(cg.TABLES_EXTRA["mappings"])
+    rows = _mappings_with_a_merge()
     sql = cg.render_update("mappings", rows)
     order = [sql.index(f"-- {group}") for group in
              ("rename_internal", "create_internal", "map and remap", "merge_internal")]
     assert order == sorted(order)
-    assert sql.count("UPDATE `internal_assays`") == 4                  # renames
+    assert sql.count("UPDATE `internal_assays`") == 3                  # renames
     assert sql.count("INSERT INTO `internal_assays`") == 25            # creates
-    assert sql.count("UPDATE `assays_internal_assays`") == 25 + 39     # maps and remaps
-    assert sql.count("DELETE FROM `internal_assays`") == 13            # merges
+    assert sql.count("UPDATE `assays_internal_assays`") == 25 + 11 + 13  # maps, remaps, the sample's remaps
+    assert sql.count("DELETE FROM `internal_assays`") == 1             # the sample merge
 
 
 def test_a_map_only_fills_a_null_and_a_remap_only_moves_the_stated_id():
@@ -1157,7 +1168,7 @@ def test_every_remap_source_is_pinned_by_the_title_it_carries():
 def test_the_checks_name_every_operation_they_verify():
     """Drift used to be skipped silently: a moved target wrote nothing and the apply
     exited 0. The checks at the end of the transaction name every post-condition."""
-    sql = cg.render_update("mappings", cg.load_source(cg.TABLES_EXTRA["mappings"]))
+    sql = cg.render_update("mappings", _mappings_with_a_merge())
     checks = sql.split(cg.CHECKS_MARKER, 1)[1]
     for phrase in ("curated internal assay titles are not held by exactly one internal assay",
                    "renamed internal assays not carrying their new title",
@@ -1172,10 +1183,10 @@ def test_a_rename_waits_for_its_new_title_to_be_free_and_a_merge_for_its_survivo
     """On a stack where another internal assay already held a rename's new title,
     the rename made two of them; and a merge never checked that its survivor
     exists."""
-    sql = cg.render_update("mappings", cg.load_source(cg.TABLES_EXTRA["mappings"]))
-    assert sql.count("SET @nextseek_taken := ") == sql.count("UPDATE `internal_assays` SET") == 4
-    assert sql.count("AND @nextseek_taken = 0;") == 4
-    assert sql.count("SET @nextseek_survivor := ") == sql.count("DELETE FROM `internal_assays`") == 13
+    sql = cg.render_update("mappings", _mappings_with_a_merge())
+    assert sql.count("SET @nextseek_taken := ") == sql.count("UPDATE `internal_assays` SET") == 3
+    assert sql.count("AND @nextseek_taken = 0;") == 3
+    assert sql.count("SET @nextseek_survivor := ") == sql.count("DELETE FROM `internal_assays`") == 1
 
 
 def test_a_mapping_comment_refuses_a_newline_rather_than_emitting_a_statement():
@@ -1235,7 +1246,7 @@ def test_the_renames_have_to_run_before_the_creates():
 
 
 def test_a_merge_refuses_while_any_seek_assay_still_points_at_it():
-    rows = cg.load_source(cg.TABLES_EXTRA["mappings"])
+    rows = _mappings_with_a_merge()
     sql = cg.render_update("mappings", rows)
     assert ("DELETE FROM `internal_assays` WHERE `id` = 174 AND "
             "`internal_assay_title` = 'Library Preparation'\n"

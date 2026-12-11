@@ -1,0 +1,99 @@
+[
+  {
+    "action": "remap",
+    "seek_assay_id": 211,
+    "seek_title": "Library Creation – Metadata",
+    "from_internal_assay_id": 174,
+    "internal_assay_title": "Library Creation"
+  },
+  {
+    "action": "remap",
+    "seek_assay_id": 269,
+    "seek_title": "Library Prep - Metadata",
+    "from_internal_assay_id": 174,
+    "internal_assay_title": "Library Creation"
+  },
+  {
+    "action": "remap",
+    "seek_assay_id": 276,
+    "seek_title": "Library Prep - Metadata",
+    "from_internal_assay_id": 174,
+    "internal_assay_title": "Library Creation"
+  },
+  {
+    "action": "remap",
+    "seek_assay_id": 295,
+    "seek_title": "Library Prep - Metadata",
+    "from_internal_assay_id": 174,
+    "internal_assay_title": "Library Creation"
+  },
+  {
+    "action": "remap",
+    "seek_assay_id": 301,
+    "seek_title": "Library Creation - Metadata",
+    "from_internal_assay_id": 174,
+    "internal_assay_title": "Library Creation"
+  },
+  {
+    "action": "remap",
+    "seek_assay_id": 309,
+    "seek_title": "Library Prep - Metadata",
+    "from_internal_assay_id": 174,
+    "internal_assay_title": "Library Creation"
+  },
+  {
+    "action": "remap",
+    "seek_assay_id": 320,
+    "seek_title": "Library Prep: Validation Data - Metadata",
+    "from_internal_assay_id": 174,
+    "internal_assay_title": "Library Creation"
+  },
+  {
+    "action": "remap",
+    "seek_assay_id": 327,
+    "seek_title": "Library Creation - Metadata",
+    "from_internal_assay_id": 174,
+    "internal_assay_title": "Library Creation"
+  },
+  {
+    "action": "remap",
+    "seek_assay_id": 333,
+    "seek_title": "Library Creation - Metadata",
+    "from_internal_assay_id": 174,
+    "internal_assay_title": "Library Creation"
+  },
+  {
+    "action": "remap",
+    "seek_assay_id": 381,
+    "seek_title": "Library Prep - Metadata",
+    "from_internal_assay_id": 174,
+    "internal_assay_title": "Library Creation"
+  },
+  {
+    "action": "remap",
+    "seek_assay_id": 391,
+    "seek_title": "Library Creation - Metadata",
+    "from_internal_assay_id": 174,
+    "internal_assay_title": "Library Creation"
+  },
+  {
+    "action": "remap",
+    "seek_assay_id": 406,
+    "seek_title": "Library Creation - Metadata",
+    "from_internal_assay_id": 174,
+    "internal_assay_title": "Library Creation"
+  },
+  {
+    "action": "remap",
+    "seek_assay_id": 418,
+    "seek_title": "Extraction and Library Creation - Metadata",
+    "from_internal_assay_id": 174,
+    "internal_assay_title": "Library Creation"
+  },
+  {
+    "action": "merge_internal",
+    "internal_assay_id": 174,
+    "from_title": "Library Preparation",
+    "into_internal_assay_title": "Library Creation"
+  }
+]

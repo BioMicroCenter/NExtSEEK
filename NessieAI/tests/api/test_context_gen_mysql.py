@@ -623,9 +623,14 @@ def test_a_target_retitled_upstream_is_refused_and_rolled_back(mysql):
     assert "SEEK assays not on their curated internal assay" in text
 
 
-def test_a_merge_a_new_seek_assay_still_points_at_is_refused(mysql):
+def test_a_merge_a_new_seek_assay_still_points_at_is_refused(mysql, monkeypatch):
     """A SEEK assay linked to a merged internal assay after the curation blocks the
-    merge, correctly -- and used to do so with exit 0."""
+    merge, correctly -- and used to do so with exit 0. The curated map merges nothing
+    since 2026-12-11, so the map gets the sample merge (test_context_gen.py SAMPLE_MERGE)."""
+    real = cg.load_source
+    sample = json.loads((Path(__file__).with_name("context_gen_sample_merge.json")).read_text())
+    monkeypatch.setattr(cg, "load_source", lambda path: real(path) + sample
+                        if path == cg.TABLES_EXTRA["mappings"] else real(path))
     _, mappings = _curated()
     merged = next(m["internal_assay_id"] for m in mappings if m["action"] == "merge_internal")
     db = load_prestate(mysql, "blocked", extra=(
