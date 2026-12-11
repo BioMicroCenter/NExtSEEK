@@ -40,7 +40,7 @@ queue state, `nextseek-media` (`/media`, shared by `nextseek` and `web`),
 | `nextseek_nginx` | `nginx:${NGINX_IMAGE_TAG:-1.31.2}` | `127.0.0.1:${NEXTSEEK_PORT:-8000}` | default **+ dmac-cc-net** | static files + reverse proxy to the `web` service (or, during a swap, to the one container `docker/nginx-upstream/pin.conf` names); the **only dual-homed** service |
 | `db` | `mysql:8.0` | `127.0.0.1:3306` | default | two schemas: `dmac` (NExtSEEK) + `seek_production` (SEEK) |
 | `neo4j` | `neo4j:${NEO4J_IMAGE_TAG:-2026.05.0}` | `127.0.0.1:7474` / `:7687` | default | sample/assay graph |
-| `seek` / `seek_workers` | `fairdom/seek:1.15.1` | `127.0.0.1:3000` / none | default | upstream SEEK Rails app + delayed-job workers |
+| `seek` / `seek_workers` | `fairdom/seek:1.18` | `127.0.0.1:3000` / none | default | upstream SEEK Rails app + delayed-job workers |
 | `solr` | `fairdom/seek-solr:8.11` | none | default | SEEK search index |
 | `bedrock-proxy` | built from `NessieAI/docker/bedrock-proxy/` | none | dmac-cc-net | holds the Bedrock token; model-allowlist auth proxy (container name `dmac-bedrock-proxy`) |
 | `nextseek-sidecar` | built from `NessieAI/docker/ns-sidecar/` | none | dmac-cc-net | NS sidecar for the CC agent (healthchecked) |
