@@ -50,7 +50,7 @@ entirely is still the clearest production state:
 # (0 / false / no / off) all keep debug off. Deleting the line is clearest.
 ```
 
-Apply: `docker compose up -d --force-recreate nextseek`
+Apply: `docker compose up -d --no-deps --force-recreate nextseek web`
 
 ### 1c. Tighten `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS`
 
@@ -72,7 +72,7 @@ Keep the loopback pair for the box's `NEXTSEEK_PORT`: nginx forwards
 `Host: localhost`, and the box's CI login checks fail with a 403 without it
 (DEPLOYMENT.md §3.1). A re-run of `install` adds the pair back if it is missing.
 
-Apply: `docker compose up -d --force-recreate nextseek`
+Apply: `docker compose up -d --no-deps --force-recreate nextseek web`
 
 ### 1d. Set the browser-reachable SEEK URL (`--seek-public-url`)
 
@@ -145,8 +145,8 @@ docker compose exec db mysql -uroot -p<old-root-pw> \
   -e "ALTER USER 'root'@'%' IDENTIFIED BY '<new-root-pw>'; \
       ALTER USER 'seek_db_user'@'%' IDENTIFIED BY '<new-app-pw>'; \
       FLUSH PRIVILEGES;"
-# then edit docker/db.env to match, then recreate the three services that read it:
-docker compose up -d --no-deps --force-recreate nextseek seek seek_workers
+# then edit docker/db.env to match, then recreate the four services that read it:
+docker compose up -d --no-deps --force-recreate nextseek web seek seek_workers
 ```
 
 ### 2b. Neo4j
@@ -158,7 +158,7 @@ credential lives in the volume, so changing the files alone does nothing.
 Rotate with the two steps in
 [`docs/neo4j-programmatic-access.md`](docs/neo4j-programmatic-access.md),
 "Passwords": a cypher `ALTER CURRENT USER`, then update both variables and
-recreate `nextseek`.
+recreate `nextseek` and `web`.
 
 ---
 
@@ -178,7 +178,7 @@ Paste the output into `docker/nextseek.env`:
 DJANGO_SECRET_KEY="<paste here>"
 ```
 
-Apply: `docker compose up -d --force-recreate nextseek`. **All existing
+Apply: `docker compose up -d --no-deps --force-recreate nextseek web`. **All existing
 sessions and password-reset links will invalidate**: users will need to log
 in again.
 
@@ -195,7 +195,7 @@ AWS_BEARER_TOKEN_BEDROCK="..."       # AWS Bedrock (Anthropic Claude via AWS)
 FDH_API="..."                        # FairDOMHub API token (NExtSEEK-specific)
 ```
 
-Apply: `docker compose up -d --force-recreate nextseek`
+Apply: `docker compose up -d --no-deps --force-recreate nextseek web`
 
 The chat panel's PROD toggle (admin-only) uses a separate `_PROD_OVERRIDES`
 block in `dmac/local_settings.py`; fill that in only if you want admins to
@@ -277,8 +277,8 @@ migrations, rebuild, and run the §6 checklist.
 |---|---|---|
 | Demo user passwords | SEEK admin UI (web) | (immediate) |
 | MySQL passwords | `docker/db.env` | in-place ALTER USER only (§2a; `reset` without `--keep-config` renders db.env with the defaults) |
-| Neo4j password | root `.env` (first start) + `docker/nextseek.env` | in-place cypher `ALTER`, then recreate `nextseek` (§2b) |
-| Django secret | `docker/nextseek.env` | `docker compose up -d --force-recreate nextseek` |
-| ALLOWED_HOSTS / CSRF | `docker/nextseek.env` | `docker compose up -d --force-recreate nextseek` |
-| LLM API keys | `docker/nextseek.env` | `docker compose up -d --force-recreate nextseek` |
-| PROD ChatConfig overrides | `dmac/local_settings.py` | `docker compose up -d --force-recreate nextseek` |
+| Neo4j password | root `.env` (first start) + `docker/nextseek.env` | in-place cypher `ALTER`, then recreate `nextseek` and `web` (§2b) |
+| Django secret | `docker/nextseek.env` | `docker compose up -d --no-deps --force-recreate nextseek web` |
+| ALLOWED_HOSTS / CSRF | `docker/nextseek.env` | `docker compose up -d --no-deps --force-recreate nextseek web` |
+| LLM API keys | `docker/nextseek.env` | `docker compose up -d --no-deps --force-recreate nextseek web` |
+| PROD ChatConfig overrides | `dmac/local_settings.py` | `docker compose up -d --no-deps --force-recreate nextseek web` |

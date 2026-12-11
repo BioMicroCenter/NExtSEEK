@@ -69,7 +69,7 @@ Install writes three files for you to edit. All are ignored by git:
 | `docker/nextseek.env` | The Django secret key, the Neo4j password and the LLM API keys (chat stays off until you add keys) |
 | `dmac/local_settings.py` | Django settings overlay |
 
-Edit a file, then apply it with `docker compose up -d --no-deps --force-recreate nextseek`.
+Edit a file, then apply it with `docker compose up -d --no-deps --force-recreate nextseek web`.
 
 !!! warning
     Do not use `./startup.sh reset` to re-render config. `reset` deletes the config files and the queue volumes and re-runs install; your data volumes are kept. Without `--keep-config` it also writes the config files back to the demo values, keeping only the host names the site is served on. `reset --drop-data` also deletes the data volumes (MySQL, Neo4j, SEEK files, Solr, CC users) and asks you to type the instance name first.

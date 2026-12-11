@@ -36,7 +36,7 @@ The sidebar on the left holds the main links. Names below are the labels you see
 | Data | Data Entry | Assay Sheet Upload (samples) and Data & Protocol Upload (files and protocols). See [Uploading](uploading.md) |
 | Data | Data Query | Data File Query and Protocol Query, both filterable tables |
 | Data | Projects | The list of project pages. See [Projects and templates](projects-and-templates.md) |
-| Data | Useful Info | Documentation, Templates, Sample Types and Assays |
+| Data | Useful Info | Documentation, Templates, Sample Types, Assays and API (Swagger) |
 | Quick Access | Nessie button | The assistant. See [Nessie, the assistant](nessie.md) |
 | Quick Access | Search by UID | Type a sample UID to open that sample's page |
 | Quick Access | New sample | Goes to Assay Sheet Upload |
