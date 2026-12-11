@@ -50,6 +50,10 @@ CI_PROFILE_CHOICES = ("local", "dev", "prod")
 # A box nobody has configured gets the most restrictive profile, never the least.
 DEFAULT_CI_PROFILE = "prod"
 
+# Present from the moment install loads the SEEK seed until the published demo and user passwords are
+# changed (phase 8), so a run that dies in between is finished by the next one. Gitignored.
+DEMO_LOGINS_PENDING = Path("startup") / ".demo-logins-pending"
+
 # Where the post-rebuild drift check runs (the sync design, CI-4). Restated, like
 # CI_PROFILE_CHOICES and NESSIE_PROFILES, because startup/ never imports ci/.
 # Production is left out on purpose: it runs an older graph without the sync's
@@ -422,7 +426,9 @@ def _install_impl(
 
     # [6/9] Seeds (gated on populated check, or skipped entirely with --no-seed)
     ui.step(6, total, "Importing seed databases")
-    loaded_seek_seed = False
+    # The marker outlives a run that fails between the seed and phase 8: without it the re-run finds
+    # SEEK populated, counts the seed as someone else's, and leaves the published passwords in place.
+    demo_logins_pending = REPO_ROOT / DEMO_LOGINS_PENDING
     if no_seed:
         ui.warn("--no-seed: starting database containers only, no seed import")
         build.start_databases(REPO_ROOT, db_env)
@@ -443,9 +449,10 @@ def _install_impl(
             ui.ok("seek_production already populated; skipping")
         else:
             with ui.spinner("loading seek_production.sql.gz"):
+                # Before the load, so an install that dies anywhere after it still changes the logins next time.
+                demo_logins_pending.touch()
                 seed.load_mysql_dump(REPO_ROOT / "startup" / "seed" / "seek_production.sql.gz", "seek_production", REPO_ROOT, db_env)
             ui.ok("seek_production loaded")
-            loaded_seek_seed = True
         if seed.neo4j_is_populated(values.neo4j_password, REPO_ROOT, compose_env):
             ui.ok("neo4j already populated; skipping")
         else:
@@ -535,13 +542,16 @@ def _install_impl(
     else:
         ui.ok("demo + user present")
     new_logins: dict[str, str] | None = None
-    if loaded_seek_seed and not keep_demo_passwords:
+    if keep_demo_passwords:
+        demo_logins_pending.unlink(missing_ok=True)   # the operator's answer, for later runs too
+    elif demo_logins_pending.exists():
         new_logins = users.set_random_passwords(REPO_ROOT, db_env, compose_env)
         if new_logins is None:
             ui.fail("demo and user still have the published passwords: password rotation failed. "
-                    "Change them in SEEK now, then do not expose this box.")
+                    "Run install again to retry, and do not expose this box until it succeeds.")
             raise typer.Exit(code=1)
         else:
+            demo_logins_pending.unlink(missing_ok=True)
             ui.ok("demo + user given random passwords (shown once, not saved):")
             # Shown here, before any step that can fail: a failed health check
             # later must not leave the changed passwords unseen.

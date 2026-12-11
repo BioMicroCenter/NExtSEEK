@@ -2,10 +2,25 @@
 
 This directory ships scrubbed snapshots of the dev box's databases for fresh installs.
 
-## What the seeds hold (refreshed 2026-10-05)
+## What the seeds hold (rebuilt 2026-12-11)
 
-Taken from fairdata-dev at commit eb26e6ae (MySQL 8.0.46, Neo4j 2026.05.0, graph schema 1.3) with the refresh kit in
-`regenerate/` (its README is the runbook), then only rows deleted and nodes detach-deleted:
+The 2026-12-11 seeds hold the same content as the 2026-10-05 refresh below, brought to the current stack. They were
+taken from a fresh install of the 2026-10-05 seeds, with nothing added to it, and none of dev's data:
+
+- `seek_production` is at SEEK 1.18 (schema `20260623150237`, `tests/test_seed_seek_schema.py`), upgraded from 1.15 by
+  `regenerate/upgrade_seek.sh` from the committed seed alone. SEEK's own upgrade filled its new vocabularies and
+  sample-type policies; the empty "Default Project" it adds was removed.
+- `dmac` carries every Django migration up to `origin/dev` at the time, and `sample_type_connections` as the graph sync
+  derives it.
+- The graph is the output of a full graph sync of that install, so `SampleType.sample_count`, `Attribute.sample_count`
+  and the `GraphMeta` hashes count only what the seed holds.
+- `demo` and `user` keep the published passwords (install replaces them), and carry no login token. The `demo` account
+  holds a placeholder address, not a person's.
+- No runtime state of that install: no graph sync runs or queue, worker heartbeats, sessions or login links.
+
+The 2026-10-05 refresh, which decided what the seeds hold, was taken from fairdata-dev at commit eb26e6ae (MySQL 8.0.46,
+Neo4j 2026.05.0, graph schema 1.3) with the refresh kit in `regenerate/` (its README is the runbook), then only rows
+deleted and nodes detach-deleted:
 
 | | Kept | Removed |
 |---|---|---|
@@ -15,8 +30,7 @@ Taken from fairdata-dev at commit eb26e6ae (MySQL 8.0.46, Neo4j 2026.05.0, graph
 | Runtime state | none | all SEEK sessions, API tokens and queued jobs; all Django sessions; all Nessie chats, query tasks, CC transcripts and turns; the dev box's graph-sync history; SEEK's encrypted settings |
 
 Three things a reader should know: the `dmac` tables are written utf8mb4 (R7, `tests/test_seed_charset.py`) although
-dev's own `dmac` database is latin1; the graph's `SampleType.sample_count`, `Attribute.sample_count` and
-`GraphMeta` hashes still count the removed samples until the installed box's first full graph sync recomputes them;
+dev's own `dmac` database is latin1; SEEK's `activity_logs` still holds dev's page-view history (no IP addresses);
 and the seed carries no graph constraints or indexes (the dump format never has), which graph sync creates.
 
 ## Files

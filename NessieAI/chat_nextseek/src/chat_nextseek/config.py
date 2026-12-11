@@ -763,6 +763,11 @@ class ChatConfig:
                 charset="utf8mb4",
                 collation="utf8mb4_unicode_ci",
                 use_pure=True,
+                # One connection per process, kept for its life, and nothing here commits: without
+                # autocommit its first SELECT opens a transaction that never ends. That pins every later
+                # read to the first one's snapshot, and its metadata lock blocks any ALTER on those SEEK
+                # tables (a SEEK upgrade waits forever).
+                autocommit=True,
             )
             print(f"[CONFIG][DB] Connected to {target} at {host}:{self.MYSQL_PORT} as {self.MYSQL_USER}")
             return conn

@@ -150,7 +150,8 @@ non-empty volume prefix and a distinct Compose project (`_install_impl`), which 
 `startup/steps/config.py`; a token still at the pre-move
 `docker/bedrock-proxy/proxy-secret.env` is read as a fallback and never written), the
 repo-root `.env` (`render_root_env` in `startup/steps/config.py`), `startup/.instance.json`
-(`startup/lib/instance.py:53-60`), and the junit report the CI shim reads back
+(`startup/lib/instance.py:53-60`), `startup/.demo-logins-pending` (from the SEEK seed load until the published `demo`
+and `user` passwords are changed, so a re-run finishes what an interrupted install left), and the junit report the CI shim reads back
 (`startup/ci/runner.py:22-27`).
 
 ## Running and testing

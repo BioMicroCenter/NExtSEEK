@@ -18,6 +18,19 @@ scripts on their own do not.
 
 Both read `dump-source.env` (gitignored; see `dump-source.env.example`). `./startup.sh dump-db` runs both.
 
+## A new SEEK release
+
+Install never migrates the seed, so a change of the `fairdom/seek` tag in `docker-compose.yml` must bring an upgraded
+`seek_production.sql.gz` with it; `startup/tests/test_seed_seek_schema.py` fails until it does. From the committed seed
+alone, in throwaway containers, naming every release in between:
+
+```
+startup/seed/regenerate/upgrade_seek.sh /tmp/seek_production.sql.gz 1.16 1.17 1.18
+```
+
+Read the row-count changes it prints: only tables SEEK's own upgrade fills may differ. A box that already holds data is
+upgraded the same way (SEEK's own upgrade script, in each release's image), with `web` and `nextseek` stopped first.
+
 ## The refresh, step by step (`refresh/`)
 
 Every step but the fetch runs on this machine against throwaway containers named by `SEED_PREFIX` (default

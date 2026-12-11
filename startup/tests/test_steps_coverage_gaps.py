@@ -250,9 +250,10 @@ def test_start_seek_side_waits_for_filestore_before_workers(mock_up: MagicMock, 
     mock_wait.assert_called_once()
 
 
+@patch("startup.steps.build.volumes")
 @patch("startup.steps.build.compose_build")
 @patch("startup.steps.build.compose_up")
-def test_build_and_start_nextseek_builds(mock_up: MagicMock, mock_build: MagicMock) -> None:
+def test_build_and_start_nextseek_builds(mock_up: MagicMock, mock_build: MagicMock, _own: MagicMock) -> None:
     """Default start omits the attribute runtimes.
 
     They carry `profiles: [attributes]`, but naming a service explicitly on a
@@ -265,10 +266,11 @@ def test_build_and_start_nextseek_builds(mock_up: MagicMock, mock_build: MagicMo
     assert mock_up.call_args.kwargs["no_deps"] is True
 
 
+@patch("startup.steps.build.volumes")
 @patch("startup.steps.build.compose_build")
 @patch("startup.steps.build.compose_up")
 def test_build_and_start_nextseek_ignores_compose_profiles(
-    mock_up: MagicMock, mock_build: MagicMock, monkeypatch
+    mock_up: MagicMock, mock_build: MagicMock, _own: MagicMock, monkeypatch
 ) -> None:
     """This used to add three attribute services when the profile was on.
 
