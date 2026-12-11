@@ -417,7 +417,8 @@ exits non-zero rather than blocking on a question nobody can answer.
 | `docker/nextseek.env` / `dmac/local_settings.py` (config only) | no build: `docker compose up -d --no-deps --force-recreate nextseek web` |
 | `NessieAI/docker/bedrock-proxy/**` or its secret env | `./startup.sh rebuild --component bedrock-proxy` |
 | `NessieAI/docker/ns-sidecar/**` | `./startup.sh rebuild --component nextseek-sidecar` |
-| `solr/seek/conf/**` or the `solr` service | recreate the `seek-solr-data` volume, `docker compose up -d --no-deps solr`, then `docker compose exec seek bundle exec rake seek:reindex_all` (`solr/README.md`). Removing the volume needs the operator's approval on every box |
+| `solr/seek/conf/**` | rebuild the search index: follow every step of `solr/README.md` "How a config change takes effect". It removes this instance's Solr volume (the name carries `INSTANCE_PREFIX`), which needs the operator's approval on every box, and SEEK search is incomplete until the reindex ends |
+| The `solr` service in `docker-compose.yml` only | no build: `docker compose up -d --no-deps solr` |
 | More than one first-party image family | run each affected component, or `--component custom-stack` |
 | A Django migration (in the range) | mysqldump gate (§5.3), migration rehearsal (§3.6) → rebuild + recreate (migrate runs at boot) → verify with `showmigrations` |
 
