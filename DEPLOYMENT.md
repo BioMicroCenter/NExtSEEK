@@ -40,7 +40,7 @@ No service is profile-gated: `docker compose ps` shows the whole stack, and
 | `db` | `mysql:8.0` | `127.0.0.1:3306` | default | two schemas: `dmac` (NExtSEEK) + `seek_production` (SEEK) |
 | `neo4j` | `neo4j:${NEO4J_IMAGE_TAG:-2026.05.0}` | `127.0.0.1:7474` / `:7687` | default | sample/assay graph |
 | `seek` / `seek_workers` | `fairdom/seek:1.15.1` | `127.0.0.1:3000` / none | default | upstream SEEK Rails app + delayed-job workers |
-| `solr` | `fairdom/seek-solr:8.11` | none | default | SEEK search index |
+| `solr` | `solr:8.11.4` | none | default | SEEK search index; the core config is mounted from `solr/seek/conf/` (`solr/README.md`). Healthcheck: the `seek` core answers its ping |
 | `bedrock-proxy` | built from `NessieAI/docker/bedrock-proxy/` | none | dmac-cc-net | holds the Bedrock token; model-allowlist auth proxy (container name `dmac-bedrock-proxy`) |
 | `nextseek-sidecar` | built from `NessieAI/docker/ns-sidecar/` | none | dmac-cc-net | NS sidecar for the CC agent (healthchecked) |
 | `cc-agent` | built from `NessieAI/docker/cc-runtime/` → `dmac-assistant:poc` | none | none | **build-target only**: never runs as a service; per-turn agent containers are spawned from this image by `cc-spawner` |
@@ -266,8 +266,8 @@ to bump one: `docker/README.md` "Embedding models".
 Budget these as explicit post-install steps:
 
 - **Solr index.** The `seek-solr-data` volume starts empty; this repo's CLI
-  has no reindex step. If search returns nothing, reindex from the SEEK side
-  (upstream SEEK tooling).
+  has no reindex step. If search returns nothing, run
+  `docker compose exec seek bundle exec rake seek:reindex_all`.
 - **TLS / public exposure.** See NExtSTEPS.md §5.
 - **Backups.** See §11 and NExtSTEPS.md.
 
@@ -417,6 +417,8 @@ exits non-zero rather than blocking on a question nobody can answer.
 | `docker/nextseek.env` / `dmac/local_settings.py` (config only) | no build: `docker compose up -d --no-deps --force-recreate nextseek web` |
 | `NessieAI/docker/bedrock-proxy/**` or its secret env | `./startup.sh rebuild --component bedrock-proxy` |
 | `NessieAI/docker/ns-sidecar/**` | `./startup.sh rebuild --component nextseek-sidecar` |
+| `solr/seek/conf/**` | rebuild the search index: follow every step of `solr/README.md` "How a config change takes effect". It removes this instance's Solr volume (the name carries `INSTANCE_PREFIX`), which needs the operator's approval on every box, and SEEK search is incomplete until the reindex ends |
+| The `solr` service in `docker-compose.yml` only | no build: `docker compose up -d --no-deps solr` |
 | More than one first-party image family | run each affected component, or `--component custom-stack` |
 | A Django migration (in the range) | mysqldump gate (§5.3), migration rehearsal (§3.6) → rebuild + recreate (migrate runs at boot) → verify with `showmigrations` |
 
