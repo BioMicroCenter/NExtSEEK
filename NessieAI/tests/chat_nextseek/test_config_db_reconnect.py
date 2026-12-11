@@ -201,3 +201,19 @@ def test_reporter_logs_the_failure_instead_of_only_replying_with_it(capsys, tmp_
 
     assert result["ok"] is False
     assert "DB connection failed" in capsys.readouterr().out
+
+
+def test_the_process_long_connection_leaves_no_transaction_open(monkeypatch):
+    """It is opened once and nothing commits on it. Without autocommit its first SELECT holds a metadata lock on
+    SEEK's tables for the life of the process (a SEEK upgrade's ALTER waits forever), and every later read sees
+    that first SELECT's snapshot."""
+    import mysql.connector
+
+    captured = {}
+    monkeypatch.setattr(mysql.connector, "connect", lambda **kw: captured.update(kw) or _LiveConn())
+    cfg = ChatConfig.__new__(ChatConfig)
+    cfg.MYSQL_HOST_PROD, cfg.MYSQL_PROD_PASSWORD = "db.invalid", "not-a-secret"
+    cfg.MYSQL_USER, cfg.MYSQL_PORT = "reader", 3306
+
+    assert cfg._connect_db(env="prod") is not None
+    assert captured["autocommit"] is True
