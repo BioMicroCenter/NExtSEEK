@@ -202,7 +202,7 @@ Key facts every operator must internalize:
   tens of GB over repeated rebuilds; see §11).
 - RAM: ≥ 12 GB free. A fresh install uses about 11 GB once running, half of it the `nextseek` worker
   (about seven Django processes); below about 5.5 GB that container restarts in a loop. Do not co-host
-  a second full instance on a small box.
+  a second full instance on a small box. Per-container needs and caps: §2.5.
 - Outbound network for: Docker Hub / GHCR pulls, the S3 filestore seed
   (~215 MB), and (first use only) Hugging Face model downloads (§2.4).
 
@@ -302,6 +302,56 @@ Budget these as explicit post-install steps:
   beside it as `dmac/local_settings.py.new` to diff by hand. `reset` without
   `--keep-config` still starts every file fresh, carrying only the SEEK URL,
   `DJANGO_ALLOWED_HOSTS` and `DJANGO_CSRF_TRUSTED_ORIGINS` across.
+
+### 2.5 Memory: what each container uses
+
+Every long-lived service has a memory cap (`deploy.resources.limits.memory` with an equal `memswap_limit`, so no
+swap past it), set per box in the project-root `.env` (`.env.example`, "Per-container memory caps"). A changed cap
+takes effect when that service is recreated, not on a rebuild. Use is `docker stats` at rest: production on a
+62.29 GiB host after the 2026-12-08 launch, dev on a 31.09 GiB host on 2026-12-11, and a laptop fresh install on
+2026-12-11 (demo seed, no chat turn yet). "none" means no cap: the container can use the whole host.
+
+| Container | Cap variable (compose default) | Production cap / use | Dev cap / use | Laptop cap / use | What drives its memory, and the knobs tied to it |
+|---|---|---|---|---|---|
+| `nextseek` (app worker) | `NEXTSEEK_WORKER_MEMORY` (8G) | 8G / 5.57 GiB | 8G / 5.90 GiB | 6.5G / 5.57 GiB | About seven Django processes of 750-780 MB each, all started at once by `docker/scripts/entrypoint.sh` (worker mode): the Celery workers and beat, the attribute, assay-registration and share loops, and `graph_sync`. Flat with traffic |
+| `web` (gunicorn, runs each chat turn) | `NEXTSEEK_MEMORY` (8G) | 8G / 2.36 GiB | 6G / 2.40 GiB | 1.5G / 0.62 GiB | gunicorn workers; one broad search once grew a worker to 6-11 GB before the cap. During a rebuild two `web` containers run for a few minutes, each under its own cap |
+| `seek` (SEEK, puma) | `SEEK_MEMORY` (4G) | 21G / 12.83 GiB | 12G / 2.24 GiB | 4G / 0.56 GiB | `SEEK_PUMA_WORKERS` (4) workers that grow with every request and never give memory back; the recycler kills one past `SEEK_WORKER_MAX_MB` (2500). Keep workers x `SEEK_WORKER_MAX_MB` + ~0.5G under the cap. Laptop runs `SEEK_PUMA_WORKERS=1` |
+| `seek_workers` (SEEK delayed_job) | `SEEK_WORKERS_MEMORY` (6G) | 6G / 2.30 GiB | 6G / 2.87 GiB | 2.5G / 1.13 GiB | Eight delayed_job Rails workers, same heap growth as `seek` |
+| `seek-mysql` | `SEEK_DB_MEMORY` (6G) | 6G / 0.95 GiB | 6G / 0.80 GiB | 1.125G / 0.62 GiB | InnoDB buffer pool and per-connection buffers, unbounded without the cap |
+| `neo4j` | `NEO4J_MEMORY` (6G) | 12G / 5.95 GiB | 12G / 7.91 GiB | 2.25G / 1.97 GiB | JVM heap `NEO4J_HEAP` (2g) plus page cache `NEO4J_PAGECACHE` (2g) plus off-heap; the cap must sit above heap + page cache. Laptop: heap 1g, page cache 512m |
+| `solr` | `SOLR_MEMORY` (2G) | 2G / 0.73 GiB | 1.5G / 0.75 GiB | 1.25G / 0.34 GiB | JVM heap fixed in compose by `SOLR_JAVA_MEM` (`-Xms512m -Xmx1024m`), not a `.env` knob |
+| `nextseek-sidecar` | `SIDECAR_MEMORY` (1G) | 3.5G / 33 MiB | 2.5G / 54 MiB | 672M / 58 MiB | Idle between NS calls |
+| `cc-spawner` | `SPAWNER_MEMORY` (512M) | 512M / 31 MiB | 512M / 41 MiB | 128M / 30 MiB | Starts the per-turn agent containers; small |
+| `bedrock-proxy` | none | none / 53 MiB | none / 22 MiB | none / 45 MiB | Forwards model calls |
+| `nextseek_nginx` | none | none / 5 MiB | none / 4 MiB | none / 1 MiB | Front door |
+| Container-CC agent (one per chat turn) | `NEXTSEEK_CC_MEM_LIMIT` (4g) | 4g each | 4g each | 768m each | One container per Container-CC turn while it runs, each up to this limit; set with `NEXTSEEK_CC_NANO_CPUS` and `NEXTSEEK_CC_PIDS_LIMIT` |
+| `laya-router` (profile `laya`, off by default) | `LAYA_MEMORY` (3500M) | not running | not running | not running | The fine-tuned router model; `LAYA_CPUS` (4) |
+
+Totals at rest: production 30.9 GiB in use under caps that sum to 67G; dev 23.0 GiB under 54.5G; the laptop
+10.7 GiB.
+
+**What needs the most memory, and why**
+
+1. `nextseek`, the app worker: about 5.5 GB as soon as it starts, whatever the traffic, because it runs about seven
+   Django processes of ~780 MB each.
+2. `neo4j`: heap plus page cache plus off-heap; 5.95 GiB on production and 7.91 GiB on dev under 12G caps.
+3. `seek`: the puma workers grow with traffic up to `SEEK_WORKER_MAX_MB` each, so production's use (12.83 GiB under
+   21G) is the largest of any container, while a quiet box holds well under 1 GiB.
+4. `web` and `seek_workers`: 2.3-2.9 GiB each at rest on production and dev.
+
+**Sizing rules**
+
+- Floors below which a container restarts in a loop: `nextseek` needs about 5.5 GB (on the laptop it was killed and
+  restarted every ~25 s under caps of 1.5, 2.5 and 5 GB and ran with 0 restarts at 6.5 GB, peak 5.4 GB);
+  `seek_workers` was killed at 1.1 GB and ran at 2.5 GB; `solr` needs a cap well above its fixed 1 GB heap (the
+  laptop runs 1.25G); `neo4j` needs a cap above `NEO4J_HEAP` + `NEO4J_PAGECACHE`.
+- Caps bound one runaway each, not the sum, and may add up past the host: production's sum to 67G on a 62.29 GiB
+  host and dev's to 54.5G on 31.09 GiB. Size the host for what the containers use at peak, not the sum of caps, and
+  keep headroom for the next row.
+- Each Container-CC chat turn adds one agent container up to `NEXTSEEK_CC_MEM_LIMIT` (4g by default) for as long as
+  the turn runs, so N concurrent turns can add N x that on top of the table.
+- A host that must fit lowers `NEXTSEEK_MEMORY`, `SEEK_MEMORY` with `SEEK_PUMA_WORKERS`, and `NEO4J_MEMORY` with
+  its heap and page cache, never `NEXTSEEK_WORKER_MEMORY` below its floor. A fresh install wants 12 GB free (§2.1).
 
 ---
 
