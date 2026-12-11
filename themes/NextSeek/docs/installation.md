@@ -35,13 +35,14 @@ If port 8000 is busy, the installer picks the next free port and tells you which
 
 | Service | What it is | Port |
 |---|---|---|
-| `nextseek` | The Django app, with its background workers | behind nginx |
+| `web` | The Django app's web server | behind nginx |
+| `nextseek` | The app's background workers (uploads, graph sync, periodic jobs); no web server | none |
 | `nextseek_nginx` | Static files and reverse proxy | 8000 |
 | `db` | MySQL 8.0 with two schemas: `dmac` (NExtSEEK) and `seek_production` (SEEK) | 3306 |
 | `neo4j` | The sample graph | 7474 and 7687 |
 | `seek` and `seek_workers` | The companion FAIRDOM-SEEK app and its workers | 3000 |
 | `solr` | SEEK's search index | none |
-| `bedrock-proxy`, `nextseek-sidecar`, `cc-agent` | Services behind the Nessie assistant (see [Nessie](nessie.md)) | none |
+| `bedrock-proxy`, `nextseek-sidecar`, `cc-spawner`, `cc-agent` | Services behind the Nessie assistant (see [Nessie](nessie.md)); `cc-agent` is an image that each chat turn starts, not a running service | none |
 
 ## What install does
 

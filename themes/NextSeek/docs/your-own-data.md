@@ -32,7 +32,8 @@ All of these steps need an administrator account.
 1. In SEEK, the companion site that runs beside NExtSEEK, create a sample type whose title is the code, and give it the attributes your samples carry. Follow the house rules for required attributes on the [Sample types](sample-types.md#required-and-optional-attributes) page: a UID, a Scientist, and for data types a Parent and the data file fields.
 2. Open [Definitions](/seek/admin/definitions/), tab **Needs attention**. The new code is listed under the SEEK sample types with no definition. Click **Create**.
 3. On the **Sample types** tab, pick the type and fill in its name, description, tags, **When to use** and **Similar to**, then sort its fields into the required, standard and possible tiers.
-4. To add a field later, use the **Attributes** tab. SEEK itself does not allow this.
+4. On the **Clades** tab, assign the type to its clade. See [Sample types](sample-types.md#the-four-clades).
+5. To add a field later, use the **Attributes** tab. SEEK itself does not allow this.
 
 ### A new assay
 
@@ -42,7 +43,7 @@ All of these steps need an administrator account.
 
 ### What the sync fills in
 
-You write the words. The sync fills in the rest of each row from SEEK and from the data: the SEEK id, the clade, the three metadata lists, the parent and child lists, and the internal assay id. It does this only when `docker/nextseek.env` holds this line, which install does not set:
+You write the words and choose each field's tier. The sync keeps the rest of each row current from SEEK, the Clades tab and the data: the SEEK id, the clade, which fields are in the three metadata lists (a field new in SEEK joins the possible tier, a field SEEK requires joins the required tier), the parent and child lists, and the internal assay id. It does this only when `docker/nextseek.env` holds this line, which install does not set:
 
 ```bash
 NEXTSEEK_GRAPH_SYNC_CONTEXT=write
@@ -79,7 +80,7 @@ The columns of the two definition files:
 |---|---|---|
 | Key | `sample_type` | `assay_name` |
 | Written by people | `name`, `description`, `Tags`, `repository_attributes`, `sampletype_file_link`, `when_to_use`, `similar_types` | `Description`, `Tags`, `Alternative_Assay_Names`, `Required_Parent_Sample_Types`, `Optional_Parent_Sample_Types`, `Children_Sample_Types`, `Critical_Attributes`, `AssociatedRepository`, `AssaySheet_Link`, `Protocols_UIDs`, `Protocols_Phrases`, `when_to_use`, `similar_types` |
-| Filled by the sync | `sampletype_id`, `clade`, `required_metadata`, `standard_metadata`, `possible_metadata_fields`, `parent_sampletypes`, `child_sampletypes`, `associated_assay_parents`, `associated_assay_children` | `internal_assay_id` |
+| Kept by the sync, from SEEK, the Clades tab and the data | `sampletype_id`, `clade`, `required_metadata`, `standard_metadata`, `possible_metadata_fields`, `parent_sampletypes`, `child_sampletypes`, `associated_assay_parents`, `associated_assay_children` | `internal_assay_id` |
 
 `when_to_use` is plain text ("Use this when ...; use X instead when ..."). `similar_types` is a list of `{"code", "differs"}` pairs: sample type codes in `sample_types.json`, assay names in `assays.json`. Lists such as `Tags` and the metadata fields are comma-separated text. A `null` is an empty cell.
 
@@ -96,13 +97,15 @@ python3 scripts/context_gen.py --emit exports --table all
 !!! warning
     Do not write these two files back over a database by hand. `scripts/context_gen.py --emit update` refuses them unless you pass `--snapshot-copy`, and with it the script deletes every row the file does not name, including definitions made on the site.
 
+`projects.json` and `assay_mappings.json` work the other way round: the file is the source. You edit the file, `scripts/context_gen.py --emit update` turns it into re-runnable SQL, and an administrator applies that SQL to the `dmac` database after a backup.
+
 `context/README.md` and `scripts/README.md` (group C) are the full reference for the generator, the hand-owned files and the review rules.
 
 ## 4. How Nessie picks them up
 
 Nessie reads the definitions in two places.
 
-* **The app.** It rewrites its copies of the catalog from your site's database once per UTC day, when a process loads its settings and finds no refresh from that day. A definition saved on the Definitions page reaches these copies with the next daily refresh. Nothing needs a rebuild.
+* **The app.** It rewrites its copies of the catalog from your site's database when it starts, at most once per UTC day per container. A new container always refreshes, because the marker that records the day's refresh lives inside the container. A running app keeps what it read at its start, so a definition saved on the Definitions page reaches these copies when `web` and `nextseek` are next recreated (a rebuild does this) or start on a later UTC day.
 * **Nessie's Claude Code container (`cc-agent`).** Its image copies some context files out of the checkout when it is built and never refreshes them: of the generated catalog files, `min_sampletypes_db.json` and `projects_db.json`, plus `capabilities.md` (the full list is `CANONICAL_CONTEXT_FILES` in `startup/lib/layout.py`). After you commit new exports, rebuild both images:
 
 ```bash
@@ -114,9 +117,9 @@ If you skip the second rebuild, the stack health check `cc-agent context` fails 
 
 ## 5. A worked example: PCR reads and PCR values
 
-The reference catalog splits PCR work into a run and an analysis. The run, assay `Polymerase Chain Reaction (PCR)`, takes `RNA` or `DNA` and makes `D.PCR` data files. The analysis, assay `PCR Analysis`, takes `D.PCR` and makes `A.PCR` values. Here are the rows as `context/sample_types.json` and `context/assays.json` hold them.
+The reference catalog splits PCR work into a run and an analysis. The run, assay `Polymerase Chain Reaction (PCR)`, takes `RNA` or `DNA` and makes `D.PCR` data files. The analysis, assay `PCR Analysis`, takes `D.PCR` and makes `A.PCR` values. Here are the rows as `context/sample_types.json` and `context/assays.json` hold them, trimmed to the columns this page discusses.
 
-`A.PCR`, the new analysis type, as written on the Definitions page:
+`A.PCR`, the analysis type:
 
 ```json
 {
@@ -156,7 +159,7 @@ The reference catalog splits PCR work into a run and an analysis. The run, assay
 
 Both rows also carry a `description` (`Description` for the assay), left out here for length.
 
-Every column the sync fills is still `null` in these two rows: the sync writes them only on a site where SEEK has a sample type titled `A.PCR`, an internal assay named `PCR Analysis` exists, and the sync is switched on. Compare `D.PCR`, which has all of that:
+Every column the sync keeps is `null` in these two rows. The sync writes them only on a site where SEEK has a sample type titled `A.PCR`, an internal assay named `PCR Analysis` exists, and the sync is switched on. `D.PCR`, the type the run makes, has those columns filled:
 
 ```json
 {
@@ -179,9 +182,9 @@ To add the analysis on your own site, end to end:
 1. In SEEK, create a sample type titled `A.PCR` with a UID, a Scientist, a Parent and the data file fields.
 2. On [Definitions](/seek/admin/definitions/), **Needs attention**, click **Create** beside `A.PCR`. On **Sample types**, paste its name, description, tags and **When to use** from the row above, and write **Similar to** one line per type, as in the box below this list.
 3. On **Assay map**, add the internal assay `PCR Analysis`. On **Needs attention**, click **Create** beside it. On **Assays**, set its parents to `D.PCR` and its children to `A.PCR`, and paste its text.
-4. With `NEXTSEEK_GRAPH_SYNC_CONTEXT=write`, the sync fills in `sampletype_id`, `clade`, the metadata lists and `internal_assay_id`, as it did for `D.PCR`.
+4. On **Clades**, put `A.PCR` in the Analyzed clade. With `NEXTSEEK_GRAPH_SYNC_CONTEXT=write`, the sync then fills in `sampletype_id`, `clade`, the metadata lists and `internal_assay_id`, the way the `D.PCR` row above has them.
 5. Save the export, run `--emit snapshot` and `--emit exports`, and commit the changed files.
-6. Run `./startup.sh rebuild` and `./startup.sh rebuild --component cc-agent`. Nessie's app copies follow on their own by the next UTC day.
+6. Run `./startup.sh rebuild` and `./startup.sh rebuild --component cc-agent`. The first one recreates `web` and `nextseek`, so the app's copies refresh too.
 
 The **Similar to** box for `A.PCR` in step 2:
 
