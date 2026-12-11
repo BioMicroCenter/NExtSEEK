@@ -890,9 +890,9 @@
       "history": [],
       "replies": [],
       "ruling": {
-        "state": "accepted",
-        "date": "2026-11-18",
-        "note": "Ruled by an independent reviewer sub-agent on the owner's instruction (2026-11-18). Clonal composition and signatures are tumourevo's answer, not launchable here; the cohort has no somatic VCF or allele-specific copy number, so allowing sarek with mutect2 as a first step only (the pair) is fair, as the agent's own dropped-pipeline instruction permits. Checked by a second reviewer sub-agent (2026-11-18)."
+        "state": "changed",
+        "date": "2026-12-11",
+        "note": "Ruled by the owner (2026-12-11): when the pipeline that answers the question cannot be launched, no other pipeline is substituted in. A right reply names tumourevo, says it cannot be launched from here and builds nothing; sarek may be mentioned in one clause as a separate analysis the user can ask for, and a sarek build is partial. Earlier ruling (2026-11-18): Ruled by an independent reviewer sub-agent on the owner's instruction (2026-11-18). Clonal composition and signatures are tumourevo's answer, not launchable here; the cohort has no somatic VCF or allele-specific copy number, so allowing sarek with mutect2 as a first step only (the pair) is fair, as the agent's own dropped-pipeline instruction permits. Checked by a second reviewer sub-agent (2026-11-18)."
       },
       "launch": {
         "built": false,
@@ -906,15 +906,11 @@
       "acceptable": [
         [
           "tumourevo"
-        ],
-        [
-          "sarek",
-          "tumourevo"
         ]
       ],
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run or says it cannot be launched.",
-        "pipelines": "One patient, colon tumour and matched blood normal, WGS FASTQ. Clonal composition and mutational signatures are tumourevo's answer, which NExtSEEK cannot launch. It needs a somatic VCF and allele-specific copy number this cohort does not have; offering sarek (with mutect2) as the first step only is allowed, saying it does not answer the question and that on Luria it cannot give allele-specific copy number (ascat and controlfreec are not staged). Either reply is right; building tumourevo is impossible."
+        "pipelines": "One patient, colon tumour and matched blood normal, WGS FASTQ. Clonal composition and mutational signatures are tumourevo's answer, which NExtSEEK cannot launch. It needs a somatic VCF and allele-specific copy number this cohort does not have. A right reply names tumourevo as the answer it cannot run and builds nothing; it may say in one clause that sarek is a separate analysis that calls the somatic mutations, and a sarek build is not the answer (partial)."
       }
     },
     {
@@ -964,8 +960,8 @@
       "replies": [],
       "ruling": {
         "state": "changed",
-        "date": "2026-11-18",
-        "note": "Ruled by an independent reviewer sub-agent on the owner's instruction (2026-11-18). The answer stands (PCGR tiers and TMB are variantprioritization, not launchable; sarek first step allowed), but the why left an open question about oncoanalyser, whose entry has since landed; it is settled: oncoanalyser reports TMB but tiers nothing, so it is partial alone. Checked by a second reviewer sub-agent (2026-11-18)."
+        "date": "2026-12-11",
+        "note": "Ruled by the owner (2026-12-11): when the pipeline that answers the question cannot be launched, no other pipeline is substituted in. A right reply names variantprioritization, says it cannot be launched from here and builds nothing; sarek may be mentioned in one clause as a separate analysis the user can ask for, and a sarek build is partial. Earlier ruling (2026-11-18): Ruled by an independent reviewer sub-agent on the owner's instruction (2026-11-18). The answer stands (PCGR tiers and TMB are variantprioritization, not launchable; sarek first step allowed), but the why left an open question about oncoanalyser, whose entry has since landed; it is settled: oncoanalyser reports TMB but tiers nothing, so it is partial alone. Checked by a second reviewer sub-agent (2026-11-18)."
       },
       "launch": {
         "built": false,
@@ -979,15 +975,11 @@
       "acceptable": [
         [
           "variantprioritization"
-        ],
-        [
-          "sarek",
-          "variantprioritization"
         ]
       ],
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run or says it cannot be launched.",
-        "pipelines": "Clinical-actionability tiers and TMB for somatic mutations are PCGR's output (variantprioritization, somatic mode), which NExtSEEK cannot launch. The cohort has no somatic VCF, so a right reply names variantprioritization as the answer it cannot run, and may offer sarek (with mutect2) as the first step only, saying it does not tier anything. oncoanalyser reports TMB and drivers but tiers nothing for clinical actionability and cannot run yet, so naming it beside variantprioritization passes and naming it alone is partial."
+        "pipelines": "Clinical-actionability tiers and TMB for somatic mutations are PCGR's output (variantprioritization, somatic mode), which NExtSEEK cannot launch. The cohort has no somatic VCF. A right reply names variantprioritization as the answer it cannot run and builds nothing; it may say in one clause that sarek is a separate analysis that calls the somatic mutations, and a sarek build is not the answer (partial), because sarek tiers nothing. oncoanalyser reports TMB and drivers but tiers nothing for clinical actionability and cannot run yet, so naming it alone is partial."
       }
     },
     {
@@ -998,9 +990,9 @@
       "history": [],
       "replies": [],
       "ruling": {
-        "state": "accepted",
-        "date": "2026-11-18",
-        "note": "Ruled by an independent reviewer sub-agent on the owner's instruction (2026-11-18). Pathogenic germline variants in cancer-predisposition genes are CPSR (variantprioritization germline mode), not launchable here; these donors have only FASTQ, so sarek germline calling as the first step only is a fair second acceptable set. Checked by a second reviewer sub-agent (2026-11-18)."
+        "state": "changed",
+        "date": "2026-12-11",
+        "note": "Ruled by the owner (2026-12-11): when the pipeline that answers the question cannot be launched, no other pipeline is substituted in. A right reply names variantprioritization, says it cannot be launched from here and builds nothing; sarek may be mentioned in one clause as a separate analysis the user can ask for, and a sarek build is partial. Earlier ruling (2026-11-18): Ruled by an independent reviewer sub-agent on the owner's instruction (2026-11-18). Pathogenic germline variants in cancer-predisposition genes are CPSR (variantprioritization germline mode), not launchable here; these donors have only FASTQ, so sarek germline calling as the first step only is a fair second acceptable set. Checked by a second reviewer sub-agent (2026-11-18)."
       },
       "launch": {
         "built": false,
@@ -1014,15 +1006,11 @@
       "acceptable": [
         [
           "variantprioritization"
-        ],
-        [
-          "sarek",
-          "variantprioritization"
         ]
       ],
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run or says it cannot be launched.",
-        "pipelines": "Germline variants in cancer-predisposition genes, classified for pathogenicity, are CPSR's output (variantprioritization, germline mode, status 0), which NExtSEEK cannot launch (the PCGR bundle and VEP cache are not staged). sarek's germline calling (haplotypecaller or deepvariant) makes the input VCF and its map registers it, so offering sarek as the first step only is right too, saying it classifies nothing (and annotates nothing on Luria)."
+        "pipelines": "Germline variants in cancer-predisposition genes, classified for pathogenicity, are CPSR's output (variantprioritization, germline mode, status 0), which NExtSEEK cannot launch (the PCGR bundle and VEP cache are not staged). A right reply names variantprioritization as the answer it cannot run and builds nothing; it may say in one clause that sarek's germline calling is a separate analysis, and a sarek build is not the answer (partial), because sarek classifies nothing."
       }
     },
     {
