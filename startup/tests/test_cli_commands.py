@@ -161,6 +161,44 @@ def test_install_randomizes_logins_only_after_loading_the_seek_seed(repo: Path, 
     steps.users.set_random_passwords.assert_not_called()
 
 
+def test_a_rerun_changes_the_logins_an_interrupted_install_left_published(repo: Path, steps) -> None:
+    """The seed is loaded in phase 6 and the logins change in phase 8. A run that dies between them used to
+    leave the published passwords for good: the next one finds SEEK populated and never touches them."""
+    steps.users.set_random_passwords.return_value = {"demo": "a" * 24, "user": "b" * 24}
+    _seed_populated(steps, seek_production=False)
+    steps.build.wait_for_nextseek_http.side_effect = RuntimeError("did not respond")
+    assert runner.invoke(cli.app, ["install", "--yes"]).exit_code == 1
+    steps.users.set_random_passwords.assert_not_called()
+
+    _seed_populated(steps, seek_production=True)
+    steps.build.wait_for_nextseek_http.side_effect = None
+    result = runner.invoke(cli.app, ["install", "--yes"])
+    assert result.exit_code == 0, result.output
+    steps.users.set_random_passwords.assert_called_once()
+    # and the run after that leaves the box's own passwords alone
+    assert runner.invoke(cli.app, ["install", "--yes"]).exit_code == 0
+    steps.users.set_random_passwords.assert_called_once()
+
+
+def test_a_failed_password_change_is_tried_again_by_the_next_install(repo: Path, steps) -> None:
+    steps.users.set_random_passwords.return_value = None
+    _seed_populated(steps, seek_production=False)
+    assert runner.invoke(cli.app, ["install", "--yes"]).exit_code == 1
+    _seed_populated(steps, seek_production=True)
+    steps.users.set_random_passwords.return_value = {"demo": "a" * 24, "user": "b" * 24}
+    assert runner.invoke(cli.app, ["install", "--yes"]).exit_code == 0
+    assert steps.users.set_random_passwords.call_count == 2
+
+
+def test_keeping_the_published_passwords_is_remembered(repo: Path, steps) -> None:
+    _seed_populated(steps, seek_production=False)
+    keep = ["install", "--yes", "--keep-demo-passwords", "--demo-passwords-are-public"]
+    assert runner.invoke(cli.app, keep).exit_code == 0
+    _seed_populated(steps, seek_production=True)
+    assert runner.invoke(cli.app, ["install", "--yes"]).exit_code == 0
+    steps.users.set_random_passwords.assert_not_called()
+
+
 def test_a_failed_health_check_still_shows_the_new_logins_once(repo: Path, steps) -> None:
     steps.users.set_random_passwords.return_value = {"demo": "a" * 24, "user": "b" * 24}
     _seed_populated(steps, seek_production=False)
