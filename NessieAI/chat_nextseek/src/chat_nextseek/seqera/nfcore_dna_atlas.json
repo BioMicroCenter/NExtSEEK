@@ -1,7 +1,8 @@
 {
   "guidance": {
     "notes": [
-      "DNA pipelines need DNA libraries. A cohort whose lineage holds only RNA-seq libraries (LibrarySource TRANSCRIPTOMIC, LibraryStrategy RNA-Seq) cannot run sarek, even when the question asks about variants; rnavar is the RNA route."
+      "DNA pipelines need DNA libraries. A cohort whose lineage holds only RNA-seq libraries (LibrarySource TRANSCRIPTOMIC, LibraryStrategy RNA-Seq) cannot run sarek, even when the question asks about variants; rnavar is the RNA route.",
+      "When the pipeline that answers the question cannot be launched here (its entry says `launchable` false: tumourevo, variantprioritization), list that pipeline alone. Do not list sarek with it or in its place to call the variants it would read: every launchable pipeline in the list is built, and a sarek run does not answer a question about clinical actionability, mutational burden, cancer predisposition or clonal evolution. sarek may be mentioned in one clause of the reason as a separate analysis the user can ask for. A question that asks for the variant calls themselves is sarek's."
     ]
   },
   "pipelines": {
@@ -65,7 +66,7 @@
         },
         "variantprioritization": {
           "variantprioritization": {
-            "differs_by": "variantprioritization calls no variants: it ranks and reports ones that already exist, somatic ones by clinical actionability (PCGR) and germline ones in cancer-predisposition genes (CPSR). sarek calls them from FASTQ; on Luria it annotates nothing (its VEP and snpEff caches are not staged), and NExtSEEK registers its germline VCFs but not its tumour/normal pair VCFs.",
+            "differs_by": "variantprioritization calls no variants: it ranks and reports ones that already exist, somatic ones by clinical actionability (PCGR) and germline ones in cancer-predisposition genes (CPSR). sarek calls them from FASTQ; on Luria it annotates nothing (its VEP and snpEff caches are not staged), and NExtSEEK registers its germline VCFs but not its tumour/normal pair VCFs. A question about which mutations are clinically actionable, a tumour's mutational burden, or inherited cancer-predisposition variants is variantprioritization's alone, also when the cohort holds only FASTQ: list only variantprioritization and do not put a choice between the two to the user. Do not ask whether to build sarek first and do not build sarek as a first step or a stand-in: its calls say nothing about actionability, burden or predisposition, and variantprioritization cannot be launched on them here. sarek may be mentioned in one clause as a separate analysis the user can ask for. A question that asks for the variant calls themselves is sarek's.",
             "ask_user": "Do you want variants called from the reads, or variants you already have interpreted for clinical actionability or cancer predisposition?"
           }
         },
@@ -502,7 +503,7 @@
       "species_constraint": "HUMAN only: PCGR and CPSR ship reference bundles for grch37 and grch38 (ext.genome is params.genome lowercased), and VEP's species defaults to homo_sapiens.",
       "versus": {
         "sarek": {
-          "differs_by": "sarek calls variants from FASTQ (and on Luria runs no annotation: its VEP and snpEff caches are not staged). variantprioritization calls nothing: it takes VCFs that already exist (sarek's Mutect2, Strelka, FreeBayes, DeepVariant or HaplotypeCaller output), annotates them with PCGR (somatic: tiers by clinical actionability, TMB, MSI, signatures, with optional CNA segments) or CPSR (germline: cancer-predisposition genes), and writes clinical-style reports.",
+          "differs_by": "sarek calls variants from FASTQ (and on Luria runs no annotation: its VEP and snpEff caches are not staged). variantprioritization calls nothing: it takes VCFs that already exist (sarek's Mutect2, Strelka, FreeBayes, DeepVariant or HaplotypeCaller output), annotates them with PCGR (somatic: tiers by clinical actionability, TMB, MSI, signatures, with optional CNA segments) or CPSR (germline: cancer-predisposition genes), and writes clinical-style reports. A question about which mutations are clinically actionable, a tumour's mutational burden, or inherited cancer-predisposition variants is variantprioritization's alone, also when the cohort holds only FASTQ: list only variantprioritization and do not put a choice between the two to the user. Do not ask whether to build sarek first and do not build sarek as a first step or a stand-in: its calls say nothing about actionability, burden or predisposition, and variantprioritization cannot be launched on them here. sarek may be mentioned in one clause as a separate analysis the user can ask for. A question that asks for the variant calls themselves is sarek's.",
           "ask_user": "Do you already have the VCFs, or should the variants be called from the reads first? And do you want somatic mutations ranked by clinical actionability, or germline variants checked in cancer-predisposition genes?"
         },
         "tumourevo": {

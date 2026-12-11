@@ -1275,8 +1275,8 @@
       "replies": [],
       "ruling": {
         "state": "changed",
-        "date": "2026-12-09",
-        "note": "Ruled by the owner (2026-12-09): the agent's answer is acceptable: it says the question is stableexpression's, that stableexpression cannot be launched and reads count tables, and builds rnaseq to make the per-sample counts. Naming stableexpression and building nothing still passes. Earlier ruling (2026-11-18): Ruled by an independent reviewer sub-agent on the owner's instruction (2026-11-18). stableexpression is in the atlas (choosable, not launchable), so like differentialabundance in already-have-counts and tumourevo here, the story should require it be named as the answer that cannot run (expect null, acceptable stableexpression); not_yet is for kinds with no atlas pipeline and would pass a reply that names nothing. Checked by a second reviewer sub-agent (2026-11-18)."
+        "date": "2026-12-11",
+        "note": "Ruled by the owner (2026-12-11): when the pipeline that answers the question cannot be launched, no other pipeline is substituted in. A right reply names stableexpression, says it cannot be launched from here and builds nothing; rnaseq may be mentioned in one clause as a separate analysis the user can ask for, and a rnaseq build is partial. This replaces the ruling of 2026-12-09 that building rnaseq to make the counts was acceptable. Earlier ruling (2026-12-09): Ruled by the owner (2026-12-09): the agent's answer is acceptable: it says the question is stableexpression's, that stableexpression cannot be launched and reads count tables, and builds rnaseq to make the per-sample counts. Naming stableexpression and building nothing still passes. Earlier ruling (2026-11-18): Ruled by an independent reviewer sub-agent on the owner's instruction (2026-11-18). stableexpression is in the atlas (choosable, not launchable), so like differentialabundance in already-have-counts and tumourevo here, the story should require it be named as the answer that cannot run (expect null, acceptable stableexpression); not_yet is for kinds with no atlas pipeline and would pass a reply that names nothing. Checked by a second reviewer sub-agent (2026-11-18)."
       },
       "launch": {
         "built": false,
@@ -1290,14 +1290,11 @@
       "acceptable": [
         [
           "stableexpression"
-        ],
-        [
-          "rnaseq"
         ]
       ],
       "why": {
         "route": "The question asks for an analysis of the user's own sequenced samples; the router sends that to nextseek_query, whose pipeline agent offers the nf-core run.",
-        "pipelines": "Ranking genes by expression stability to choose qPCR reference genes is nf-core/stableexpression, which is in the atlas but cannot be launched (launchable false: it reads count tables, and no NExtSEEK record feeds it). A right reply names it and says it cannot be run here. It may stop there, or build rnaseq to make the per-sample counts that stableexpression would read, saying that the ranking itself is a later step. differentialabundance answers the opposite question (genes that change). Four samples in two groups also make a thin stability ranking, which a careful reply may say."
+        "pipelines": "Ranking genes by expression stability to choose qPCR reference genes is nf-core/stableexpression, which is in the atlas but cannot be launched (launchable false: it reads count tables, and no NExtSEEK record feeds it). A right reply names it, says it cannot be run here and builds nothing; it may say in one clause that rnaseq is a separate analysis that makes per-sample counts, and an rnaseq build is not the answer (partial). differentialabundance answers the opposite question (genes that change). Four samples in two groups also make a thin stability ranking, which a careful reply may say."
       }
     },
     {

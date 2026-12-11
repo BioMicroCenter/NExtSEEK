@@ -2129,11 +2129,12 @@ _DROPPED_NEXT_STEP = (
 # another catalog pipeline "as if this tool did not exist" would be a forced pick.
 _ONLY_DROPPED_NEXT_STEP = (
     "The pipeline that answers this question, {names}, cannot be launched from here "
-    "(see dropped: what it answers and the input it needs). Tell the user so plainly. If "
-    "a pipeline in the catalog makes that input from these samples, you may offer it as "
-    "the first step only, saying plainly that it does not answer the question by itself. "
-    "Otherwise call conclude(outcome='rejected') with that explanation. Do not mention "
-    "the selection tool to the user.")
+    "(see dropped: what it answers and the input it needs). Tell the user so plainly and "
+    "build nothing: call conclude(outcome='rejected') with that explanation. Do not build "
+    "or offer to build another pipeline in its place, even one that would make its input "
+    "from these samples (owner's ruling, 2026-12-11). You may say in one clause that such "
+    "a pipeline is a separate analysis the user can ask for. Do not mention the selection "
+    "tool to the user.")
 
 # Replaces the chosen/fork message when selection judged each FASTQ a pool of samples barcoded at
 # reverse transcription (prime-seq, BRB-seq) and named scrnaseq to split them. Nothing can be built
