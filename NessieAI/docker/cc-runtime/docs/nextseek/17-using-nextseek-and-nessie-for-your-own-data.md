@@ -99,7 +99,7 @@ python3 scripts/context_gen.py --emit exports --table all
 
 `projects.json` and `assay_mappings.json` work the other way round: the file is the source. You edit the file, `scripts/context_gen.py --emit update` turns it into re-runnable SQL, and an administrator applies that SQL to the `dmac` database after a backup.
 
-`context/README.md` and `scripts/README.md` (group C) are the full reference for the generator, the hand-owned files and the review rules.
+`context/README.md` and `scripts/README.md` are the full reference for the generator, the hand-owned files and the review rules.
 
 ## 4. How Nessie picks them up
 
