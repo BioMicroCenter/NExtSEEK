@@ -205,7 +205,7 @@ def preflight(tmp_path, capsys, text, **brief_over):
 
 
 def test_preflight_script_renders_clean_for_both_boxes(tmp_path, capsys):
-    for inst, needle in (("dev", "labs_source"), ("prod", "compose_config")):
+    for inst, needle in (("dev", "labs_source"), ("dev2", "labs_source"), ("prod", "compose_config")):
         code, out, d = make_brief(tmp_path / inst, capsys, instance=inst)
         assert code == 0
         code, out = run(["preflight-script", "--brief", str(d / "brief.json")], capsys)
@@ -1325,7 +1325,7 @@ def test_the_checks_parser_reads_the_road():
 
 
 # --------------------------------------------------------------------------- laya_mode (JevLevROUTING)
-@pytest.mark.parametrize("inst", ["dev", "prod"])
+@pytest.mark.parametrize("inst", ["dev", "dev2", "prod"])
 def test_the_laya_mode_kv_is_in_the_preflight_script_on_every_instance(tmp_path, capsys, inst):
     code, out, d = make_brief(tmp_path / inst, capsys, instance=inst)
     assert code == 0
@@ -2439,3 +2439,41 @@ def test_preflight_warns_on_a_launch_that_died_without_finishing(tmp_path, capsy
     code, out, d = preflight(tmp_path / "held", capsys, text)
     rows = {r["id"]: r for r in json.loads((d / "preflight.json").read_text())["checks"]}
     assert rows["unfinished"]["verdict"] == "ok" and rows["box_lock"]["verdict"] == "stop"
+
+
+# --------------------------------------------------------------------------- dev2 and the tunnel (2026-12-21)
+def test_dev2_is_a_second_dev_box_with_dev_reds_and_only_the_graph_sync_window():
+    """dev2 holds a copy of dev's data, so dev's known reds hold there; the 04:00-12:00Z window is dev's own
+    nightly dump to an NFS mount, the 02:00Z one the app's graph sync, which runs on every box."""
+    d2, d = rules.INSTANCES["dev2"], rules.INSTANCES["dev"]
+    assert d2.name == "dev2" and d2.ssh_host == BOXES["instances"]["dev2"]["ssh_host"] and d2.transport == "direct"
+    assert d2.known_reds == d.known_reds and d2.seek_restart_default and d2.labs_copy == d.labs_copy
+    assert [w.why for w in d2.windows] == [w.why for w in d.windows if "graph sync" in w.why]
+
+
+def test_a_dev2_brief_warns_like_dev_when_ci_is_off(tmp_path, capsys):
+    code, out, d = make_brief(tmp_path, capsys, instance="dev2", ci=False)
+    assert code == 0, out.err
+    assert "WARN: ci is false" in out.out and (tmp_path / "launch" / "brief.json").is_file()
+
+
+def test_tunnel_forwards_each_port_to_the_same_port_on_the_box(capsys):
+    code, out = run(["tunnel", "--instance", "dev2", "--print"], capsys)
+    assert code == 0, out.err
+    cmd = [ln for ln in out.out.splitlines() if ln.startswith("CMD: ")][0]
+    assert cmd == ("CMD: ssh -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 "
+                   "-L 8000:localhost:8000 -L 3000:localhost:3000 dev2-box-alias")
+    assert "http://localhost:8000" in out.out
+
+
+def test_tunnel_runs_ssh_in_the_foreground_and_returns_its_exit(monkeypatch):
+    seen = []
+    monkeypatch.setattr(L.subprocess, "call", lambda argv: seen.append(argv) or 255)
+    assert L.main(["tunnel", "--instance", "dev2"]) == 255
+    assert seen and seen[0][:2] == ["ssh", "-N"] and seen[0][-1] == "dev2-box-alias"
+
+
+@pytest.mark.parametrize("inst,why", [("dev", "no tunnel ports for dev"), ("local", "local needs no tunnel")])
+def test_tunnel_needs_ports_in_the_box_config(capsys, inst, why):
+    code, out = run(["tunnel", "--instance", inst, "--print"], capsys)
+    assert code == 2 and why in out.err

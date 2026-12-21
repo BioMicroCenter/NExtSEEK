@@ -205,10 +205,15 @@ pull and judge. When the box's HEAD moves off the launch's sha mid-run it prints
 | instance | Read |
 |---|---|
 | `dev` | `references/dev.md`, `references/runner.md` |
+| `dev2` | as `dev` (a second dev box with a copy of dev's data; no public name), plus the tunnel below |
 | `prod` | `references/prod.md`, `references/runner.md` |
 | `local` | `references/local.md`: no rebuild, no CI, no stack; the brief script refuses one without a quoted ruling |
 
 For every instance: `references/ci.md` (reading CI), `references/nessie-questions.md` (cases, re-pin, grading).
+
+**A box with no public name** (reached over the VPN): `uv run $K/launch.py tunnel --instance <i>` forwards the
+ports in its `tunnel` key (`references/boxes.md`), then the site is http://localhost:8000 (SEEK on :3000) until
+Ctrl-C. Stop a local stack on those ports first. `--print` prints the ssh command only.
 
 ### Launch guard rails
 

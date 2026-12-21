@@ -90,6 +90,7 @@ BOXES_DEFAULT = "~/.config/nextseek/boxes.json"
 BOXES_ENV = "NEXTSEEK_BOXES"
 _BOX_KEYS = {
     "dev": ("box", "ssh_host", "transport", "run_as", "home", "in_dir", "repo"),
+    "dev2": ("box", "ssh_host", "transport", "run_as", "home", "in_dir", "repo"),
     "prod": ("box", "ssh_host", "transport", "run_as", "home", "in_dir", "repo"),
     "local": ("box", "repo"),
 }
@@ -258,6 +259,20 @@ _INSTANCE_RULES = {
         rebuild_allowed=False, ci_allowed=False,   # operator ruling 2026-09-24 (OOM)
     ),
 }
+
+
+# dev2: a second dev box holding a copy of dev's data (2026-12-21), so dev's known reds hold there. Of dev's
+# windows only the graph sync one: the 04:00-12:00Z one is dev's own nightly dump to an NFS mount.
+_INSTANCE_RULES["dev2"] = {**_INSTANCE_RULES["dev"], "windows": tuple(
+    w for w in _INSTANCE_RULES["dev"]["windows"] if "graph sync" in w.why)}
+
+
+def tunnel_ports(name: str) -> list[int]:
+    """`instances.<name>.tunnel.ports` of the box config: ports forwarded to the same ports on the box, for a
+    box with no public name. Same numbers both ends: Django trusts only localhost:8000 for sign-in and the
+    app's SEEK links point at localhost:3000. Empty when the key is absent."""
+    t = load_boxes()["instances"].get(name, {}).get("tunnel") or {}
+    return [int(p) for p in t.get("ports") or []]
 
 
 class _Instances(dict):

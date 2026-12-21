@@ -28,6 +28,26 @@
         "write-user"
       ]
     },
+    "dev2": {
+      "box": "second dev box",
+      "ssh_host": "dev2-box-alias",
+      "transport": "direct",
+      "run_as": "stack-owner",
+      "home": "/home/stack-owner",
+      "in_dir": "/home/stack-owner",
+      "repo": "/home/stack-owner/NExtSEEK",
+      "url": "http://localhost:8000 (through `launch.py tunnel --instance dev2`)",
+      "tunnel": {
+        "ports": [
+          8000,
+          3000
+        ]
+      },
+      "test_logins": [
+        "smoke-user",
+        "write-user"
+      ]
+    },
     "prod": {
       "box": "prod box",
       "ssh_host": "prod-box-alias",

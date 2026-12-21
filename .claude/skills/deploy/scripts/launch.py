@@ -184,7 +184,7 @@ class Ack(Strict):
 
 
 class BriefForm(Strict):
-    instance: Literal["dev", "prod", "local"]
+    instance: Literal["dev", "dev2", "prod", "local"]
     expected_sha: str
     change: str = Field(min_length=10)
     parent: Optional[str] = Field(description="the agent or session to report to; null if none")
@@ -382,7 +382,7 @@ def brief_rules(brief: BriefForm, now: dt.datetime) -> tuple[list[str], list[str
                         "write", "pipeline", "reingest", "batch"):
                     stops.append(f"{c.file}: include_ids {i} may write or launch: check it by hand, "
                                  "then name it in a waiver")
-        if spec.get("_measure") and brief.instance in ("dev", "prod"):
+        if spec.get("_measure") and brief.instance != "local":
             warns.append(f"{c.file} carries a _measure block: the runner re-pins it on {inst.box} before its "
                          "run; if the pin fails it skips the file and says FINDING PIN_FAILED, so the launch "
                          "cannot report shipped (references/nessie-questions.md section 3)")
@@ -390,7 +390,7 @@ def brief_rules(brief: BriefForm, now: dt.datetime) -> tuple[list[str], list[str
     if not brief.live_markers and ("app" in images or brief.images is None):
         warns.append("no live marker: pick a string the change added from the diff, add it to "
                      "live_markers, and say you picked it")
-    if not brief.ci and brief.instance in ("dev", "prod"):
+    if not brief.ci and brief.instance != "local":
         warns.append("ci is false: the report will say CI was not run (not in the brief)")
 
     window: list[str] = []
@@ -515,6 +515,7 @@ PREFLIGHT_EXTRA = {
         LAYA_KV,
     ]),
 }
+PREFLIGHT_EXTRA["dev2"] = PREFLIGHT_EXTRA["dev"]
 
 # Checks that can never be waived: they decide what ships, or whether something dies.
 UNWAIVABLE = {"complete", "branch", "expected", "origin_match", "ff", "busy", "fetch", "box_lock"}
@@ -2185,6 +2186,26 @@ def cmd_slack_note(a) -> int:
     return 0
 
 
+def cmd_tunnel(a) -> int:
+    """Forward a box's web ports to this workstation, for a box with no public name (references/boxes.md
+    `tunnel`). Runs ssh in the foreground until Ctrl-C; --print only prints the command."""
+    if a.instance == "local":
+        raise Stop(EXIT_INVALID, ["local needs no tunnel: open http://localhost:8000"])
+    inst = rules.INSTANCES[a.instance]
+    ports = rules.tunnel_ports(a.instance)
+    if not ports:
+        raise Stop(EXIT_INVALID, [f"no tunnel ports for {a.instance} in {rules.boxes_path()}: add "
+                                  f'"tunnel": {{"ports": [8000, 3000]}} under instances.{a.instance}'])
+    argv = ["ssh", "-N", "-o", "ExitOnForwardFailure=yes", "-o", "ServerAliveInterval=30"]
+    for p in ports:
+        argv += ["-L", f"{p}:localhost:{p}"]
+    argv.append(inst.ssh_host)
+    print(f"TUNNEL: {inst.box} on http://localhost:{ports[0]} while this runs (Ctrl-C ends it). A local stack "
+          "on the same ports makes ssh exit: stop it first.")
+    print("CMD: " + shlex.join(argv))
+    return EXIT_OK if a.print else subprocess.call(argv)
+
+
 def cmd_prepare(a) -> int:
     """brief, preflight script, ssh preflight, preflight, git fetch, commits. Ends where the agent fills
     the commit review form."""
@@ -2303,6 +2324,7 @@ def main(argv=None) -> int:
     s.add_argument("--no-facts", action="store_true"); s.add_argument("--force", action="store_true")
     s = sub.add_parser("slack-note"); s.add_argument("--instance", required=True)
     s.add_argument("--event", required=True, choices=["start", "up", "stopped", "rollback"]); s.add_argument("--sha", required=True)
+    s = sub.add_parser("tunnel"); s.add_argument("--instance", required=True); s.add_argument("--print", action="store_true")
     s = sub.add_parser("prepare"); s.add_argument("--form", required=True); s.add_argument("--out-dir")
     s.add_argument("--repo"); s.add_argument("--now"); s.add_argument("--after-failure")
     s.add_argument("--force", action="store_true")
@@ -2313,7 +2335,7 @@ def main(argv=None) -> int:
     a = ap.parse_args(argv)
     handlers = {"brief": cmd_brief, "preflight-script": cmd_preflight_script, "preflight": cmd_preflight,
                 "commits": cmd_commits, "review": cmd_review, "runner": cmd_runner, "ssh": cmd_ssh,
-                "judge": cmd_judge, "report": cmd_report, "slack-note": cmd_slack_note,
+                "judge": cmd_judge, "report": cmd_report, "slack-note": cmd_slack_note, "tunnel": cmd_tunnel,
                 "prepare": cmd_prepare, "start": cmd_start, "finish": cmd_finish}
     try:
         return handlers[a.cmd](a)
