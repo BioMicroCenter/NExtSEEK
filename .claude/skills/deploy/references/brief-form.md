@@ -13,7 +13,7 @@ the script decides the default, not you.
 
 | Field | Required | Default | What it holds |
 |---|---|---|---|
-| `instance` | yes | | `dev`, `prod` or `local` |
+| `instance` | yes | | `dev`, `dev2`, `prod` or `local` |
 | `expected_sha` | yes | | 7 to 40 hex; must be origin/dev (the preflight proves it) |
 | `change` | yes | | one paragraph: what the range ships |
 | `parent` | yes, may be `null` | | the agent or session name that spawned this launch (it gets the commit review and the report); `null` when you were not spawned by one |
