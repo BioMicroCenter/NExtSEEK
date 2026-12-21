@@ -37,7 +37,7 @@ try:
             env.setdefault(k, v)
 except OSError:
     pass
-to = (os.environ.get("NOTE_TO") or env.get("NESSIE_DIGEST_TO") or "").split()
+to = (os.environ.get("NOTE_TO") or env.get("NEXTSEEK_NOTE_TO") or env.get("NESSIE_DIGEST_TO") or "").split()
 host = env.get("NEXTSEEK_SMTP_HOST")
 m = EmailMessage()
 m["Subject"], m["To"] = os.environ["NOTE_SUBJ"], ", ".join(to)
@@ -47,7 +47,7 @@ if os.environ.get("NOTE_DRY"):
     print(m.as_string())
     sys.exit(0)
 if not host or not to:
-    print("no NEXTSEEK_SMTP_HOST or no recipient (email_to, NESSIE_DIGEST_TO) on this box")
+    print("no NEXTSEEK_SMTP_HOST or no recipient (email_to, NEXTSEEK_NOTE_TO, NESSIE_DIGEST_TO) on this box")
     sys.exit(3)
 with smtplib.SMTP(host, int(env.get("NEXTSEEK_SMTP_PORT") or 587), timeout=30) as s:
     s.starttls(context=ssl.create_default_context())

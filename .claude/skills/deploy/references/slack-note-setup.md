@@ -14,7 +14,9 @@ It is optional and safe to leave off. With any piece missing the runner writes o
 
 1. **The box's SMTP keys** in `docker/nextseek.env` on each box that should send (outside git, never copied off the
    box): `NEXTSEEK_SMTP_HOST`, `NEXTSEEK_SMTP_PORT` (587, STARTTLS), `NEXTSEEK_SMTP_USER`, `NEXTSEEK_SMTP_PASSWORD`,
-   `NEXTSEEK_SMTP_FROM`, and the recipient `NESSIE_DIGEST_TO` (the team channel's email address). The note reads
+   `NEXTSEEK_SMTP_FROM`, and the recipient `NESSIE_DIGEST_TO` (the team channel's email address). A box that
+   should send the note but not the Monday Nessie digest sets `NEXTSEEK_NOTE_TO` instead (the digest needs
+   `NESSIE_DIGEST_TO`; the note takes `NEXTSEEK_NOTE_TO` first). The note reads
    the file directly, so no restart is needed. A box without them skips the note.
 2. **The box config** `~/.config/nextseek/boxes.json` on the machine that launches (`references/boxes.md`). Add next
    to `instances`:

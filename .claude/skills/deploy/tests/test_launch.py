@@ -2350,6 +2350,16 @@ def test_a_box_without_smtp_keys_skips_the_note_and_a_dead_server_fails_it(tmp_p
     assert "NOTE failed start" in (h2 / "launch-T.status").read_text()
 
 
+def test_a_box_can_name_the_note_recipient_without_turning_on_the_digest(tmp_path, capsys, monkeypatch):
+    """NEXTSEEK_NOTE_TO: the team address for the note only. The Monday digest needs NESSIE_DIGEST_TO, so a box
+    with SMTP keys and NEXTSEEK_NOTE_TO sends deploy notes and no digest (dev2, 2026-12-21)."""
+    d, text = _note_runner(tmp_path, capsys, monkeypatch)
+    h = _box(tmp_path, ["NEXTSEEK_SMTP_HOST=127.0.0.1", "NEXTSEEK_NOTE_TO=notes@example.org"])
+    r = _bash(tmp_path, text, h, "note start", "NOTE_ON=1; NOTE_TO=''; export NOTE_DRY=1")
+    assert r.returncode == 0, r.stderr
+    assert "To: notes@example.org" in (h / "launch-T" / "note.log").read_text()
+
+
 # --------------------------------------------------------------------------- box lock, signal trap, watcher
 def test_a_second_launch_is_refused_with_the_holder_named(tmp_path, capsys, monkeypatch):
     d, text = _note_runner(tmp_path, capsys, monkeypatch)
