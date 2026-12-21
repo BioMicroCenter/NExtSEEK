@@ -1080,6 +1080,7 @@ entrypoint) or `internal` (set by code, never by an operator). Secrets show no d
 | `NEXTSEEK_SMTP_PASSWORD` | nextseek.env | secret |  |  | Weekly Nessie digest: the SMTP password. |
 | `NEXTSEEK_SMTP_FROM` | nextseek.env |  |  |  | Weekly Nessie digest: the sender address. |
 | `NESSIE_DIGEST_TO` | nextseek.env |  |  |  | Weekly Nessie digest: who receives it. |
+| `NEXTSEEK_NOTE_TO` | nextseek.env |  |  |  | Deploy note only: who receives the team note when the box should not send the weekly digest (the note reads it before NESSIE_DIGEST_TO). |
 | `NESSIE_DIGEST_INSTANCE` | nextseek.env |  |  |  | Weekly Nessie digest: the instance name it reports on (prod on production). |
 | `NESSIE_DIGEST_EXCLUDE_USERS` | nextseek.env |  |  |  | Weekly Nessie digest: logins left out of it (test accounts). |
 | `NESSIE_DIGEST_TEAM_USERS` | nextseek.env |  |  |  | Weekly Nessie digest: logins counted as the team, not as users. |

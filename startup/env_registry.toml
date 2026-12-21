@@ -214,6 +214,10 @@ doc = "Weekly Nessie digest: the sender address."
 files = ["nextseek.env"]
 doc = "Weekly Nessie digest: who receives it."
 
+[NEXTSEEK_NOTE_TO]
+files = ["nextseek.env"]
+doc = "Deploy note only: who receives the team note when the box should not send the weekly digest (the note reads it before NESSIE_DIGEST_TO)."
+
 [NESSIE_DIGEST_INSTANCE]
 files = ["nextseek.env"]
 doc = "Weekly Nessie digest: the instance name it reports on (prod on production)."
