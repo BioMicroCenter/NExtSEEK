@@ -119,7 +119,7 @@ def test_a_retired_row_stays_when_the_row_it_points_to_is_not_on_the_list(tmp_pa
         return {r["Name"] for r in shortlist_catalog("Which samples were cooled slowly?", [], served, assay_index=idx)[1]}
 
     assert "Slow Cooling" in names(rows)
-    assert "Slow Cooling" in names(rows + [assay("Annealing Analysis", "Another assay whose title starts alike.")])
+    assert "Slow Cooling" in names(rows + [assay("Anneal", "Another assay: its title only starts the replacement's.")])
     assert "Slow Cooling" in names([old, assay("Annealing", "Retired: use Tempering. Nobody serves that either.")])
     assert "Slow Cooling" not in names(rows + [assay("annealing", "Slow cooling of glass, spelled the box's way.")])
 
