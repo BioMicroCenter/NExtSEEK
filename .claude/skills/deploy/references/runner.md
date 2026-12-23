@@ -125,7 +125,7 @@ command as ONE argument, `echo <b64> | base64 -d | sudo -n -u <run_as> bash -l`,
 quoting trap cannot happen; prod: direct key login), holds a lock per launch folder so a second
 connection is refused, appends every connection to `$D/connections.jsonl`, and after one failed
 connection (exit 255 or a timeout) refuses every later one with exit 7 until the operator clears it
-(`--after-failure "<their words>"`). A timeout on port 22 is usually the VPN or a struggling
+(`--after-failure "<their words>"`). A dropped watch prints that the run goes on on the box, and the look-again command. A timeout on port 22 is usually the VPN or a struggling
 box: check the front door over HTTPS, then report.
 
 A read-only script of your own (a re-pin batch) goes through the same door:
