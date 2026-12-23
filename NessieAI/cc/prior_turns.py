@@ -672,26 +672,23 @@ class _GraphError(Exception):
 def _one_failure_stops(graph_query: GraphQuery) -> GraphQuery:
     """``graph_query``, except that after one read that raised or failed (not a scope refusal) the
     rest of this staging raises at once. Staging runs before the agent starts, so a graph that is
-    down costs one failed read per turn, not one per staged NS turn. The first failure of a read with
-    ``trips=False`` is let pass, the second stops the rest too."""
-    failed = spared = False
-
-    def note_failure(trips: bool) -> None:
-        nonlocal failed, spared
-        failed = failed or trips or spared
-        spared = True
+    down costs a few failed reads per turn, not one per staged NS turn. A failed read with ``trips=False``
+    (a counted turn's listing) may be its own statement's fault: it stops nothing else, and the second one
+    ends the listings only."""
+    failed = False
+    listings_failed = 0
 
     def query(cypher: str, parameters: dict, *, trips: bool = True) -> dict:
-        if failed:
+        nonlocal failed, listings_failed
+        if failed or (not trips and listings_failed >= 2):
             raise _GraphError("an earlier samples read in this staging failed")
+        ok = False
         try:
-            result = graph_query(cypher, parameters)
-        except Exception:
-            note_failure(trips)
-            raise
-        result = _as_dict(result)
-        if not result.get("ok") and _as_dict(result.get("scope")).get("decision") != "refused":
-            note_failure(trips)
+            result = _as_dict(graph_query(cypher, parameters))
+            ok = bool(result.get("ok")) or _as_dict(result.get("scope")).get("decision") == "refused"
+        finally:
+            failed = failed or (trips and not ok)
+            listings_failed += not trips and not ok
         return result
     return query
 

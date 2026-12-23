@@ -113,19 +113,24 @@ def test_a_failed_listing_does_not_cost_an_older_turn_its_samples(tmp_path, outp
     assert {"file": "samples.csv", "reason": "graph_error"} in manifest["turns"][0]["skipped"]
 
 
-def test_a_second_failed_listing_ends_the_reads(tmp_path, outputs):
-    """Staging runs before the agent starts and a read may take 60 s: a graph that is down costs two, not one a turn."""
-    calls = []
+def test_a_second_failed_listing_ends_the_listings_but_not_an_older_turns_samples(tmp_path, outputs):
+    """Staging runs before the agent starts and a read may take 60 s, so a chat of counted turns pays for two failed
+    listings, not one a turn. Two statements can each be at fault, so an older turn whose rows name samples is read."""
+    reader = _Reader(GraphScope.admin("test"), "NHP")
+    listings = []
 
     def query(cypher, parameters):
-        calls.append(cypher)
-        return {"ok": False, "error": "unavailable"}
+        if "uids" in parameters:
+            return reader(cypher, parameters)
+        listings.append(cypher)
+        return {"ok": False, "error": "syntax"}
 
-    bundles = [{**_counted(outputs, NHP_COUNT, 3), "id": i} for i in range(1, 6)]
+    bundles = [_graph_bundle(outputs, 1), *({**_counted(outputs, NHP_COUNT, 3), "id": i} for i in range(2, 6))]
     entries = [_ns_entry(turn_id=i, bundle_id=i) for i in range(1, 6)]
-    _, manifest = _stage(tmp_path, outputs, entries, bundles, graph_query=query)
-    assert len(calls) == 2
-    assert all({"file": "samples.csv", "reason": "graph_error"} in t["skipped"] for t in manifest["turns"])
+    dest, manifest = _stage(tmp_path, outputs, entries, bundles, graph_query=query)
+    assert len(listings) == 2
+    assert _uuids(dest / "turn-01" / "samples.csv") == ["NHP-1", "NHP-2", "NHP-3"]
+    assert all({"file": "samples.csv", "reason": "graph_error"} in t["skipped"] for t in manifest["turns"][:-1])
 
 
 def test_a_count_past_the_cap_says_the_file_is_capped(tmp_path, outputs, monkeypatch):
