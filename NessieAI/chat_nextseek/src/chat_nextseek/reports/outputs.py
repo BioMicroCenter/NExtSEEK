@@ -7,6 +7,7 @@ Moved out of ``helpers.py`` during Phase 2 of the src/ restructure.
 from __future__ import annotations
 
 import json
+import logging
 import re
 import time
 from pathlib import Path
@@ -233,6 +234,17 @@ def _wrap_report_result(report_type_value, result: dict, coder_output, lead: str
     return ReportWriterOutput(report_type=canonical, report=result or {}, narrative=narrative, notes=notes)
 
 
+#: Under the 'dmac' tree, so the worker's log file keeps it beside the op_timing line.
+logger = logging.getLogger("dmac.report_coder")
+
+
+def _log_safe(exc: Exception) -> str:
+    """The error's class and message with no sample values: cut at the first quoted value, numbers and ids blanked."""
+    message = re.sub(r"(?<![A-Za-z])['\"].*", "…", str(exc), flags=re.S)
+    message = re.sub(r"\S*\d\S*", "…", message)
+    return f"{type(exc).__name__}: {message[:200]}"
+
+
 def _produce_report_output(
     *,
     config,
@@ -277,17 +289,26 @@ def _produce_report_output(
         # One retry. Never the all-metadata report_writer above the threshold: its input overflows on a large set
         # (prod 10-14, task 39a967f9). A busy report slot is no fault of the code: the retry runs the same code.
         for _attempt in range(2):
+            n = _attempt + 1  # names this attempt's marks on the op_timing line
             try:
                 if coder_output is None or not busy:
                     retry = {"previous_error": previous_error} if previous_error else {}
-                    coder_output = report_coder_fn(
-                        config, user_query=user_query, report_type=report_type_value,
-                        template=template_for_llm, metadata=metadata, log_dir=log_dir,
-                        protocols=(reporter_context or {}).get("protocols"),
-                        protocol_files=(reporter_context or {}).get("protocol_files"), **retry,
-                    )
+                    call_scope.mark(f"coder{n}_start")
+                    try:
+                        coder_output = report_coder_fn(
+                            config, user_query=user_query, report_type=report_type_value,
+                            template=template_for_llm, metadata=metadata, log_dir=log_dir,
+                            protocols=(reporter_context or {}).get("protocols"),
+                            protocol_files=(reporter_context or {}).get("protocol_files"), **retry,
+                        )
+                    finally:
+                        call_scope.mark(f"coder{n}_end")
                 busy = False
-                result = report_code.execute_report_code(coder_output.extraction_code, metadata)
+                call_scope.mark(f"run{n}_start")
+                try:
+                    result = report_code.execute_report_code(coder_output.extraction_code, metadata)
+                finally:
+                    call_scope.mark(f"run{n}_end")
                 rows = (result or {}).get(row_key)
                 if isinstance(rows, list) and len(rows) == count:
                     print(f"[DEBUG][REPORT_CODER] Emitted {len(rows)} '{row_key}' rows (parity OK).")
@@ -299,13 +320,16 @@ def _produce_report_output(
                 got = len(rows) if isinstance(rows, list) else "n/a"
                 previous_error = (f"row parity failed for '{row_key}': got {got}, want {count} "
                                   f"(one row per {target_type} sample)")
+                reason = previous_error  # our own words: counts only
             except report_code.ReportCodeBusyError as e:
                 busy = True
                 previous_error = f"{type(e).__name__}: {e}"
+                reason = _log_safe(e)
             except Exception as e:
                 previous_error = f"{type(e).__name__}: {e}"
+                reason = _log_safe(e)
+            logger.warning("report code attempt %d failed: %s", n, reason)
             attempt_errors.append(previous_error)
-            print(f"[DEBUG][REPORT_CODER] Code path attempt failed: {previous_error}")
         if busy:
             reply = (f"Another report is being built right now, so I couldn't start the {canonical} package. "
                      "Ask me again in a minute.")
@@ -689,6 +713,7 @@ def generate_report_outputs(
     report_writer_output = merged_report
 
     # Persist report payloads and metadata
+    call_scope.mark("files_start")
     extracted_protocols = {}
     for pid, files_list in (protocol_files or {}).items():
         texts = []
@@ -812,6 +837,8 @@ def generate_report_outputs(
         proto_files_path = persist_report_file("protocol_files", protocol_files, log_dir, subdir="protocols", kind="protocol")
         if proto_files_path:
             saved_files["protocol_files"] = proto_files_path
+
+    call_scope.mark("files_end")
 
     reply_lines = ["Generated report payload is available in the Reporter result panel."]
     narrative_text = None
