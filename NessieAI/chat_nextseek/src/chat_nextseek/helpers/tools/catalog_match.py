@@ -63,6 +63,34 @@ def _doc_from_assay(assay: dict) -> tuple[str, set[str]]:
     return doc, _tokenize(doc)
 
 
+#: How a curator marks a definition nobody should pick any more: its description opens "Retired: use <the live row>."
+_RETIRED = re.compile(r"\s*retired\b", re.IGNORECASE)
+
+
+def is_retired(row: dict) -> bool:
+    """True when the row's description opens with "Retired"."""
+    return bool(_RETIRED.match(str(row.get("Description") or "")))
+
+
+def _names_type(text: str, row: dict) -> bool:
+    """The question holds the sample type's code as a word of its own, alone or opening a sample's UID."""
+    code = str(row.get("SampleType") or "")
+    return bool(code) and bool(re.search(rf"(?<![\w.]){re.escape(code)}(?!\w)", text, re.IGNORECASE))
+
+
+def _names_assay(text: str, row: dict) -> bool:
+    """The question holds the assay's title, with or without the title's bracketed part."""
+    name, q = str(row.get("Name") or ""), f" {_norm_text(text)} "
+    titles = {_norm_text(name), _norm_text(re.sub(r"\([^)]*\)", " ", name))} - {""}
+    return any(f" {t} " in q for t in titles)
+
+
+def _on_offer(text: str, rows: list[dict] | None, named) -> list[dict]:
+    """The rows this question may choose from: a retired one only when the question names it, since samples filed
+    under it are still there. Anything else goes to the row that replaced it."""
+    return [r for r in rows or [] if not is_retired(r) or named(text or "", r)]
+
+
 def _score_pair(query_norm: str, doc_norm: str, overlap_pct: float, code_bonus: float) -> float:
     """
     Compute a blended similarity score using fuzzy matching, token overlap, and an optional code bonus.
@@ -107,6 +135,9 @@ def shortlist_catalog(
          (ratio, min_k, max_k). Code-hit items always included.
       3. Any unexpected failure inside the hybrid path → fall through to
          legacy lexical path; `diagnostics.fallback_reason` records why.
+
+    On every path a retired definition is a candidate only for a question that
+    names it (`_on_offer`).
     """
     diagnostics: dict = {
         "sampletype_codes": [],
@@ -116,6 +147,9 @@ def shortlist_catalog(
         "enabled": False,
         "fallback_reason": None,
     }
+
+    sampletypes = _on_offer(user_text, sampletypes, _names_type)
+    assays = _on_offer(user_text, assays, _names_assay)
 
     # Path 1/3: no/unready indexes → legacy
     st_ready = sampletype_index is not None and getattr(sampletype_index, "ready", False)
