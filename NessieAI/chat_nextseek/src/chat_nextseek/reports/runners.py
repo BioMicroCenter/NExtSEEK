@@ -65,6 +65,13 @@ def _report_projects(config, project_id) -> "tuple[tuple[int, ...] | None, str |
     return scope.project_ids, None
 
 
+def _error_text(exc: Exception) -> str:
+    """A report failure as the caller may read it: a plain ``ValueError``'s own message (an unknown project lists only
+    the caller's projects), else the exception's class. The repr, which can carry a host or SQL, goes to the log."""
+    print(f"[DEBUG][REPORTER] {exc!r}")
+    return str(exc) if type(exc) is ValueError else f"a database read failed ({type(exc).__name__})"
+
+
 def _project_condition(column: str, ids: "tuple[int, ...]") -> "tuple[str, list]":
     """A SQL condition keeping ``column`` to ``ids``; an empty set keeps nothing."""
     if not ids:
@@ -491,7 +498,7 @@ def run_project_sample_report(
         }
 
     except Exception as e:
-        return {"ok": False, "error": repr(e)}
+        return {"ok": False, "error": _error_text(e)}
 
 
 def _investigation_filing(cursor, investigation_scope: dict, sop_ids: list, visible) -> None:
@@ -713,7 +720,7 @@ def run_project_protocols_report(
         }
 
     except Exception as e:
-        return {"ok": False, "error": repr(e)}
+        return {"ok": False, "error": _error_text(e)}
 
 
 def run_project_published_report(  # noqa: C901
@@ -820,7 +827,8 @@ def run_project_published_report(  # noqa: C901
     neo4j_result = tool_neo4j_query(config, cypher, cypher_params)
 
     if not neo4j_result.get("ok"):
-        samples_result = {"ok": False, "error": neo4j_result.get("error", "Neo4j query failed")}
+        print(f"[DEBUG][REPORTER] published graph read failed: {neo4j_result.get('error')!r}")
+        samples_result = {"ok": False, "error": "a database read failed (graph)"}
     else:
         rows = neo4j_result.get("data") or []
         uids = [r["uuid"] for r in rows if r.get("uuid")]
@@ -970,7 +978,7 @@ WHERE {prod_where};
                     "unparsable_titles": unparsable_p,
                 }
     except Exception as e:
-        protocols_result = {"ok": False, "error": repr(e)}
+        protocols_result = {"ok": False, "error": _error_text(e)}
 
     # ── 3. Write artifact + return ─────────────────────────────────────────────
     report_filename = f"project_{project_label}_{ts}.published.json"
@@ -1427,8 +1435,7 @@ def run_reporter_summary(
         try:
             return fn(*a, **kw)
         except Exception as e:
-            print(f"[DEBUG][REPORTER] {block} block failed: {e!r}")
-            return {"ok": False, "error": repr(e), "block": block}
+            return {"ok": False, "error": _error_text(e), "block": block}
 
     try:
         if summary_mode == "RPPR":
@@ -1472,7 +1479,14 @@ def run_reporter_summary(
                 day_range=day_range, outputs_root=log_dir or "outputs",
             ), fallback_labs)
     except Exception as e:
-        reporter_result = {"ok": False, "error": repr(e)}
+        reporter_result = {"ok": False, "error": _error_text(e)}
+
+    # An RPPR or published result carries its errors on its blocks; the reply reads the top one.
+    if not reporter_result.get("ok") and not reporter_result.get("error"):
+        for block in ("samples", "protocols"):
+            if error := (reporter_result.get(block) or {}).get("error"):
+                reporter_result["error"] = error
+                break
 
     # The uuid list exists so scoping can run; past this point it is dead weight.
     # reporter_result reaches debug_payload (orchestrator.py:715,769) and
