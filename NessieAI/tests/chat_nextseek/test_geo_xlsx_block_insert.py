@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+from openpyxl import load_workbook
 
 from chat_nextseek.reports.exporters import geo_xlsx
 from NessieAI.tests.chat_nextseek._xlsx_same import assert_same_as_row_by_row, count_insert_calls
@@ -47,3 +48,31 @@ def test_the_number_of_insert_calls_does_not_grow_with_the_samples(monkeypatch, 
     calls = {n: count_insert_calls(monkeypatch, lambda name: _export(_report(n, n, 12), tmp_path / name), str(n))
              for n in (15, 30)}
     assert calls[15] == calls[30] <= 3
+
+
+def test_every_template_row_lands_where_the_inserted_rows_put_it(tmp_path):
+    """The comparison above cannot see a wrong position or amount: both of its workbooks would have it. Here the
+    template itself gives each row: 52 is the row before the first insert, the last step row and the first paired row
+    are found by their labels, and an inserted row looks like the row it was copied from."""
+    samples, paired, steps = 30, 16, 12
+    old = load_workbook(TEMPLATE)["Metadata"]
+    label = {r: str(old.cell(r, 1).value or "").strip().lstrip("*# ").lower() for r in range(1, old.max_row + 1)}
+    library = next(r for r in label if label[r] == "library name")
+    step_rows = [r for r in label if label[r] == "data processing step"]
+    pair = next(r for r in label if label[r] == "file name 1") + 1
+    source = [*range(1, 53), *[52] * (samples - (52 - library)), *range(53, step_rows[-1] + 1),
+              *[step_rows[-1]] * (steps - len(step_rows)), *range(step_rows[-1] + 1, pair + 1),
+              *[pair] * (paired - 1), *range(pair + 1, old.max_row + 1)]
+    report = _report(samples, paired, steps - 1)
+    report["all_samples"]["report"]["protocols"]["*data processing step"] = "first step"  # both keys, as the coder writes
+    new = load_workbook(_export(report, tmp_path / "out"))["Metadata"]
+    look = lambda ws, r: [(repr(c.font), repr(c.fill), repr(c.border), c.number_format) for c in ws[r]]  # noqa: E731
+    looks = {r: look(old, r) for r in set(source)}
+    for row, src in enumerate(source, start=1):
+        assert look(new, row) == looks[src], (row, src)
+        if label[src] and not library < src < 53 and src != pair:
+            assert str(new.cell(row, 1).value).strip().lstrip("*# ").lower() == label[src], (row, src)
+    assert new.max_row == len(source)
+    assert new.cell(library + samples, 1).value == f"LIB-{samples - 1}"
+    last_pair = max(r for r, src in enumerate(source, start=1) if src == pair)
+    assert new.cell(last_pair, 1).value == f"r{paired - 1}_1.fq" and not new.cell(last_pair + 1, 1).value
