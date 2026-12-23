@@ -101,7 +101,7 @@ from .helpers.lab_code import asks_lab_person, clamp_lab_codes, lab_near_miss_no
 from .helpers.results import bundle_extent, picked_uids
 from .helpers.suggestions import accept, clean_rerun, peek, pending_for, public_chip, suggestions_from_review
 from .helpers.tools.neo4j import is_scope_refusal
-from .agents.parser import BULK_EXPORT_NOTE, SOP_RECORDS_NOTE, adds_a_condition
+from .agents.parser import BULK_EXPORT_NOTE, BULK_LISTING_NOTE, SOP_RECORDS_NOTE, adds_a_condition
 from .helpers.subject_check import asks_for_tree_of, check_subject, plan_with_subject, subject_notes
 from .helpers.uid_check import check_uids, plan_with_stored_uids, uid_notes, uids_in
 from .reports.outputs import ReportCodePathError, session_reporter_result
@@ -2453,6 +2453,12 @@ UNSCOPED_EXPORT_REPLY = (
 )
 
 
+#: A request to read every sample record by record stays refused, and says what to ask instead.
+UNSCOPED_LISTING_REPLY = (
+    "That asks about every sample in NExtSEEK one by one, which is too many to list. I can count them grouped by a "
+    "field you name, or you can narrow it to one project, lab, sample type or a list of UIDs and ask again."
+)
+
 
 def unsupported_reply(plan) -> str:
     """The reply for an unsupported plan: a planning fault says so, anything else says what is possible.
@@ -2474,6 +2480,8 @@ def unsupported_reply(plan) -> str:
         return PLANNER_UNUSABLE_REPLY
     if BULK_EXPORT_NOTE in (plan.notes or ""):
         return UNSCOPED_EXPORT_REPLY
+    if BULK_LISTING_NOTE in (plan.notes or ""):
+        return UNSCOPED_LISTING_REPLY
     return UNSUPPORTED_REPLY
 
 

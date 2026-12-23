@@ -89,3 +89,48 @@ def test_an_unscoped_export_the_parser_model_refused_itself_also_names_what_to_n
     other = _apply_parser_guardrails("Is there a way to export this session to send to the team?",
                                      ParserPlan(mode="unsupported", intent_summary="x", notes=NOTES))
     assert unsupported_reply(other) == UNSUPPORTED_REPLY
+
+
+# -- every sample, one by one: the refusal says why and what to ask instead (NF-1221) --------------------------------
+def _guarded(question, **plan):
+    from chat_nextseek.agents.parser import _apply_parser_guardrails
+    return unsupported_reply(_apply_parser_guardrails(question, ParserPlan(mode="unsupported",
+                                                                           intent_summary=question, **plan)))
+
+
+@pytest.mark.parametrize("question", [
+    # dev task 4743
+    "Go through every sample in the database one at a time and tell me each one's scientist.",
+    "Read me the organ of every single sample, one by one.",
+])
+def test_listing_every_sample_says_why_and_offers_counts(question):
+    reply = _guarded(question)
+    assert reply != UNSUPPORTED_REPLY
+    for named in ("every sample", "too many", "count", "narrow"):
+        assert named in reply.lower(), named
+    # no field is parsed from the question, so none is named; an unscoped listing is promised no file
+    for absent in ("scientist", "organ", "file", "download", "export", "parser"):
+        assert absent not in reply.lower(), absent
+
+
+@pytest.mark.parametrize("question", [
+    "Delete every sample in the database",
+    "Update the scientist on all samples and show me the result",
+    "Register a new record for each sample and list them",
+    "Make a bar chart of all samples by their organ",
+    "Show me a heatmap of every sample",
+    "Is there a way to list all sample types and email them to me?",
+])
+def test_writes_and_charts_over_every_sample_keep_their_reply(question):
+    assert _guarded(question) == UNSUPPORTED_REPLY
+
+
+@pytest.mark.parametrize("plan", [
+    {"filters": {"sampletype_code": "TIS"}},
+    {"filters": {"lab_codes": ["ABC"]}},
+    {"filters": {"keywords": ["lung"]}},
+    {"resolved": {"projects": ["Orchard"]}},
+    {"resolved": {"labs": ["Rivera Lab"]}},
+])
+def test_a_request_that_already_has_a_scope_keeps_its_reply(plan):
+    assert _guarded("Tell me each scientist for every sample, one by one", **plan) == UNSUPPORTED_REPLY

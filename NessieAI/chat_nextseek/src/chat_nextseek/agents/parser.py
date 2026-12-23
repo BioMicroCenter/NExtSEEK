@@ -104,6 +104,31 @@ def _is_unscoped_bulk_export_request(user_query: str, mode: str, filters: Parser
     )
 
 
+#: The note on an unsupported request to read every sample record by record; the reply for it says why and offers counts.
+BULK_LISTING_NOTE = "Unscoped record-by-record listing of every sample is unsupported; a count or a scope is not."
+_EVERY_SAMPLE_RE = re.compile(r"\b(?:every|each|all)\b(?:\s+\w+){0,3}?\s+(?:samples?|records?)\b(?!\s+types?\b)",
+                              re.IGNORECASE)
+_LISTING_RE = re.compile(r"\b(?:list|tell|show|name|give|read|print|go\s+through)\b", re.IGNORECASE)
+# ponytail: a word list, so an unlisted write or chart verb gets the listing reply (which still writes nothing); a
+# parser prompt marker is the upgrade if that happens.
+_NOT_A_LISTING_RE = re.compile(
+    r"\b(?:add|create|register|insert|upload|update|change|set|edit|rename|replace|modify|delete|remove|drop|erase|"
+    r"wipe|merge|move|fix|correct|mark|tag|assign|share|publish|email|send|chart|plot|graph|heat\s?map|histogram|"
+    r"figure|diagram|visuali[sz]e\w*|draw|cluster|test|correlat\w+|predict\w*)\b", re.IGNORECASE)
+
+
+def _is_unscoped_listing_request(user_query: str, plan: ParserPlan) -> bool:
+    query = user_query or ""
+    resolved = plan.resolved
+    return (
+        bool(_EVERY_SAMPLE_RE.search(query)) and bool(_LISTING_RE.search(query))
+        and not _NOT_A_LISTING_RE.search(query)
+        and not _filters_have_any_value(plan.filters) and not plan.filters.lab_codes
+        and not any((resolved.sampletypes, resolved.assays, resolved.keywords, resolved.projects, resolved.labs,
+                     resolved.lab_codes, resolved.scientists))
+    )
+
+
 def _unsupported_bulk_export_candidate(user_query: str, rationale: str = "") -> ParserCandidate:
     return _fill_candidate_defaults(ParserCandidate(
         mode="unsupported",
@@ -1093,6 +1118,9 @@ def _apply_parser_guardrails(
           and _is_unscoped_bulk_export_request(user_query, "new_search", plan.filters)):
         # the routing prompt tells the model to refuse it itself: the same note, so the reply names what to narrow (D1)
         plan = plan.model_copy(update={"notes": ((plan.notes + " | ") if plan.notes else "") + BULK_EXPORT_NOTE})
+    elif (plan.mode == "unsupported" and not (plan.metadata or {}).get("failure")
+          and _is_unscoped_listing_request(user_query, plan)):
+        plan = plan.model_copy(update={"notes": ((plan.notes + " | ") if plan.notes else "") + BULK_LISTING_NOTE})
     plan = _seen("unscoped_bulk_export", before_bulk, plan)
     plan = _seen("retired_sample_search", plan, _route_retired_sample_search(session, plan))
     plan = _seen("route_by_kind", plan, _route_by_kind(user_query, plan, config))
