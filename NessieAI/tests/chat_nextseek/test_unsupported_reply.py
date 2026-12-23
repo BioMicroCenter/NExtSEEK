@@ -102,6 +102,8 @@ def _guarded(question, **plan):
     # dev task 4743
     "Go through every sample in the database one at a time and tell me each one's scientist.",
     "Read me the organ of every single sample, one by one.",
+    "Name each scientist for every sample in the database.",
+    "Give me the organ of every sample, one at a time.",
 ])
 def test_listing_every_sample_says_why_and_offers_counts(question):
     reply = _guarded(question)
@@ -120,6 +122,21 @@ def test_listing_every_sample_says_why_and_offers_counts(question):
     "Make a bar chart of all samples by their organ",
     "Show me a heatmap of every sample",
     "Is there a way to list all sample types and email them to me?",
+    "Give every sample a new title",
+    "Name every sample after its parent",
+    "Show me charts of every sample",
+    "Show plots for all samples",
+    "Show a boxplot of all samples",
+    "Show a pie of all samples by organ",
+    "Show a visualization of every sample",
+    "List all samples after deleting the old ones",
+    "Tell me how all samples changed once updated",
+    "Tell me the fold change across all samples",
+    "Tell me whether all samples are significantly different",
+    "Give me the average weight of all samples",
+    "Show me all samples derived from TIS-240101ABC-1",
+    "Can you list all the samples associated with MUS-240101ABC-2-PUB?",
+    "Name all of the samples after their donors",
 ])
 def test_writes_and_charts_over_every_sample_keep_their_reply(question):
     assert _guarded(question) == UNSUPPORTED_REPLY

@@ -108,13 +108,18 @@ def _is_unscoped_bulk_export_request(user_query: str, mode: str, filters: Parser
 BULK_LISTING_NOTE = "Unscoped record-by-record listing of every sample is unsupported; a count or a scope is not."
 _EVERY_SAMPLE_RE = re.compile(r"\b(?:every|each|all)\b(?:\s+\w+){0,3}?\s+(?:samples?|records?)\b(?!\s+types?\b)",
                               re.IGNORECASE)
-_LISTING_RE = re.compile(r"\b(?:list|tell|show|name|give|read|print|go\s+through)\b", re.IGNORECASE)
-# ponytail: a word list, so an unlisted write or chart verb gets the listing reply (which still writes nothing); a
-# parser prompt marker is the upgrade if that happens.
+# "give" only as "give me/us", and "name" only when the samples are not what gets named: "give every sample a title"
+# and "name every sample after its parent" are writes.
+_LISTING_RE = re.compile(
+    r"\b(?:list|tell|show|read|print|go\s+through|give\s+(?:me|us)|"
+    r"name(?!\s+(?:every|each|all)(?:\s+(?:of|the|single))*\s+(?:samples?|records?)\b))\b", re.IGNORECASE)
+# ponytail: word stems, so an unlisted write, chart or analysis word gets the listing reply (which still writes
+# nothing); a parser prompt marker is the upgrade if that happens.
 _NOT_A_LISTING_RE = re.compile(
-    r"\b(?:add|create|register|insert|upload|update|change|set|edit|rename|replace|modify|delete|remove|drop|erase|"
-    r"wipe|merge|move|fix|correct|mark|tag|assign|share|publish|email|send|chart|plot|graph|heat\s?map|histogram|"
-    r"figure|diagram|visuali[sz]e\w*|draw|cluster|test|correlat\w+|predict\w*)\b", re.IGNORECASE)
+    r"\b(?:add|creat|register|insert|upload|updat|chang|edit|renam|replac|modif|delet|remov|drop|eras|wip|merg|"
+    r"mov|fix|correct|mark|tag|assign|shar|publish|email|send|draw|cluster|test|correlat|predict|averag|median|"
+    r"significan|differ|visuali)\w*|\b(?:set|sets|mean|sum|pie|pies|graph|graphs)\b|\bfold.?change|"
+    r"\b\w*(?:chart|plot|heat\s?map|histogram|figure|diagram|scatter)\w*", re.IGNORECASE)
 
 
 def _is_unscoped_listing_request(user_query: str, plan: ParserPlan) -> bool:
@@ -123,6 +128,7 @@ def _is_unscoped_listing_request(user_query: str, plan: ParserPlan) -> bool:
     return (
         bool(_EVERY_SAMPLE_RE.search(query)) and bool(_LISTING_RE.search(query))
         and not _NOT_A_LISTING_RE.search(query)
+        and not _WELL_FORMED_ANY_UID.search(query)        # one named record is a scope
         and not _filters_have_any_value(plan.filters) and not plan.filters.lab_codes
         and not any((resolved.sampletypes, resolved.assays, resolved.keywords, resolved.projects, resolved.labs,
                      resolved.lab_codes, resolved.scientists))
