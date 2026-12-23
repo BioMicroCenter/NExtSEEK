@@ -427,11 +427,15 @@ def _stage_counted(counted: tuple[int, str, dict], turn_dir: Path, graph_query: 
     them only when there are exactly as many as the turn counted (up to the cap)."""
     n, listing, parameters = counted
     key = _uids_key([listing, json.dumps(parameters, sort_keys=True, default=str), str(n)], scope_key)
+    if previous.get("counted_key") == key and previous.get("counted_mismatch"):
+        skipped.append({"file": SAMPLES_CSV, "reason": "count_mismatch"})
+        return {"counted_key": key, "counted_mismatch": True}
     if previous.get("counted_key") == key and (turn_dir / SAMPLES_CSV).is_file():
         files.extend(f for f in previous.get("files") or [] if f.get("file") == SAMPLES_CSV)
         return {k: previous.get(k) for k in ("samples_key", "samples_count", "counted_key")}
     try:
-        result = _as_dict(graph_query(listing, parameters))
+        # trips=False: a failed listing says nothing about the graph being up, so older turns still get theirs.
+        result = _as_dict(graph_query(listing, parameters, trips=False))
     except _GraphError:
         result = {"ok": False, "error": "skipped"}
     except Exception:  # noqa: BLE001 - a graph outage must not cost the turn its other files
@@ -444,7 +448,7 @@ def _stage_counted(counted: tuple[int, str, dict], turn_dir: Path, graph_query: 
     uids = sample_uids(result.get("data") or [])
     if len(uids) != min(n, MAX_SAMPLE_UIDS):
         skipped.append({"file": SAMPLES_CSV, "reason": "count_mismatch"})
-        return {}
+        return {"counted_key": key, "counted_mismatch": True}
     staged = _stage_samples(uids, turn_dir, graph_query, previous, files, skipped, scope_key=scope_key,
                             total=n, named="this turn counted")
     return {**staged, "counted_key": key} if staged.get("samples_count") else staged
@@ -611,9 +615,9 @@ def _render_manifest(turns: list[dict]) -> str:
         if t.get("route") == "nextseek_query" and "sample_uids" in t:
             if t["sample_uids"]:
                 lines.append(f"- sample UIDs: {t['sample_uids']}, in `rows.csv`")
-            elif t.get("counted_key"):
-                lines.append("- no sample UIDs in the rows: this turn returned a count; `samples.csv` holds the "
-                             "samples it counted.")
+            elif t.get("samples_count") and t.get("counted_key"):
+                lines.append(f"- sample UIDs: {t['samples_count']}, in `samples.csv` (this turn returned a count: "
+                             "these are the samples it counted)")
             elif t.get("count") and t.get("has_cypher"):
                 lines.append("- no sample UIDs: this turn returned a count or grouped rows. The cypher in "
                              "`search_details.json` is the whole definition of its samples: to list them or "
@@ -671,17 +675,17 @@ def _one_failure_stops(graph_query: GraphQuery) -> GraphQuery:
     down costs one failed read per turn, not one per staged NS turn."""
     failed = False
 
-    def query(cypher: str, parameters: dict) -> dict:
+    def query(cypher: str, parameters: dict, *, trips: bool = True) -> dict:
         nonlocal failed
         if failed:
             raise _GraphError("an earlier samples read in this staging failed")
         try:
             result = graph_query(cypher, parameters)
         except Exception:
-            failed = True
+            failed = failed or trips
             raise
         result = _as_dict(result)
-        if not result.get("ok") and _as_dict(result.get("scope")).get("decision") != "refused":
+        if trips and not result.get("ok") and _as_dict(result.get("scope")).get("decision") != "refused":
             failed = True
         return result
     return query

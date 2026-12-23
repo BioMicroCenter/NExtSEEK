@@ -67,7 +67,8 @@ def test_a_count_of_one_sample_variable_stages_the_counted_samples(tmp_path, out
     assert first.startswith(cypher.split("RETURN")[0]) and "RETURN DISTINCT" in first
     assert first_parameters == parameters
     md = (dest / "MANIFEST.md").read_text()
-    assert "this turn returned a count" in md and "change only its RETURN" not in md
+    assert f"sample UIDs: {n}, in `samples.csv`" in md and "no sample UIDs" not in md
+    assert "change only its RETURN" not in md
     # Read once: a later staging keeps the file.
     again = _Reader(GraphScope.admin("test"), prefix)
     _stage(tmp_path, outputs, [_ns_entry()], [bundle], graph_query=again)
@@ -86,6 +87,30 @@ def test_a_read_that_disagrees_with_the_count_stages_nothing(tmp_path, outputs):
     dest, manifest = _stage(tmp_path, outputs, [_ns_entry()], [_counted(outputs, NHP_COUNT, 3)], graph_query=reader)
     assert not (dest / "turn-01" / "samples.csv").exists()
     assert {"file": "samples.csv", "reason": "count_mismatch"} in manifest["turns"][0]["skipped"]
+    # Kept: the same disagreement is not read again before every later turn.
+    again = _Reader(GraphScope.for_projects([2]), "NHP")
+    _, later = _stage(tmp_path, outputs, [_ns_entry()], [_counted(outputs, NHP_COUNT, 3)], graph_query=again)
+    assert again.calls == [] and later["turns"][0]["skipped"] == manifest["turns"][0]["skipped"]
+
+
+@pytest.mark.parametrize("failure", [{"ok": False, "error": "syntax"}, TimeoutError("slow")])
+def test_a_failed_listing_does_not_cost_an_older_turn_its_samples(tmp_path, outputs, failure):
+    reader = _Reader(GraphScope.admin("test"), "NHP")
+
+    def query(cypher, parameters):
+        if "uids" in parameters:
+            return reader(cypher, parameters)
+        if isinstance(failure, Exception):
+            raise failure
+        return failure
+
+    older = _graph_bundle(outputs, 1)
+    newer = _counted(outputs, NHP_COUNT, 3)
+    newer["id"] = 2
+    dest, manifest = _stage(tmp_path, outputs, [_ns_entry(), _ns_entry(turn_id=2, bundle_id=2)], [older, newer],
+                            graph_query=query)
+    assert _uuids(dest / "turn-01" / "samples.csv") == ["NHP-1", "NHP-2", "NHP-3"]
+    assert {"file": "samples.csv", "reason": "graph_error"} in manifest["turns"][0]["skipped"]
 
 
 def test_a_count_past_the_cap_says_the_file_is_capped(tmp_path, outputs, monkeypatch):

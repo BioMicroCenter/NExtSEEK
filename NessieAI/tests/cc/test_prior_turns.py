@@ -346,7 +346,9 @@ def test_uids_the_graph_no_longer_holds_give_no_empty_file(tmp_path, outputs):
     assert reasons["samples.csv"] == "no_matching_samples"
 
 
-def test_a_count_only_turn_has_no_uids_and_no_samples_query(tmp_path, outputs):
+def test_a_count_row_beside_a_listing_statement_reads_nothing(tmp_path, outputs):
+    """Only a statement that itself ends in a count of one sample variable is read again (test_prior_turns_count);
+    this one lists, so its count row alone stages nothing."""
     graph = _Graph()
     bundle = _thin_bundle(outputs, rows=[{"n": 1442}])
     dest, manifest = _stage(tmp_path, outputs, [_ns_entry()], [bundle], graph_query=graph)
