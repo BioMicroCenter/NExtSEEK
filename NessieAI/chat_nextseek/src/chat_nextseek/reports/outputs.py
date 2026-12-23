@@ -10,6 +10,7 @@ import json
 import logging
 import re
 import time
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable
 
@@ -67,7 +68,9 @@ class ReportCodePathError(RuntimeError):
         self.errors = errors or [detail]  # every attempt's error, first to last; ``detail`` is the last
 
     def reporter_result(self) -> dict:
-        return {"ok": False, "error": str(self), "code_errors": list(self.errors)}
+        log = report_log()
+        return {"ok": False, "error": str(self), "code_errors": list(self.errors),
+                **({"report_log": log} if log else {})}
 
 # The per-sample row list key in each report body (one entry per target-type sample).
 # Used for the row-parity guard so the code path works for SRA/PRIDE, not just GEO.
@@ -238,11 +241,61 @@ def _wrap_report_result(report_type_value, result: dict, coder_output, lead: str
 logger = logging.getLogger("dmac.report_coder")
 
 
-def _log_safe(exc: Exception) -> str:
-    """The error's class and message with no sample values: cut at the first quoted value, numbers and ids blanked."""
+def _log_safe(exc: BaseException) -> str:
+    """The error's message with no sample values: cut at the first quoted value, numbers and ids blanked."""
     message = re.sub(r"(?<![A-Za-z])['\"].*", "…", str(exc), flags=re.S)
-    message = re.sub(r"\S*\d\S*", "…", message)
-    return f"{type(exc).__name__}: {message[:200]}"
+    return re.sub(r"\S*\d\S*", "…", message)[:200]
+
+
+def _note_failure(step: str, error: str, message: str) -> None:
+    logger.warning("report step %s failed: %s: %s", step, error, message)
+    scope = call_scope.current()
+    if scope is not None:
+        scope.report_failures = [*getattr(scope, "report_failures", []), {"step": step, "error": error,
+                                                                         "message": message}]
+
+
+@contextmanager
+def _step(name: str):
+    """One timed step of a report (``<name>_start`` / ``<name>_end`` marks); a failure names the step."""
+    call_scope.mark(f"{name}_start")
+    try:
+        yield
+    except BaseException as exc:  # an op's deadline is an LLMFatalError, which is not an Exception
+        _note_failure(name, type(exc).__name__, _log_safe(exc))
+        raise
+    finally:
+        call_scope.mark(f"{name}_end")
+
+
+_STEP_MARK = re.compile(r"(prep|writer|coder\d|run\d|files)_(start|end)")
+
+
+def report_log() -> dict | None:
+    """Seconds per report step and each failed step on the running turn's or op's scope, to be saved with the chat
+    turn; None when there is none. A step still open counts up to now and is named in ``unfinished``. Never holds
+    generated code, rows or sample values."""
+    scope = call_scope.current()
+    if scope is None:
+        return None
+    steps: dict[str, float] = {}
+    started: dict[str, float] = {}
+    for mark, at in list(scope.marks):
+        match = _STEP_MARK.fullmatch(mark)
+        if not match:
+            continue
+        name, edge = match.groups()
+        if edge == "start":
+            started[name] = at
+        else:
+            steps[name] = steps.get(name, 0.0) + at - started.pop(name, at)
+    for name, at in started.items():
+        steps[name] = steps.get(name, 0.0) + time.monotonic() - at
+    failures = list(getattr(scope, "report_failures", []))
+    if not steps and not failures:
+        return None
+    return {"steps": {k: round(v, 2) for k, v in steps.items()}, "failures": failures,
+            "unfinished": sorted(started)}
 
 
 def _produce_report_output(
@@ -289,26 +342,20 @@ def _produce_report_output(
         # One retry. Never the all-metadata report_writer above the threshold: its input overflows on a large set
         # (prod 10-14, task 39a967f9). A busy report slot is no fault of the code: the retry runs the same code.
         for _attempt in range(2):
-            n = _attempt + 1  # names this attempt's marks on the op_timing line
+            n = _attempt + 1  # names this attempt's steps on the op_timing line and in report_log
             try:
                 if coder_output is None or not busy:
                     retry = {"previous_error": previous_error} if previous_error else {}
-                    call_scope.mark(f"coder{n}_start")
-                    try:
+                    with _step(f"coder{n}"):
                         coder_output = report_coder_fn(
                             config, user_query=user_query, report_type=report_type_value,
                             template=template_for_llm, metadata=metadata, log_dir=log_dir,
                             protocols=(reporter_context or {}).get("protocols"),
                             protocol_files=(reporter_context or {}).get("protocol_files"), **retry,
                         )
-                    finally:
-                        call_scope.mark(f"coder{n}_end")
                 busy = False
-                call_scope.mark(f"run{n}_start")
-                try:
+                with _step(f"run{n}"):
                     result = report_code.execute_report_code(coder_output.extraction_code, metadata)
-                finally:
-                    call_scope.mark(f"run{n}_end")
                 rows = (result or {}).get(row_key)
                 if isinstance(rows, list) and len(rows) == count:
                     print(f"[DEBUG][REPORT_CODER] Emitted {len(rows)} '{row_key}' rows (parity OK).")
@@ -320,15 +367,12 @@ def _produce_report_output(
                 got = len(rows) if isinstance(rows, list) else "n/a"
                 previous_error = (f"row parity failed for '{row_key}': got {got}, want {count} "
                                   f"(one row per {target_type} sample)")
-                reason = previous_error  # our own words: counts only
+                _note_failure(f"run{n}", "RowParity", previous_error)  # our own words: counts only
             except report_code.ReportCodeBusyError as e:
                 busy = True
                 previous_error = f"{type(e).__name__}: {e}"
-                reason = _log_safe(e)
             except Exception as e:
                 previous_error = f"{type(e).__name__}: {e}"
-                reason = _log_safe(e)
-            logger.warning("report code attempt %d failed: %s", n, reason)
             attempt_errors.append(previous_error)
         if busy:
             reply = (f"Another report is being built right now, so I couldn't start the {canonical} package. "
@@ -343,7 +387,8 @@ def _produce_report_output(
         reporter_context=reporter_context,
         notes=notes,
     )
-    out = report_writer_fn(config, user_query, report_writer_plan, template_for_llm)
+    with _step("writer"):
+        out = report_writer_fn(config, user_query, report_writer_plan, template_for_llm)
     if internal_notes is not None and hasattr(out, "model_dump"):
         out = type(out).model_validate(scrub_public_report(out.model_dump(), internal_notes)[0])
     return _flag_required_left_empty(out, template_for_llm, canonical)
@@ -428,6 +473,7 @@ def generate_report_outputs(
     }
 
     # Fetch metadata (combined vs per-sample)
+    call_scope.mark("prep_start")
     metadata_map: dict[str | None, dict] = {}
     if per_sample_reports:
         for uid in uids or [None]:
@@ -483,6 +529,7 @@ def generate_report_outputs(
         print("[DEBUG][REPORTER_PROTOCOL] Downloaded/extracted protocol files for IDs:", list(protocol_files.keys()))
 
     protocols_for_llm = sanitize_protocols_for_llm(protocol_payloads)
+    call_scope.mark("prep_end")
 
     # ── NFCORE: cohorts come from the wizard (pre_supplied_cohorts) — no LLM selector
     if report_type_value and report_type_value.startswith("NFCORE"):
@@ -839,6 +886,9 @@ def generate_report_outputs(
             saved_files["protocol_files"] = proto_files_path
 
     call_scope.mark("files_end")
+    log = report_log()
+    if log:
+        reporter_result["report_log"] = log  # saved with the turn's bundle
 
     reply_lines = ["Generated report payload is available in the Reporter result panel."]
     narrative_text = None

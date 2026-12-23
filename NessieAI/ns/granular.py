@@ -30,6 +30,7 @@ import json
 import logging
 import os
 import re
+import sys
 import threading
 import time
 from dataclasses import dataclass, field
@@ -60,6 +61,30 @@ def _log_timing(op: str, turn: Any, limit: float, marks: list) -> None:
         _TIMING_LOG.info("op_timing op=%s turn=%s limit=%.1f %s", op, getattr(turn, "pk", None), limit, steps)
     except Exception:  # noqa: BLE001
         pass
+
+
+def _save_report_log(op: str, turn: Any, limit: float, seconds: float) -> None:
+    """A report step log outlives the container only in the database: append it to the turn's task as an
+    ``op_report`` progress event, so the sessions data still shows where the op's time went and which step failed
+    (the caller may have hung up, or the op hit its deadline). Never raises."""
+    try:
+        from chat_nextseek.reports.outputs import report_log
+        log = report_log()
+        if not log or turn is None:
+            return
+        from django.db import transaction
+        from nextseek_api.assistant.models_db import QueryTask
+        failed = sys.exc_info()[0]
+        data = {"op": op, "limit_s": round(limit, 1), "seconds": round(seconds, 2),
+                "error": failed.__name__ if failed else None, **log}
+        with transaction.atomic():
+            # Locked, so the turn's own event writer cannot slip in between this read and write. Only ``progress``
+            # is saved: the task's status and result are the turn's.
+            task = QueryTask.objects.select_for_update().get(pk=turn.task_id)
+            task.progress = [*(task.progress or []), {"event": "op_report", "data": data}]
+            task.save(update_fields=["progress"])
+    except Exception:  # noqa: BLE001 - a logging fault must not cost the op's answer
+        logger.warning("could not save an op's report log with its turn", exc_info=True)
 
 
 class OpValidationError(ValueError):
@@ -277,6 +302,7 @@ def run_op(
     from NessieAI.ns.op_limits import op_limit_s
     limit = op_limit_s(op, None, time.time()) if limit_s is None else float(limit_s)
     marks = list(timing or [])
+    started = time.monotonic()
     slot = False
     if turn is not None:
         from NessieAI.ns.turn_memory import take_op_slot
@@ -298,6 +324,7 @@ def run_op(
             finally:
                 scope.mark("end")
                 _log_timing(op, turn, limit, scope.marks)
+                _save_report_log(op, turn, limit, time.monotonic() - started)
                 if turn is not None:
                     _settle_turn(turn, scope, spend)
                     # Parts the op answered without are still running (aggregate at its deadline): the slot stays

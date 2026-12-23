@@ -40,7 +40,7 @@ def test_each_coder_call_and_code_run_is_marked_and_the_first_failure_logged(cap
         _produce(MagicMock(side_effect=[_KEY_ERROR, _ROWS]))
     assert [name for name, _ in scope.marks] == _TWO_ATTEMPTS
     [line] = [r.getMessage() for r in caplog.records if r.name == outmod.logger.name]
-    assert "attempt 1" in line and "ReportCodeError" in line and "KeyError" in line
+    assert "step run1 failed" in line and "ReportCodeError" in line and "KeyError" in line
     assert "D.SEQ-0" not in line
 
 
