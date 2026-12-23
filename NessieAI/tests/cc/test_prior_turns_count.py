@@ -113,6 +113,21 @@ def test_a_failed_listing_does_not_cost_an_older_turn_its_samples(tmp_path, outp
     assert {"file": "samples.csv", "reason": "graph_error"} in manifest["turns"][0]["skipped"]
 
 
+def test_a_second_failed_listing_ends_the_reads(tmp_path, outputs):
+    """Staging runs before the agent starts and a read may take 60 s: a graph that is down costs two, not one a turn."""
+    calls = []
+
+    def query(cypher, parameters):
+        calls.append(cypher)
+        return {"ok": False, "error": "unavailable"}
+
+    bundles = [{**_counted(outputs, NHP_COUNT, 3), "id": i} for i in range(1, 6)]
+    entries = [_ns_entry(turn_id=i, bundle_id=i) for i in range(1, 6)]
+    _, manifest = _stage(tmp_path, outputs, entries, bundles, graph_query=query)
+    assert len(calls) == 2
+    assert all({"file": "samples.csv", "reason": "graph_error"} in t["skipped"] for t in manifest["turns"])
+
+
 def test_a_count_past_the_cap_says_the_file_is_capped(tmp_path, outputs, monkeypatch):
     monkeypatch.setattr(prior_turns, "MAX_SAMPLE_UIDS", 2)
     reader = _Reader(GraphScope.admin("test"), "NHP")

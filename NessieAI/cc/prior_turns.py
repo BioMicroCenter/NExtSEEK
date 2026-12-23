@@ -434,7 +434,7 @@ def _stage_counted(counted: tuple[int, str, dict], turn_dir: Path, graph_query: 
         files.extend(f for f in previous.get("files") or [] if f.get("file") == SAMPLES_CSV)
         return {k: previous.get(k) for k in ("samples_key", "samples_count", "counted_key")}
     try:
-        # trips=False: a failed listing says nothing about the graph being up, so older turns still get theirs.
+        # trips=False: one failed listing may be this statement's own fault, so older turns still get theirs.
         result = _as_dict(graph_query(listing, parameters, trips=False))
     except _GraphError:
         result = {"ok": False, "error": "skipped"}
@@ -672,21 +672,26 @@ class _GraphError(Exception):
 def _one_failure_stops(graph_query: GraphQuery) -> GraphQuery:
     """``graph_query``, except that after one read that raised or failed (not a scope refusal) the
     rest of this staging raises at once. Staging runs before the agent starts, so a graph that is
-    down costs one failed read per turn, not one per staged NS turn."""
-    failed = False
+    down costs one failed read per turn, not one per staged NS turn. The first failure of a read with
+    ``trips=False`` is let pass, the second stops the rest too."""
+    failed = spared = False
+
+    def note_failure(trips: bool) -> None:
+        nonlocal failed, spared
+        failed = failed or trips or spared
+        spared = True
 
     def query(cypher: str, parameters: dict, *, trips: bool = True) -> dict:
-        nonlocal failed
         if failed:
             raise _GraphError("an earlier samples read in this staging failed")
         try:
             result = graph_query(cypher, parameters)
         except Exception:
-            failed = failed or trips
+            note_failure(trips)
             raise
         result = _as_dict(result)
-        if trips and not result.get("ok") and _as_dict(result.get("scope")).get("decision") != "refused":
-            failed = True
+        if not result.get("ok") and _as_dict(result.get("scope")).get("decision") != "refused":
+            note_failure(trips)
         return result
     return query
 
