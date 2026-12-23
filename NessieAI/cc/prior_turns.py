@@ -354,7 +354,7 @@ def _sample_columns(rows: list[dict]) -> list[str]:
 
 def _stage_samples(uids: list[str], turn_dir: Path, graph_query: GraphQuery,
                    previous: dict, files: list[dict], skipped: list[dict], *,
-                   scope_key: str = "") -> dict:
+                   scope_key: str = "", total: int | None = None, named: str = "these rows name") -> dict:
     """Write ``samples.csv`` for ``uids``, once: a later staging keeps the file (or the finding
     that no sample matched) while the key is the same."""
     wanted = uids[:MAX_SAMPLE_UIDS]
@@ -386,14 +386,68 @@ def _stage_samples(uids: list[str], turn_dir: Path, graph_query: GraphQuery,
             return {"samples_key": key, "samples_count": 0}
         count = len({str(r.get("uuid")) for r in rows if r.get("uuid")})
         _write_text(dst, rows_csv(rows, _sample_columns(rows)))
-    capped = f" (the first {len(wanted)} of {len(uids)} UIDs)" if len(wanted) < len(uids) else ""
+    total = total or len(uids)
+    capped = f" (the first {len(wanted)} of {total} UIDs)" if len(wanted) < total else ""
     found = f" ({count} of the {len(wanted)} UIDs were found)" if count < len(wanted) else ""
     files.append({"file": SAMPLES_CSV,
-                  "holds": f"every stored property of the {count} samples these rows name{capped}{found}, "
+                  "holds": f"every stored property of the {count} samples {named}{capped}{found}, "
                            "one row per sample (uuid, id, type, title, project_ids, then each "
                            "metadata attribute): answer a follow-up about their sex, species, "
                            "genotype, dates or any other attribute from this file"})
     return {"samples_key": key, "samples_count": count}
+
+
+#: A statement that ends by counting one variable: ``RETURN count([DISTINCT] s) [AS n]``.
+_COUNT_RETURN = re.compile(r"\bRETURN\s+count\s*\(\s*(?:DISTINCT\s+)?(\w+)\s*\)(?:\s+AS\s+\w+)?\s*;?\s*$", re.I)
+
+
+def _counted_samples(graph_result: dict, graph_plan: dict) -> tuple[int, str, dict] | None:
+    """``(the count, the statement that lists what it counted, its parameters)`` when the turn's result is one
+    count of one sample variable; None for everything else (grouped rows, two counts, a count of another kind)."""
+    data = graph_result.get("data")
+    if not (isinstance(data, list) and len(data) == 1 and isinstance(data[0], dict) and len(data[0]) == 1):
+        return None
+    n = next(iter(data[0].values()))
+    cypher = graph_result.get("submitted_cypher") or graph_plan.get("cypher")
+    if type(n) is not int or n <= 0 or not isinstance(cypher, str) or re.search(r"\b(UNION|CALL)\b", cypher, re.I):
+        return None
+    match = _COUNT_RETURN.search(cypher)
+    if not match or not re.search(rf"\(\s*{match[1]}\s*:\s*(?:Sample|T_\w+)\b", cypher):
+        return None
+    parameters = _as_dict(graph_result.get("parameters") or graph_plan.get("parameters"))
+    # The reader inserts the caller's scope itself, and refuses a statement that brings its own.
+    parameters = {k: v for k, v in parameters.items() if not str(k).startswith("__scope")}
+    listing = f"{cypher[:match.start()]}RETURN DISTINCT {match[1]}.uuid AS uuid LIMIT {MAX_SAMPLE_UIDS}"
+    return n, listing, parameters
+
+
+def _stage_counted(counted: tuple[int, str, dict], turn_dir: Path, graph_query: GraphQuery, previous: dict,
+                   files: list[dict], skipped: list[dict], *, scope_key: str = "") -> dict:
+    """``samples.csv`` for a count-only turn: read the counted UIDs through the same scoped reader, and stage
+    them only when there are exactly as many as the turn counted (up to the cap)."""
+    n, listing, parameters = counted
+    key = _uids_key([listing, json.dumps(parameters, sort_keys=True, default=str), str(n)], scope_key)
+    if previous.get("counted_key") == key and (turn_dir / SAMPLES_CSV).is_file():
+        files.extend(f for f in previous.get("files") or [] if f.get("file") == SAMPLES_CSV)
+        return {k: previous.get(k) for k in ("samples_key", "samples_count", "counted_key")}
+    try:
+        result = _as_dict(graph_query(listing, parameters))
+    except _GraphError:
+        result = {"ok": False, "error": "skipped"}
+    except Exception:  # noqa: BLE001 - a graph outage must not cost the turn its other files
+        logger.warning("prior turns: the counted samples read failed", exc_info=True)
+        result = {"ok": False, "error": "raised"}
+    if not result.get("ok"):
+        refused = _as_dict(result.get("scope")).get("decision") == "refused"
+        skipped.append({"file": SAMPLES_CSV, "reason": "graph_scope_refused" if refused else "graph_error"})
+        return {}
+    uids = sample_uids(result.get("data") or [])
+    if len(uids) != min(n, MAX_SAMPLE_UIDS):
+        skipped.append({"file": SAMPLES_CSV, "reason": "count_mismatch"})
+        return {}
+    staged = _stage_samples(uids, turn_dir, graph_query, previous, files, skipped, scope_key=scope_key,
+                            total=n, named="this turn counted")
+    return {**staged, "counted_key": key} if staged.get("samples_count") else staged
 
 
 def _stage_ns_turn(entry: dict, bundle: dict, turn_dir: Path, *, safe_ns_path: SafePath,
@@ -455,6 +509,11 @@ def _stage_ns_turn(entry: dict, bundle: dict, turn_dir: Path, *, safe_ns_path: S
     if uids and graph_query is not None:
         samples = _stage_samples(uids, turn_dir, graph_query, previous or {}, files, skipped,
                                  scope_key=scope_key)
+    elif graph_query is not None and not from_plan:
+        counted = _counted_samples(graph_result, _as_dict(bundle.get("graph_plan")))
+        if counted:
+            samples = _stage_counted(counted, turn_dir, graph_query, previous or {}, files, skipped,
+                                     scope_key=scope_key)
 
     for stored, display, label in _ns_files(bundle):
         name = _file_name(display, "download")
@@ -552,6 +611,9 @@ def _render_manifest(turns: list[dict]) -> str:
         if t.get("route") == "nextseek_query" and "sample_uids" in t:
             if t["sample_uids"]:
                 lines.append(f"- sample UIDs: {t['sample_uids']}, in `rows.csv`")
+            elif t.get("counted_key"):
+                lines.append("- no sample UIDs in the rows: this turn returned a count; `samples.csv` holds the "
+                             "samples it counted.")
             elif t.get("count") and t.get("has_cypher"):
                 lines.append("- no sample UIDs: this turn returned a count or grouped rows. The cypher in "
                              "`search_details.json` is the whole definition of its samples: to list them or "
