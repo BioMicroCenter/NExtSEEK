@@ -78,8 +78,9 @@ def _save_report_log(op: str, turn: Any, limit: float, seconds: float) -> None:
         data = {"op": op, "limit_s": round(limit, 1), "seconds": round(seconds, 2),
                 "error": failed.__name__ if failed else None, **log}
         with transaction.atomic():
-            # Locked, so the turn's own event writer cannot slip in between this read and write. Only ``progress``
-            # is saved: the task's status and result are the turn's.
+            # The row lock keeps this write from dropping the turn's events. The turn's own writer reads without a
+            # lock, so an event it saves in the same instant can drop this one (the log line remains). Only
+            # ``progress`` is saved: the task's status and result are the turn's.
             task = QueryTask.objects.select_for_update().get(pk=turn.task_id)
             task.progress = [*(task.progress or []), {"event": "op_report", "data": data}]
             task.save(update_fields=["progress"])
