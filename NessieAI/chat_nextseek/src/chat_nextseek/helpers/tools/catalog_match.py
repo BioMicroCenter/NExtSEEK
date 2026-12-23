@@ -91,6 +91,8 @@ def _doc_from_assay(assay: dict) -> tuple[str, set[str]]:
 
 #: How a curator retires a definition: its description opens "Retired: use <the row that replaced it>."
 _RETIRED = re.compile(r"\s*retired\s*:\s*use\s+(.+)", re.IGNORECASE | re.DOTALL)
+#: What may follow the replacement's title in that text. Anything else means the text gives a longer title.
+_TITLE_ENDS = re.compile(r"\s*$|[.,;:](?:\s|$)|\s+or\s")
 
 
 def is_retired(row: dict) -> bool:
@@ -121,7 +123,7 @@ def _on_offer(text: str, rows: list[dict] | None, id_field: str, named) -> list[
     def replaced(row: dict) -> bool:
         m = _RETIRED.match(str(row.get("Description") or ""))
         use = m[1].casefold() if m else ""
-        return any(use.startswith(i) and not use[len(i):len(i) + 1].isalnum() for i in live)
+        return any(use.startswith(i) and _TITLE_ENDS.match(use, len(i)) for i in live)
 
     return [r for r in rows if not replaced(r) or named(text or "", r)]
 

@@ -124,6 +124,21 @@ def test_a_retired_row_stays_when_the_row_it_points_to_is_not_on_the_list(tmp_pa
     assert "Slow Cooling" not in names(rows + [assay("annealing", "Slow cooling of glass, spelled the box's way.")])
 
 
+@pytest.mark.parametrize("text, live, hidden", [
+    ("Retired: use Casting Analysis. One analysis covers all.", "Casting", False),     # a longer title's first word
+    ("Retired: use Casting Analysis. One analysis covers all.", "Casting Analysis", True),
+    ("Retired: use Casting", "Casting", True),
+    ("Retired: use Casting (Sand). Same furnace.", "Casting (Sand)", True),
+    ("Retired: use Casting (Sand). Same furnace.", "Casting", False),
+    ("Retired: use Casting or Etching (either holds it).", "Casting", True),
+    ("Retired: use D.IMG. Images are images.", "D", False),
+    ("Retired: use D.IMG. Images are images.", "D.IMG", True),
+])
+def test_the_replacement_is_the_whole_title_the_text_gives(text, live, hidden):
+    got = shortlist_catalog("zzz", [], [assay("Pouring", text), assay(live, "Live.")])[1]
+    assert ("Pouring" not in [r["Name"] for r in got]) is hidden
+
+
 @pytest.mark.parametrize("description, retired", [
     ("Retired: use CEX.", True), ("  retired: Use CEX.", True), ("", False), (None, False),
     ("Holds samples. It replaces the retired type LYS.", False), ("Retirement study visits.", False),
