@@ -72,18 +72,11 @@ def _save_report_log(op: str, turn: Any, limit: float, seconds: float) -> None:
         log = report_log()
         if not log or turn is None:
             return
-        from django.db import transaction
-        from nextseek_api.assistant.models_db import QueryTask
+        from NessieAI.ns import turn_memory
         failed = sys.exc_info()[0]
-        data = {"op": op, "limit_s": round(limit, 1), "seconds": round(seconds, 2),
-                "error": failed.__name__ if failed else None, **log}
-        with transaction.atomic():
-            # The row lock keeps this write from dropping the turn's events. The turn's own writer reads without a
-            # lock, so an event it saves in the same instant can drop this one (the log line remains). Only
-            # ``progress`` is saved: the task's status and result are the turn's.
-            task = QueryTask.objects.select_for_update().get(pk=turn.task_id)
-            task.progress = [*(task.progress or []), {"event": "op_report", "data": data}]
-            task.save(update_fields=["progress"])
+        turn_memory.append_event(turn, "op_report", {
+            "op": op, "limit_s": round(limit, 1), "seconds": round(seconds, 2),
+            "error": failed.__name__ if failed else None, **log})
     except Exception:  # noqa: BLE001 - a logging fault must not cost the op's answer
         logger.warning("could not save an op's report log with its turn", exc_info=True)
 
