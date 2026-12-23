@@ -13,7 +13,8 @@ EXIT_CODES = """exit codes
      run a wrong answer is the measurement, not a gate failure)
   2  bad arguments. Owned by argparse, which is why no abort below reuses it:
      a wrapper that retried "the budget code" would loop forever on a typo.
-  3  --bayesian: the budget ceiling was reached. MONEY WAS SPENT and every
+  3  the --max-usd ceiling stopped the run. MONEY WAS SPENT. A normal run lists
+     the cases not run in its manifest and report.html. Under --bayesian every
      completed arm is on disk; rerun with a higher --max-usd and --resume.
   4  --bayesian: refused, --out already holds a paired run. Nothing was billed.
   5  --bayesian: the preflight refused the run -- the server did not honour
@@ -270,22 +271,21 @@ def main(argv=None) -> int:
     auth = http_driver.basic_auth(a.user, a.password)
     supplied = _supplied_flags(argv)
 
+    if a.spend_file and (a.bayesian or a.max_usd is None):
+        build_parser().error("--spend-file needs --max-usd on a normal run (not --bayesian).")
     if a.bayesian:
         return _run_bayesian(a, auth, supplied)
 
     # The mirror of `_run_bayesian`'s mutual exclusion, and keyed on supplied-ness
     # for the same reason: `--full-timeout 600` names the default value, so a
-    # value comparison saw nothing and accepted it. `run_suite` has no budget
-    # ceiling, no resume and no per-turn deadline parameter, so silently accepting
-    # these would leave an operator believing a spending cap is in force on a paid
-    # full-tier run while nothing at all is capped.
-    if a.spend_file and (a.bayesian or a.max_usd is None):
-        build_parser().error("--spend-file needs --max-usd on a normal run (not --bayesian).")
+    # value comparison saw nothing and accepted it. `run_suite` has no resume
+    # and no per-turn deadline parameter, so silently accepting these would leave an
+    # operator believing they are in force on a paid full-tier run.
     paired_only = [name for name, dest in _PAIRED_ONLY_FLAGS if dest in supplied]
     if paired_only:
         build_parser().error(
             f"{', '.join(paired_only)} only applies to --bayesian; a normal run has "
-            f"no budget ceiling, no resume and no per-turn deadline.")
+            f"no resume and no per-turn deadline.")
     if a.force_parser_mode and a.force_route != "ns":
         build_parser().error(
             "--force-parser-mode needs --force-route ns: the switch lives in the NS "

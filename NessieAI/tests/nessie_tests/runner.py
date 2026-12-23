@@ -435,6 +435,9 @@ class SpendCap:
     so far. One unusually dear case can therefore still pass the cap. A turn with no
     observed cost counts $0.50 and a partly observed one at least that, never zero.
 
+    A case's reserve is written to the file as `open` when it starts and dropped when its
+    cost is written, so a harness killed mid-case does not leave that case free.
+
     The harness never creates `spend_file`: whoever starts the launch writes
     `{"spent": 0, "largest": 0}` once. A missing or unreadable one stops the run, so a
     lost file cannot reset the spend to zero.
@@ -449,6 +452,7 @@ class SpendCap:
         try:
             state = json.loads(self.path.read_text())
             self.spent, self.largest = float(state["spent"]), float(state["largest"])
+            self.spent += float(state.get("open", 0.0))   # a case started and never priced
             if not (math.isfinite(self.spent) and math.isfinite(self.largest)):
                 raise ValueError("not a finite number")
         except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -456,13 +460,27 @@ class SpendCap:
                          f"({type(exc).__name__}), so what this launch already spent is unknown")
 
     def refuses(self) -> bool:
+        """Asked once before each case. False also records that the case has started."""
         if self.max_usd is None:
             return False
         reserve = max(UNPRICED_TURN_USD, self.largest)
         if self.stop is None and self.spent + reserve > self.max_usd:
             self.stop = (f"stopped on budget: ${self.spent:.2f} spent of the ${self.max_usd:.2f} cap, "
                          f"and the next case reserves ${reserve:.2f}")
+        if self.stop is None:
+            self._save(open=reserve)
         return self.stop is not None
+
+    def _save(self, **started) -> None:
+        if self.path is None:
+            return
+        try:
+            tmp = self.path.with_name(self.path.name + ".tmp")
+            tmp.write_text(json.dumps({"spent": self.spent, "largest": self.largest, **started}))
+            os.replace(tmp, self.path)
+        except OSError as exc:
+            self.stop = (f"stopped on budget: the spend file {self.path} could not be written "
+                         f"({type(exc).__name__}), so a later file could not know the spend")
 
     def add(self, entry) -> None:
         if self.max_usd is None:
@@ -480,15 +498,7 @@ class SpendCap:
             charge = UNPRICED_TURN_USD * entry.turns_sent
         self.spent += charge
         self.largest = max(self.largest, charge)
-        if self.path is None:
-            return
-        try:
-            tmp = self.path.with_name(self.path.name + ".tmp")
-            tmp.write_text(json.dumps({"spent": self.spent, "largest": self.largest}))
-            os.replace(tmp, self.path)
-        except OSError as exc:
-            self.stop = (f"stopped on budget: the spend file {self.path} could not be written "
-                         f"({type(exc).__name__}), so a later file could not know the spend")
+        self._save()
 
 
 def run_suite(*, base_url, auth_header, tier, scope="specific", family=None, variant_id=None,

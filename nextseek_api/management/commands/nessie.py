@@ -10,7 +10,8 @@ models) works with no separate ``django.setup()`` bootstrap.
 The harness drives cases through the real top-level router at ``--base-url``
 (default ``http://localhost:8000`` — gunicorn inside the same container),
 writes ``manifest.json`` + ``report.html`` under ``--out``, prints a summary,
-and exits non-zero iff a real (non ``known_fail``) case failed.
+and exits 1 iff a real (non ``known_fail``) case failed. A run that ``--max-usd``
+stopped exits 3 whatever its cases did, and lists the ids not run.
 
 Forced runs (the graph_search Nessie POC, all PAID at ``--tier full``):
 

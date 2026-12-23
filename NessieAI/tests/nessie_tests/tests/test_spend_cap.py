@@ -103,3 +103,22 @@ def test_a_consistency_group_is_one_case_and_is_never_stopped_inside(tmp_path, m
                          out_dir=tmp_path, post_query=lambda b: {}, get_progress=lambda t: {},
                          run_consistency=True, max_usd=1.0, spend_file=path)
     assert ran == [] and m.not_run == ["g1", "g2"]
+
+
+def test_a_case_the_harness_died_in_counts_at_its_reserve(tmp_path, monkeypatch):
+    def killed(v, **k):
+        raise KeyboardInterrupt
+    vs = [Variant(family="f", id="c.0", name="x", turns=[Turn(label="m", query="q")])]
+    monkeypatch.setattr(runner.corpus, "select", lambda *a, **k: vs)
+    monkeypatch.setattr(runner, "run_case", killed)
+    path = tmp_path / "spend.json"
+    path.write_text('{"spent": 1.0, "largest": 2.0}')
+    with pytest.raises(KeyboardInterrupt):
+        runner.run_suite(base_url="http://x", auth_header="x", tier="route", corpus_path=paths.NESSIE_CORPUS,
+                         out_dir=tmp_path, post_query=lambda b: {}, get_progress=lambda t: {},
+                         max_usd=9.0, spend_file=path)
+    after = runner.SpendCap(9.0, path)   # the next file of the launch
+    assert after.spent == pytest.approx(3.0) and after.largest == 2.0
+    assert not after.refuses() and runner.SpendCap(9.0, path).spent == pytest.approx(5.0)
+    after.add(NessieManifestEntry(id="a", family="f", tier="full", status="passed", cost=0.25, turns_sent=1))
+    assert runner.SpendCap(9.0, path).spent == pytest.approx(3.25)   # a finished case leaves no open mark
