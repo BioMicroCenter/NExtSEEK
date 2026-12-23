@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import sys
 
 
 def _norm_text(text: str) -> str:
@@ -175,14 +176,13 @@ def _legacy_shortlist(
     )
 
 
-def _legacy_shortlist_one(
-    user_text: str, items: list[dict], k: int | None, doc_fn, code_key: str | None,
-) -> list[dict]:
-    """Top ``k`` items by blended score, or every item ranked when ``k`` is None (no cut)."""
+def lexical_scores(
+    user_text: str, items: list[dict], doc_fn, code_key: str | None,
+) -> list[tuple[bool, float, dict]]:
+    """(the question holds the item's code, blended word score, item) for every item, in the catalog's own order."""
     q_norm = _norm_text(user_text)
     q_tokens = _tokenize(user_text)
-    if not q_norm:
-        return items[:k]
+    q_norm_nospace = q_norm.replace(" ", "")
     scored = []
     for item in items:
         doc, doc_tokens = doc_fn(item)
@@ -192,17 +192,24 @@ def _legacy_shortlist_one(
             overlap = (len(q_tokens & doc_tokens) / max(len(q_tokens), 1)) * 100.0
         code_bonus = 0.0
         code_hit = False
-        if code_key:
-            code = (item.get(code_key) or "").lower()
-            if code:
-                code_plain = code.replace(".", "")
-                q_norm_nospace = q_norm.replace(" ", "")
-                if code in q_norm or code_plain in q_norm_nospace:
-                    code_bonus += 35.0; code_hit = True
-                if code in q_tokens or code_plain in q_tokens:
-                    code_bonus += 15.0; code_hit = True
-        score = _score_pair(q_norm, doc_norm, overlap, code_bonus)
-        scored.append((code_hit, score, item))
+        code = (item.get(code_key) or "").lower() if code_key else ""
+        if code:
+            code_plain = code.replace(".", "")
+            if code in q_norm or code_plain in q_norm_nospace:
+                code_bonus += 35.0; code_hit = True
+            if code in q_tokens or code_plain in q_tokens:
+                code_bonus += 15.0; code_hit = True
+        scored.append((code_hit, _score_pair(q_norm, doc_norm, overlap, code_bonus), item))
+    return scored
+
+
+def _legacy_shortlist_one(
+    user_text: str, items: list[dict], k: int | None, doc_fn, code_key: str | None,
+) -> list[dict]:
+    """Top ``k`` items by blended score, or every item ranked when ``k`` is None (no cut)."""
+    if not _norm_text(user_text):
+        return items[:k]
+    scored = lexical_scores(user_text, items, doc_fn, code_key)
     scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
     return [item for _, _, item in scored[:k]]
 
@@ -220,83 +227,43 @@ def _hybrid_shortlist(
     """Run lexical + semantic + code-hit, fuse with RRF, dynamic-cutoff.
 
     Returns (shortlisted_items, ranks_dict) where ranks_dict is keyed by
-    the item's id_field value.
+    the item's id_field value. Every item returned is ``catalog``'s own row.
     """
     from chat_nextseek.helpers.tools.catalog_semantic import fuse_rrf, dynamic_cutoff  # noqa: PLC0415
 
-    q_norm = _norm_text(user_text)
-    q_tokens = _tokenize(user_text)
-
-    # The semantic index may be built from a richer catalog than `catalog`
-    # (e.g. FULL assays for embedding, MIN passed in here for LLM consumption).
-    # Map id_field → MIN entry so every returned item comes from `catalog`,
-    # never from sem_index._items_by_id.
-    catalog_by_id: dict[str, dict] = {item.get(id_field, ""): item for item in catalog}
-
-    def _to_min(item: dict) -> dict:
-        return catalog_by_id.get(item.get(id_field, ""), item)
-
-    # Lexical ranking — full catalog, sorted desc by score, take top max_k
-    lex_scored: list[tuple[dict, float]] = []
-    for item in catalog:
-        doc, doc_tokens = lex_doc_fn(item)
-        doc_norm = _norm_text(doc)
-        overlap = 0.0
-        if q_tokens and doc_tokens:
-            overlap = (len(q_tokens & doc_tokens) / max(len(q_tokens), 1)) * 100.0
-        code_bonus = 0.0
-        if code_key:
-            code = (item.get(code_key) or "").lower()
-            if code:
-                code_plain = code.replace(".", "")
-                q_norm_nospace = q_norm.replace(" ", "")
-                if code in q_norm or code_plain in q_norm_nospace:
-                    code_bonus += 35.0
-                if code in q_tokens or code_plain in q_tokens:
-                    code_bonus += 15.0
-        score = _score_pair(q_norm, doc_norm, overlap, code_bonus)
-        lex_scored.append((item, score))
-    lex_scored.sort(key=lambda x: -x[1])
+    # Lexical ranking: the whole catalog, sorted desc by score, take top max_k
+    lex_scored = lexical_scores(user_text, catalog, lex_doc_fn, code_key)
     lex_ranked: list[tuple[dict, float, int]] = [
-        (item, score, rank + 1) for rank, (item, score) in enumerate(lex_scored[:max_k])
+        (item, score, rank + 1)
+        for rank, (_, score, item) in enumerate(sorted(lex_scored, key=lambda x: -x[1])[:max_k])
     ]
 
-    # Semantic ranking
-    sem_ranked: list[tuple[dict, float, int]] = sem_index.query(user_text, top_n=max_k)
+    # Semantic ranking, over the rows of ``catalog`` only. The index is built from a richer catalog (full rows, also
+    # of assays this box does not serve), so it ranks everything and the rows not on offer are dropped before ranks
+    # are given: left in, they take places in the cutoff and the shortlist comes out short. Ids match ignoring case,
+    # as assay_catalog joins a box's titles to their definitions.
+    by_id: dict[str, dict] = {str(item.get(id_field) or "").casefold(): item for item in catalog}
+    on_offer = [
+        (by_id[key], score)
+        for item, score, _ in sem_index.query(user_text, top_n=sys.maxsize)
+        if (key := str(item.get(id_field) or "").casefold()) in by_id
+    ]
+    sem_ranked: list[tuple[dict, float, int]] = [
+        (item, score, rank + 1) for rank, (item, score) in enumerate(on_offer[:max_k])
+    ]
 
     # Code-hit set (unconditional inclusion)
-    code_hits: list[dict] = []
-    code_hit_ids: set[str] = set()
-    if code_key:
-        for item in catalog:
-            code = (item.get(code_key) or "").lower()
-            if not code:
-                continue
-            code_plain = code.replace(".", "")
-            q_norm_nospace = q_norm.replace(" ", "")
-            if code in q_norm or code_plain in q_norm_nospace or code in q_tokens or code_plain in q_tokens:
-                code_hits.append(item)
-                code_hit_ids.add(item.get(id_field, ""))
+    code_hits: list[dict] = [item for hit, _, item in lex_scored if hit]
+    code_hit_ids: set[str] = {item.get(id_field, "") for item in code_hits}
 
     # RRF fuse lex + sem
     fused = fuse_rrf(lex_ranked, sem_ranked, id_fn=lambda x: x.get(id_field, ""), k=60)
     fused_kept = dynamic_cutoff(fused, ratio=ratio, min_k=min_k, max_k=max_k)
 
     # Union: code-hits first (preserve catalog order), then fused minus duplicates.
-    # Remap every item to its MIN counterpart so the caller never sees objects
-    # that originated from the semantic index's (possibly richer) catalog.
     seen: set[str] = set()
     result: list[dict] = []
-    for item in code_hits:
-        item = _to_min(item)
-        key = item.get(id_field, "")
-        if key in seen:
-            continue
-        result.append(item); seen.add(key)
-    for item in fused_kept:
-        if item.get(id_field, "") not in catalog_by_id:  # only in the index's richer catalog: this box does not list it
-            continue
-        item = _to_min(item)
+    for item in code_hits + fused_kept:
         key = item.get(id_field, "")
         if key in seen:
             continue
