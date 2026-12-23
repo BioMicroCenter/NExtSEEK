@@ -1360,6 +1360,23 @@ def _entity_named_by_labs(config, lab_names: "list[str] | None") -> "dict | None
 TOP_TYPES_SHOWN = 5
 
 
+def _split_totals(block: dict) -> dict:
+    """How the lab and year counts add up against the report's total, computed so the writer never guesses it.
+    A single key is the scope, not a split (see ``_top_labs``)."""
+    total = block.get("rows_returned")
+    if not isinstance(total, int):
+        return {}
+    lines = []
+    for name, key in (("lab", "labs_table"), ("year", "years_table")):
+        table = block.get(key) or {}
+        if len(table) > 1:
+            added = sum(table.values())
+            relation = "equal to" if added == total else "more than" if added > total else "less than"
+            sum_text = f"{added:,}, {relation}"
+            lines.append(f"all {name} counts together add up to {sum_text} the total of {total:,}")
+    return {"split_totals": lines} if lines else {}
+
+
 def _types_not_itemised(table, shown: int = TOP_TYPES_SHOWN) -> "dict | None":
     """``{"types": n, "samples": m}`` for the sample types past the top ``shown`` of a sampletypes table, or None
     when all of them are itemised. The writer gets only the top types, so the reply must say what it left out."""
@@ -1546,6 +1563,7 @@ def run_reporter_summary(
             # global one — which is how task 812's prose reported 50,179 records for
             # a report whose samples block held 0.
             "scope": r.get("scope"),
+            **_split_totals(r),
         }
 
     reporter_summary: dict = {
@@ -1572,6 +1590,7 @@ def run_reporter_summary(
             "top_labs": _top_labs((reporter_result.get("protocols") or {}).get("labs_table")),
             "years": top_items((reporter_result.get("protocols") or {}).get("years_table"), 10),
             "scope": (reporter_result.get("protocols") or {}).get("scope"),
+            **_split_totals(reporter_result.get("protocols") or {}),
         }
         reporter_summary["published"] = {
             "samples": _sub_summary((reporter_result.get("published") or {}).get("samples") or {}),
@@ -1585,6 +1604,7 @@ def run_reporter_summary(
             "top_labs": _top_labs(reporter_result.get("labs_table")),
             "years": top_items(reporter_result.get("years_table"), 10),
             "top_months": top_items(reporter_result.get("months_table"), 12),
+            **_split_totals(reporter_result),
         })
         if shown := len(reporter_result.get("titles_preview") or []):
             total = reporter_result.get("titles_saved") or shown
