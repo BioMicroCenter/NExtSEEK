@@ -20,7 +20,7 @@ for r in an["rows"]:
             if not row:
                 res[v] = None; continue
             doc, toks = (cm._doc_from_sampletype if kind == "st" else cm._doc_from_assay)(row)
-            base = fuzz.token_set_ratio(cm._norm_text(q), cm._norm_text(doc))
+            base = fuzz.token_set_ratio(cm._content(q), cm._content(doc))
             res[v] = {"score": round(base * .6 + len(qt & toks) / len(qt) * 40, 1), "matched": sorted(qt & toks)}
         lost = sorted(set(res["old"]["matched"]) - set(res["new"]["matched"])) if res["old"] and res["new"] else None
         won = sorted(set(res["new"]["matched"]) - set(res["old"]["matched"])) if res["old"] and res["new"] else None

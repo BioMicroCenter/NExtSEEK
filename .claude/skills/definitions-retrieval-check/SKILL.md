@@ -46,6 +46,9 @@ Work in a scratch folder outside the repo (`W` below), with `S=.claude/skills/de
    `python3 $S/build_catalogs.py <old defs> $W/run/old --served <prod dump> [--ids <an export>]`
    `python3 $S/build_catalogs.py <new defs> $W/run/new --served <prod dump> [--add-served "<new title>"]`
    The mappers are read from `config.py` at run time, so they match the code under test.
+   Row order matters: equal scores keep the catalog's order, which is the table's own (oldest row first), while an
+   export is sorted by code. Put an export's rows in the order of an earlier dump, with the rows created since after
+   them in the order they were created, or the replay in step 3 matches the sets and not the order.
 3. **Replay production first (the gate on everything after it).** Put the recent production turns that have
    `shortlist.enabled` into `$W/replay_turns.json` (a JSON list of `recorded_all.json` rows), then run
    `bash $S/run.sh $W minilm -e HARNESS_MODE=replay`. Every turn's sample-type and assay shortlist must equal
@@ -80,9 +83,9 @@ the loss (`agents/entity.py` `HOUSE_SAMPLE_TYPES`): if one does, the user is not
 
 | symptom | usual cause |
 |---|---|
-| a type drops though its tags still match the question | the lexical score counts filler words ("that", "with", "the"), and the rewrite removed one; `explain_lex.py` shows the words |
-| many shortlists gain the same new row | a generic or "Retired: use X" definition. The catalog takes every definition row |
-| assay shortlists shrink | the embedding index holds definition rows the box does not serve. They take cutoff slots before the served filter drops them |
+| a type drops though its tags still match the question | other rows share more of the question's common words; `explain_lex.py` shows the words. A word that says nothing about any sample goes into `FILLER_WORDS` (`catalog_match.py`), after a run with and without it |
+| a "Retired: use X" row still enters a shortlist | the question names it (its code, or the assay's title), which is meant; otherwise its description does not open with "Retired" (`catalog_match.is_retired`) |
+| assay shortlists change size | the served titles changed: only rows the box serves are ranked |
 | embedding rank falls after a rewrite | MiniLM reads 256 tokens and the description is embedded last; check the truncation counts in the results meta |
 | a new column changes nothing | check whether anything under `NessieAI/` reads it (`git grep <column> -- NessieAI`) before measuring |
 

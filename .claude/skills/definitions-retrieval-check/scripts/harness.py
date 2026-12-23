@@ -3,7 +3,7 @@
 
 Runs in a throwaway --network none container from nextseek-nextseek:latest with this checkout's
 NessieAI mounted read-only over /app/NessieAI and the work folder at /work (scripts/run.sh).
-It calls the product's own functions; only the full lexical ranking is replayed (lex_rank).
+It calls the product's own functions.
 
 What Nessie does (vocabulary.resolve_vocabulary): shortlist_catalog
 over MIN_SAMPLETYPES (no cut, k_st=None) and MIN_ASSAYS (k_a=75), where MIN_ASSAYS is the box's
@@ -20,7 +20,6 @@ env: HARNESS_MODEL (embedder), HARNESS_VERSIONS (default "old,new": the run/<dir
 """
 import json
 import os
-import re
 import sys
 import time
 from pathlib import Path
@@ -67,29 +66,8 @@ def served_assays(ver, committed, titles):
 
 
 def lex_rank(q, items, doc_fn, code_key):
-    """A replay of _legacy_shortlist_one's scoring over every row (catalog_match.py)."""
-    q_norm, q_tokens = cm._norm_text(q), cm._tokenize(q)
-    if not q_norm:
-        return [(False, 0.0, it) for it in items]
-    scored = []
-    for item in items:
-        doc, doc_tokens = doc_fn(item)
-        doc_norm = cm._norm_text(doc)
-        overlap = 0.0
-        if q_tokens and doc_tokens:
-            overlap = (len(q_tokens & doc_tokens) / max(len(q_tokens), 1)) * 100.0
-        bonus, hit = 0.0, False
-        if code_key:
-            code = (item.get(code_key) or "").lower()
-            if code:
-                plain = code.replace(".", "")
-                if code in q_norm or plain in q_norm.replace(" ", ""):
-                    bonus += 35.0; hit = True
-                if code in q_tokens or plain in q_tokens:
-                    bonus += 15.0; hit = True
-        scored.append((hit, cm._score_pair(q_norm, doc_norm, overlap, bonus), item))
-    scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
-    return scored
+    """The product's own word score over every row, best first (the shortlist keeps only the top)."""
+    return sorted(cm.lexical_scores(q, items, doc_fn, code_key), key=lambda x: (x[0], x[1]), reverse=True)
 
 
 def build(ver, encoder):
