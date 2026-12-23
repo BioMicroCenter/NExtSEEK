@@ -1196,7 +1196,17 @@ def reporter_reply_footer(
         if not saved_files:
             lines.append("- **Download report:** none generated")
     else:
-        lines.append(f"- **Download report:** `{reporter_result.get('uuid_report_file')}`")
+        path = reporter_result.get("uuid_report_file") or reporter_result.get("report_file")
+        lines.append(f"- **Download report:** `{path}`" if path else "- **Download report:** none generated")
+
+    titles = (reporter_result.get("titles_preview") or []) if summary_mode == "protocols" else []
+    if titles:
+        note = f"- **Protocol titles ({len(titles)} of {reporter_result.get('titles_saved') or len(titles)}):**"
+        # The file is written before a lab scope narrows the result.
+        if (reporter_result.get("scope") or {}).get("kind") == "lab":
+            note += " the file is not narrowed to the lab"
+        lines.append(note)
+        lines.extend(f"  - `{title}`" for title in titles)
 
     if summary_mode in ("RPPR", "samples"):
         samples_block = reporter_result.get("samples") or {} if summary_mode == "RPPR" else reporter_result
@@ -1576,6 +1586,10 @@ def run_reporter_summary(
             "years": top_items(reporter_result.get("years_table"), 10),
             "top_months": top_items(reporter_result.get("months_table"), 12),
         })
+        if shown := len(reporter_result.get("titles_preview") or []):
+            total = reporter_result.get("titles_saved") or shown
+            count = f"all {total}" if shown == total else f"the first {shown} of {total}"
+            reporter_summary["titles_listed_below"] = f"{count} protocol titles are listed under your reply"
     elif summary_mode == "published":
         pub_samples = reporter_result.get("samples") or {}
         pub_protocols = reporter_result.get("protocols") or {}
