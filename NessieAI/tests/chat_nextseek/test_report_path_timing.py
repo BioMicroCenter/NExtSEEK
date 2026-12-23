@@ -67,4 +67,4 @@ def test_the_file_writing_is_marked(monkeypatch, tmp_path):
             uids=["D.SEQ-0"], log_dir=tmp_path, report_writer_fn=MagicMock(),
             report_coder_fn=MagicMock(return_value=_ROWS), per_sample_reports=False)
     names = [name for name, _ in scope.marks]
-    assert names[-2:] == ["files_start", "files_end"] and "run1_end" in names
+    assert names[-4:] == ["files_start", "workbook_start", "workbook_end", "files_end"] and "run1_end" in names

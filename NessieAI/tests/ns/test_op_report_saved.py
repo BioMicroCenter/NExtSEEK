@@ -113,3 +113,4 @@ def test_the_report_builder_keeps_the_log_in_the_result_its_bundle_stores(monkey
     log = outmod.session_reporter_result(result)["report_log"]
     assert log["failures"][0]["step"] == "run1" and "D.SEQ-0" not in json.dumps(log)
     assert {"prep", "coder1", "run1", "coder2", "run2"} <= set(log["steps"])
+    assert ("workbook" in log["steps"]) is ok

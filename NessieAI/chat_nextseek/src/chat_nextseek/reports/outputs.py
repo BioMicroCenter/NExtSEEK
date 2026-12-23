@@ -268,7 +268,7 @@ def _step(name: str):
         call_scope.mark(f"{name}_end")
 
 
-_STEP_MARK = re.compile(r"(prep|writer|coder\d|run\d|files)_(start|end)")
+_STEP_MARK = re.compile(r"(prep|writer|coder\d|run\d|workbook|files)_(start|end)")
 
 
 def report_log() -> dict | None:
@@ -792,6 +792,7 @@ def generate_report_outputs(
     if merged_path:
         saved_files["merged_report"] = merged_path
 
+    call_scope.mark("workbook_start")
     if report_type_label == "GEO" and merged_path:
         try:
             geo_workbooks = export_geo_report_to_seq_xlsx(
@@ -872,6 +873,8 @@ def generate_report_outputs(
                 print("[DEBUG][REPORTER_PRIDE] Exported SDRF:", sdrf_files)
         except Exception as e:
             print("[DEBUG][REPORTER_PRIDE] Failed to export SDRF:", repr(e))
+
+    call_scope.mark("workbook_end")
 
     meta_path = persist_report_file("report_metadata", meta_map, log_dir, kind="report")
     if meta_path:
