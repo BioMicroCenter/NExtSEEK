@@ -15,12 +15,37 @@ def _norm_text(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+#: Words that say how something is asked or joined, never what it is about. A definition that happens to hold "that"
+#: and "with" must not outrank the right one, so the word match drops them on both sides. Besides common English, the
+#: last line holds the words nearly every question here uses for anything at all, and half the definitions with them.
+#: A word that could name a sample, a method or a field does not belong here ("t" of T cell, "d" of D.SEQ).
+FILLER_WORDS = frozenset("""
+    a an the this that these those it its they them their there here
+    i me my we us our you your
+    is are was were be been being am do does did done have has had having
+    can could will would shall should may might must
+    of in on at to from by for with without within into onto as about between among through during than then
+    out up off over under because while
+    and or but if so not no nor also just only both either each every any all some such other more one ones
+    who whom whose which what when where why how many much
+    find show list give tell get see look looking want need please let know now instead again
+    s re ve ll
+    sample samples data dataset datasets
+""".split())
+
+
+def _content(text: str) -> str:
+    """``text`` normalized, without its filler words; kept whole when it holds nothing else."""
+    words = _norm_text(text).split()
+    return " ".join([w for w in words if w not in FILLER_WORDS] or words)
+
+
 def _tokenize(text: str) -> set[str]:
     """
-    Tokenize normalized text into a set with simple plural/ies reductions.
+    Tokenize normalized text into a set with simple plural/ies reductions, filler words left out.
     Expands tokens to catch small inflection variants while keeping output deterministic.
     """
-    tokens = set(_norm_text(text).split())
+    tokens = set(_content(text).split())
     expanded: set[str] = set()
     for t in tokens:
         expanded.add(t.rstrip("s"))
@@ -213,14 +238,16 @@ def _legacy_shortlist(
 def lexical_scores(
     user_text: str, items: list[dict], doc_fn, code_key: str | None,
 ) -> list[tuple[bool, float, dict]]:
-    """(the question holds the item's code, blended word score, item) for every item, in the catalog's own order."""
+    """(the question holds the item's code, blended word score, item) for every item, in the catalog's own order.
+
+    Codes are looked for in the whole question; the word score compares both sides without their filler words."""
     q_norm = _norm_text(user_text)
+    q_content = _content(user_text)
     q_tokens = _tokenize(user_text)
     q_norm_nospace = q_norm.replace(" ", "")
     scored = []
     for item in items:
         doc, doc_tokens = doc_fn(item)
-        doc_norm = _norm_text(doc)
         overlap = 0.0
         if q_tokens and doc_tokens:
             overlap = (len(q_tokens & doc_tokens) / max(len(q_tokens), 1)) * 100.0
@@ -233,7 +260,7 @@ def lexical_scores(
                 code_bonus += 35.0; code_hit = True
             if code in q_tokens or code_plain in q_tokens:
                 code_bonus += 15.0; code_hit = True
-        scored.append((code_hit, _score_pair(q_norm, doc_norm, overlap, code_bonus), item))
+        scored.append((code_hit, _score_pair(q_content, _content(doc), overlap, code_bonus), item))
     return scored
 
 

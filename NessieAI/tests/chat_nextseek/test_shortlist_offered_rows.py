@@ -1,7 +1,8 @@
-"""Which catalog rows a question may choose from (entity review, 2026-12-23).
+"""Which catalog rows a question may choose from, and what counts in the word match (entity review, 2026-12-23).
 
 1. The embedding ranking holds only rows on offer: a row the box does not serve takes no place in it.
 2. A retired definition ("Retired: use X.") is on offer only to a question that names it.
+3. Filler words ("that", "with", "show me") score nothing, in the question or in a definition.
 
 Every row here is invented, except where a test reads the committed catalog on purpose.
 """
@@ -16,7 +17,7 @@ import pytest
 import chat_nextseek
 from chat_nextseek.helpers.tools import catalog_match as cm
 from chat_nextseek.helpers.tools.catalog_match import shortlist_catalog
-from chat_nextseek.helpers.tools.catalog_semantic import SemanticIndex, doc_assay
+from chat_nextseek.helpers.tools.catalog_semantic import SemanticIndex, doc_assay, doc_sampletype
 
 CONTEXT = Path(chat_nextseek.__file__).parent / "context"
 
@@ -121,3 +122,52 @@ def test_the_committed_catalog_marks_every_retired_row_the_same_way():
                   if "retired" in [t.strip().lower() for t in (r.get("Tags") or "").split(",")]}
         assert tagged, f"no retired rows in {name}: this test no longer checks anything"
         assert {r.get("SampleType") or r["Name"] for r in rows if cm.is_retired(r)} == tagged
+
+
+# ---- 3. filler words ----
+
+def scores(question, rows):
+    return {r["SampleType"]: s for _, s, r in cm.lexical_scores(question, rows, cm._doc_from_sampletype, "SampleType")}
+
+
+def test_filler_words_in_a_definition_do_not_move_its_score():
+    plain = stype("GLS", "Glass", "Clear brittle solid used in windows", "glass")
+    wordy = dict(plain, SampleType="GLT", Description="This is the clear and brittle solid that is used in windows with")
+    plain = dict(plain, SampleType="GLT")
+    q = "Show me all the glass that we have with windows"
+    assert scores(q, [plain]) == scores(q, [wordy])
+
+
+def test_filler_words_in_the_question_do_not_move_a_score():
+    rows = [stype("GLS", "Glass", "Clear brittle solid", "glass"), stype("SND", "Sand", "Loose grains", "sand")]
+    assert scores("glass sand", rows) == scores("Can you show me which of our glass is with the sand?", rows)
+
+
+@pytest.mark.parametrize("question, code", [
+    ("Find me the owls that we have with wing and song data", "OWL"),
+    ("Which of our ferns do we have wing and song samples for?", "FRN"),
+])
+def test_wordy_definitions_do_not_crowd_out_the_type_the_question_names(question, code):
+    """The November case: the right type's terse new text lost its "that" and "with", and dozens of rows that only
+    shared such words with the question outranked it."""
+    rows = [stype("OWL", "Owl", "Night bird.", "owl, owls"), stype("FRN", "Fern", "Shade plant.", "fern, ferns")]
+    rows += [stype(f"X{i}", f"Thing {i}", "One of the things that we have, which you find with our data for me.",
+                   f"thing {i}") for i in range(30)]
+    ranked = sorted(cm.lexical_scores(question, rows, cm._doc_from_sampletype, "SampleType"), key=lambda x: -x[1])
+    assert ranked[0][2]["SampleType"] == code
+
+
+def test_a_question_of_filler_words_alone_still_ranks():
+    st, _, _ = shortlist_catalog("show me all of them", [stype("GLS", "Glass"), stype("SND", "Sand")], [])
+    assert len(st) == 2
+
+
+def test_no_filler_word_is_a_sample_type_code():
+    rows = json.loads((CONTEXT / "min_sampletypes_db.json").read_text(encoding="utf-8"))
+    codes = {c for r in rows for c in (r["SampleType"].lower(), r["SampleType"].lower().split(".")[-1])}
+    assert not codes & cm.FILLER_WORDS
+
+
+def test_doc_sampletype_is_unchanged_by_the_filler_rule():
+    """Only the word match drops filler words: the embedded text keeps whole sentences."""
+    assert "that is" in doc_sampletype(stype("GLS", "Glass", "A solid that is clear"))
