@@ -72,8 +72,9 @@ Work in a scratch folder outside the repo (`W` below), with `S=.claude/skills/de
    `HARNESS_REPO=<old checkout> bash $S/run.sh $W minilm -e HARNESS_VERSIONS=new -e HARNESS_TAG=_before`
    `bash $S/run.sh $W minilm -e HARNESS_VERSIONS=new -e HARNESS_TAG=_after`
    `python3 $S/compare_code.py $W $W/results_all-MiniLM-L6-v2_before.json $W/results_all-MiniLM-L6-v2_after.json --accepted <file>`
-   It lists every labelled item gained and lost and every row that vanished from all shortlists, and exits 1 on a loss
-   nobody has explained. A person accepts a loss, by name, in the `--accepted` file; never add one to make it pass.
+   It lists every labelled item gained and lost, every retired row now hidden behind its replacement, and every row that
+   vanished from all shortlists, and exits 1 on a vanished row or a loss nobody has explained. A failed `run.sh` exits
+   nonzero: do not compare after one, its older results file is still there. A person accepts a loss, by name, in the `--accepted` file; never add one to make it pass.
    Run it on the merged commit, and again on each box's own definitions before that box is rebuilt.
 
 One container at a time: on a laptop, wait for any other test container to finish first (`docker ps`).

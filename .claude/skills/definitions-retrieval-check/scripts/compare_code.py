@@ -10,14 +10,12 @@ usage: compare_code.py <work dir> <before.json> <after.json> [--accepted accepte
 
 Labels are analyze.py's: gold sample types (pass criteria), assays named in the question, production's own picks.
 They cannot see a row nobody labelled, so rows that were offered before and now never are count too, except a retired
-row whose replacement the box serves (catalog_match._on_offer hides those on purpose).
+row whose replacement the box serves (those are hidden on purpose, and printed as HIDDEN).
 Exit 1 when a labelled item leaves the shortlist and is not in --accepted, when a row vanishes from every shortlist,
 or when more is lost than gained.
 """
-import argparse, collections, importlib.util, json, re, statistics, sys
+import argparse, collections, json, re, statistics, sys
 from pathlib import Path
-
-MATCHER = Path(__file__).resolve().parents[4] / "NessieAI/chat_nextseek/src/chat_nextseek/helpers/tools/catalog_match.py"
 
 
 def norm(q):
@@ -51,34 +49,41 @@ def labels(work, version):
 
 
 def vanished(work, version, before, after):
-    """[(kind, row)]: offered to some question before and to none after, though the catalog does not retire it."""
-    spec = importlib.util.spec_from_file_location("catalog_match", MATCHER)
-    cm = importlib.util.module_from_spec(spec); spec.loader.exec_module(cm)
+    """[(kind, row, replacement or None)]: rows offered to some question before and to none after. The replacement is
+    the live row a retired row's own text gives, read here and not through the product, so a matcher that hides the
+    wrong row is seen."""
     load = lambda f: json.loads((work / f"run/{version}/{f}").read_text())
     served = {t.casefold() for t in load("served_titles.json")}
-    rows = {"st": (load("min_sampletypes_db.json"), "SampleType"),
-            "assays": ([r for r in load("min_assays_db.json") if r["Name"].casefold() in served], "Name")}
     out = []
-    for kind, (catalog, key) in rows.items():
+    for kind, key, rows in (("st", "SampleType", load("min_sampletypes_db.json")),
+                            ("assays", "Name", [r for r in load("min_assays_db.json") if r["Name"].casefold() in served])):
+        text = {r[key].casefold(): (r.get("Description") or "") for r in rows}
+        retired = {i: re.match(r"\s*retired\s*:\s*use\s+(.+?)(?:\.\s|\.?\s*$)", d, re.I | re.S) for i, d in text.items()}
+        live = {i for i, m in retired.items() if not m}
         offered = lambda d: {x.casefold() for r in d.values() for x in r[kind]}
-        kept = {r[key].casefold() for r in cm._on_offer("", catalog, key, lambda *_: False)}
-        out += [(kind, x) for x in sorted((offered(before) - offered(after)) & kept)]
+        for i in sorted(offered(before) - offered(after)):
+            named = retired.get(i) and {n.strip().casefold() for n in [retired[i][1], *re.split(r"\s+or\s+", retired[i][1])]}
+            out.append((kind, i, next(iter(sorted((named or set()) & live)), None)))
     return out
 
 
 def shortlists(path):
     doc = json.loads(Path(path).read_text())
     version = next(k for k in doc["rows"][0] if k not in ("id", "query"))
-    return version, {r["query"]: r[version] for r in doc["rows"]}
+    rows = {r["query"]: r[version] for r in doc["rows"]}
+    off = sum(r.get("enabled") is not True for r in rows.values())
+    if off:
+        sys.exit(f"{path}: {off} questions ran without the embedding index; the run says nothing about production")
+    return version, rows, {k: doc["meta"].get(k) for k in ("model", "ratio", "min_k", "max_k", "k_st", "k_a")}
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("work", type=Path); ap.add_argument("before"); ap.add_argument("after"); ap.add_argument("--accepted")
     a = ap.parse_args()
-    (version, before), (_, after) = shortlists(a.before), shortlists(a.after)
-    if before.keys() != after.keys():
-        sys.exit("the two results hold different questions: rerun both on the same questions.json")
+    (version, before, setup), (version_after, after, setup_after) = shortlists(a.before), shortlists(a.after)
+    if version != version_after or before.keys() != after.keys():
+        sys.exit("the two results hold different definitions or questions: rerun both on the same work folder")
     accepted = json.loads(Path(a.accepted).read_text()) if a.accepted else {}
     checks = [(q, k, x) for q, want in labels(a.work, version) for k, x in sorted(want)]
     was = {c for c in checks if c[2] in before[c[0]][c[1]]}
@@ -88,12 +93,13 @@ def main():
     for word, items in (("GAINED", gained), ("LOST", lost)):
         for q, _, x in items:
             print(f"{word:7}{x} | {q[:110]}" + (f" | accepted: {accepted[q][x]}" if (q, _, x) in lost and (q, _, x) not in unexplained else ""))
-    gone = vanished(a.work, version, before, after)
-    for _, x in gone:
-        print(f"VANISHED {x} | offered before, now on no question's list")
+    left = vanished(a.work, version, before, after)
+    gone = [x for _, x, use in left if use is None]
+    for _, x, use in left:
+        print(f"HIDDEN {x} | retired, replaced by {use}" if use else f"VANISHED {x} | offered before, now on no question's list")
     size = lambda d, k: statistics.median(len(r[k]) for r in d.values())
     print(json.dumps({"questions": len(before), "labelled items": len(checks), "on the list before": len(was),
-                      "on the list after": len(now), "gained": len(gained), "lost": len(lost), "lost, not explained": len(unexplained), "vanished": len(gone),
+                      "on the list after": len(now), "gained": len(gained), "lost": len(lost), "lost, not explained": len(unexplained), "vanished": len(gone), "hidden as retired": len(left) - len(gone), "setup": setup if setup == setup_after else [setup, setup_after],
                       "median list size (types, assays)": [[size(before, "st"), size(before, "assays")], [size(after, "st"), size(after, "assays")]]}, indent=1))
     ok = bool(checks) and not unexplained and not gone and len(gained) >= len(lost)
     print("PASS" if ok else "FAIL")

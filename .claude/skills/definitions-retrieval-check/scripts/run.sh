@@ -20,4 +20,4 @@ timeout -k 10 1800 docker run --rm --network none --memory 3g --user "$(id -u):$
   -e HF_HUB_OFFLINE=1 -e TRANSFORMERS_OFFLINE=1 -e HARNESS_MODEL=$MODEL "$@" \
   -v "$REPO/NessieAI:/app/NessieAI:ro" -v "$WD:/work" \
   nextseek-nextseek:latest /work/tools/harness.py 2>&1 \
-  | grep -v "Loading weights\|LOAD REPORT\|position_ids\|^Key \|^---\|^Notes\|UNEXPECTED\|Token indices\|^$" || true
+  | { grep -v "Loading weights\|LOAD REPORT\|position_ids\|^Key \|^---\|^Notes\|UNEXPECTED\|Token indices\|^$" || true; }

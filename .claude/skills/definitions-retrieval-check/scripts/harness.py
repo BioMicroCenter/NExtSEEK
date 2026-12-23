@@ -80,7 +80,7 @@ def build(ver, encoder):
                                        ("full_as", "assays_db.json"), ("committed_as", "min_assays_db.json"),
                                        ("titles", "served_titles.json"))}
     c["min_as"] = served_assays(ver, c["committed_as"], c["titles"])
-    cache = WORK / "cache" / SLUG / ver
+    cache = WORK / "cache" / (SLUG + TAG) / ver  # by tag: the cache is keyed by rows and model, not by the code that writes their text
     c["st_idx"] = cs.SemanticIndex(c["full_st"], "sampletypes", cs.doc_sampletype,
                                    lambda x: x.get("SampleType", ""), cache, MODEL, encoder=encoder)
     c["as_idx"] = cs.SemanticIndex(c["full_as"], "assays", cs.doc_assay,
