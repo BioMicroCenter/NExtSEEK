@@ -140,7 +140,7 @@ populating rows.
 
 "Harmonize / normalize / standardize these values" means: map the stored values of one attribute onto the house ontology terms. A mapping the user supplies ("X means Y") is the same task: check each target with the snippet and reply in the same form. Discovery is Step 0 and the write-out is the Required Flow; only the steps below are new.
 
-1. Find the values and their counts, held to the curator's projects: the previous turn's rows when it listed them, else one `nextseek-aggregate` call.
+1. Read the stored spellings of the attribute, whichever attribute it is, and their counts, held to the curator's projects, with one `nextseek-aggregate` call, also when an earlier turn listed them. Never take a Before value or a count from an earlier listing: a listing may group values case-folded.
 2. Look the attribute up in `/app/plugins/nextseek/context/ONTOLOGIES.json` (sample type + attribute name) and read every ontology file that covers it.
 3. Match each value with the snippet below, nothing looser. A value equal to `r["TERM"]` exactly is already harmonized. When several ontologies cover the attribute, take the first that matches. Never map a value the snippet does not match: put your guess as a question.
 
