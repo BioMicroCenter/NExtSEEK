@@ -1190,10 +1190,11 @@ def run_tier2(config, inp: ReviewInput, review: GraphReview, *, budget_s: float 
             if n is not None and owner == variant.check and isinstance(out.suggestion, dict):
                 out.suggestion["expected_count"] = n
 
-        def drop_if_all_hold(variant: _Variant, timeout_s: int) -> None:
+        def drop_if_all_hold(variant: _Variant) -> None:
             """Drop the finding and its chip when the graph shows no matched record without the named value. A count
             that failed or was not run leaves the review as Tier 1 wrote it."""
             cypher, parameters, value = variant.without
+            timeout_s = max(1, min(COUNT_TIMEOUT_S, int(budget_s - (_clock() - t0))))
             got = count_of(config, cypher, parameters, timeout_s=timeout_s)
             total = got.get("total") if got.get("ok") else None
             out.variants.append({"edit": f"{variant.check}: matched records without the value", "total": total,
@@ -1231,7 +1232,7 @@ def run_tier2(config, inp: ReviewInput, review: GraphReview, *, budget_s: float 
             if total is None:
                 return False
             if total == 1 and variant.without and budget_s - (_clock() - t0) >= MIN_START_S:
-                drop_if_all_hold(variant, timeout_s)
+                drop_if_all_hold(variant)
             fact = variant.fact(total, original)
             if fact:
                 disclose(fact)

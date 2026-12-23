@@ -1486,3 +1486,32 @@ def test_a_slow_turn_keeps_the_finding(monkeypatch):
     inp.elapsed_ms = g2.SKIP_AFTER_MS + 1
     out = g2.run_tier2(object(), inp, review)
     assert asked == [] and out.suggestion["label"] == "Only Orchard"
+
+
+@pytest.mark.parametrize("case", SOLE_CASES, ids=["real", "other"])
+def test_the_without_statement_is_proven_for_a_member(monkeypatch, case):
+    inp, review = _sole_review(case)
+    asked = _graph_holds(monkeypatch, distinct=1, without=0)
+    g2.run_tier2(object(), inp, review)
+    outcome = scope_cypher(*asked[-1], MEMBER)
+    assert isinstance(outcome, Scoped), getattr(outcome, "reasons", None)
+
+
+def test_count_of_reads_no_rows_as_a_known_zero(fake_driver):
+    fake_driver(_Session([], total=0))
+    got = g2.count_of(_cfg(), "MATCH (t:T_TIS) WITH t WHERE t.Project IS NULL RETURN 1 AS n", {})
+    assert got["ok"] and got["total"] == 0
+
+
+def test_the_second_count_gets_only_what_is_left_of_the_budget(monkeypatch):
+    inp, review = _sole_review(SOLE_CASES[1])
+    now, timeouts = [0.0], []
+    monkeypatch.setattr(g2, "_clock", lambda: now[0])
+
+    def count_of(config, cypher, parameters, *, timeout_s=10):
+        timeouts.append(timeout_s)
+        now[0] += 5.0
+        return {"ok": True, "total": 1 if "RETURN DISTINCT" in cypher else 0, "error": None, "elapsed_ms": 5000}
+    monkeypatch.setattr(g2, "count_of", count_of)
+    g2.run_tier2(object(), inp, review, budget_s=8.0)
+    assert timeouts[1] <= 3
