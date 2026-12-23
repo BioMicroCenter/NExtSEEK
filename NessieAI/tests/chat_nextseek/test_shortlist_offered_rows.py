@@ -1,8 +1,10 @@
 """Which catalog rows a question may choose from, and what counts in the word match (entity review, 2026-12-23).
 
 1. The embedding ranking holds only rows on offer: a row the box does not serve takes no place in it.
-2. A retired definition ("Retired: use X.") is on offer only to a question that names it.
+2. A retired definition ("Retired: use X.") gives way to X: it is on offer only to a question that names it, or when
+   X is not on the list.
 3. Filler words ("that", "with", "show me") score nothing, in the question or in a definition.
+4. The rows closest in meaning always stay, and a word ranking in which nothing matched has no vote.
 
 Every row here is invented, except where a test reads the committed catalog on purpose.
 """
@@ -106,11 +108,28 @@ def test_a_retired_sample_type_is_named_by_its_code_as_a_word(question, offered)
     assert "CEX" in [r["SampleType"] for r in st]
 
 
+@pytest.mark.parametrize("indexed", [True, False], ids=["embedding", "words only"])
+def test_a_retired_row_stays_when_the_row_it_points_to_is_not_on_the_list(tmp_path, indexed):
+    """A box can serve the old title alone: hiding it would leave that assay with no row at all."""
+    old = assay("Slow Cooling", RETIRED, "slow cooling, retired")
+    rows = [old, assay("Etching", "Acid on glass.")]
+    idx = index(rows, "Name", ["Slow Cooling", "Etching"], tmp_path) if indexed else None
+
+    def names(served):
+        return {r["Name"] for r in shortlist_catalog("Which samples were cooled slowly?", [], served, assay_index=idx)[1]}
+
+    assert "Slow Cooling" in names(rows)
+    assert "Slow Cooling" in names(rows + [assay("Annealing Analysis", "Another assay whose title starts alike.")])
+    assert "Slow Cooling" in names([old, assay("Annealing", "Retired: use Tempering. Nobody serves that either.")])
+    assert "Slow Cooling" not in names(rows + [assay("annealing", "Slow cooling of glass, spelled the box's way.")])
+
+
 @pytest.mark.parametrize("description, retired", [
-    ("Retired: use CEX.", True), ("  retired. Use CEX.", True), ("", False), (None, False),
+    ("Retired: use CEX.", True), ("  retired: Use CEX.", True), ("", False), (None, False),
     ("Holds samples. It replaces the retired type LYS.", False), ("Retirement study visits.", False),
+    ("Retired breeder mice kept for ageing studies.", False), ("Retired: nobody knows what this was.", False),
 ])
-def test_only_a_description_that_opens_with_retired_marks_a_row(description, retired):
+def test_only_a_description_that_opens_with_retired_use_marks_a_row(description, retired):
     assert cm.is_retired({"Description": description}) is retired
 
 
@@ -171,3 +190,55 @@ def test_no_filler_word_is_a_sample_type_code():
 def test_doc_sampletype_is_unchanged_by_the_filler_rule():
     """Only the word match drops filler words: the embedded text keeps whole sentences."""
     assert "that is" in doc_sampletype(stype("GLS", "Glass", "A solid that is clear"))
+
+
+def test_the_words_every_question_uses_here_are_filler_too():
+    rows = [stype("GLS", "Glass", "Clear solid.", "glass"),
+            stype("D.GLS", "Glass Data", "Data files of samples, one sample per data file.", "sample data, dataset")]
+    assert scores("glass", rows) == scores("glass sample data and datasets", rows)
+
+
+def test_filler_words_leave_both_sides_of_the_text_comparison():
+    """The question's words partly miss the row, so the row's own length counts in the comparison."""
+    row = stype("GLS", "Glass", "Brittle pane", "glass")
+    wordy = dict(row, Description="Brittle and this is what we have with the pane of it")
+    q = "glass quartz feldspar basalt"
+    assert scores(q, [row]) == scores(q, [wordy])
+
+
+def test_a_question_of_filler_words_alone_keeps_its_words():
+    assert cm._content("Show me all of them") == "show me all of them"
+
+
+def test_a_code_is_looked_for_in_the_whole_question():
+    """ "a" is filler, but it is also the first half of a code typed with a space."""
+    rows = [stype("A.GEX", "Gene Expression"), stype("GLS", "Glass")]
+    assert [hit for hit, _, _ in cm.lexical_scores("a gex", rows, cm._doc_from_sampletype, "SampleType")] == [True, False]
+
+
+# ---- 4. the two rankings together ----
+
+def test_the_rows_closest_in_meaning_always_stay(tmp_path):
+    """Thirty rows share the question's odd words, and none of the three closest in meaning does."""
+    near = ["Near 1", "Near 2", "Near 3"]
+    rows = [assay(f"Wordy {i}", "zigzag quux") for i in range(30)] + [assay(n) for n in near]
+    order = near + [f"Wordy {i} " for i in range(30)]
+    names, _ = assays_for("zigzag quux", rows, rows, order, tmp_path, min_k=5, max_k=20)
+    assert set(near) <= set(names)
+
+
+def test_a_word_ranking_in_which_nothing_matched_has_no_vote(tmp_path):
+    rows = [assay(f"Assay {i}") for i in range(20)]
+    order = [f"Assay {i} " for i in reversed(range(20))]
+    for r in rows:
+        r["Tags"] = "x"                        # so each text starts with its own name and a space
+    _, diag = assays_for("zzz", rows, rows, order, tmp_path, min_k=5, max_k=20)
+    assert {n: (r["lex"], r["fused"]) for n, r in diag["assay_ranks"].items() if r["sem"] == 1} == {"Assay 19": (None, 1)}
+    assert all(r["lex"] is None for r in diag["assay_ranks"].values())
+
+
+def test_the_word_ranking_still_answers_when_the_question_cannot_be_embedded(tmp_path):
+    rows = [assay("Assay A"), assay("Assay B")]
+    idx = index(rows, "Name", ["Assay A", "Assay B"], tmp_path)
+    idx.query = lambda text, top_n: []         # what SemanticIndex.query answers when the encoder fails
+    assert len(shortlist_catalog("zzz", [], rows, assay_index=idx)[1]) == 2

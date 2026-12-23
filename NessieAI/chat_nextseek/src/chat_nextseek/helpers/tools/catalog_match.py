@@ -17,7 +17,7 @@ def _norm_text(text: str) -> str:
 
 #: Words that say how something is asked or joined, never what it is about. A definition that happens to hold "that"
 #: and "with" must not outrank the right one, so the word match drops them on both sides. Besides common English, the
-#: last line holds the words nearly every question here uses for anything at all, and half the definitions with them.
+#: last two lines hold the words nearly every question here uses for anything at all, and the definitions with them.
 #: A word that could name a sample, a method or a field does not belong here ("t" of T cell, "d" of D.SEQ).
 FILLER_WORDS = frozenset("""
     a an the this that these those it its they them their there here
@@ -31,6 +31,7 @@ FILLER_WORDS = frozenset("""
     find show list give tell get see look looking want need please let know now instead again
     s re ve ll
     sample samples data dataset datasets
+    type types record records use uses used using called
 """.split())
 
 
@@ -88,12 +89,12 @@ def _doc_from_assay(assay: dict) -> tuple[str, set[str]]:
     return doc, _tokenize(doc)
 
 
-#: How a curator marks a definition nobody should pick any more: its description opens "Retired: use <the live row>."
-_RETIRED = re.compile(r"\s*retired\b", re.IGNORECASE)
+#: How a curator retires a definition: its description opens "Retired: use <the row that replaced it>."
+_RETIRED = re.compile(r"\s*retired\s*:\s*use\s+(.+)", re.IGNORECASE | re.DOTALL)
 
 
 def is_retired(row: dict) -> bool:
-    """True when the row's description opens with "Retired"."""
+    """True when the row's description opens with "Retired: use ..."."""
     return bool(_RETIRED.match(str(row.get("Description") or "")))
 
 
@@ -110,10 +111,19 @@ def _names_assay(text: str, row: dict) -> bool:
     return any(f" {t} " in q for t in titles)
 
 
-def _on_offer(text: str, rows: list[dict] | None, named) -> list[dict]:
-    """The rows this question may choose from: a retired one only when the question names it, since samples filed
-    under it are still there. Anything else goes to the row that replaced it."""
-    return [r for r in rows or [] if not is_retired(r) or named(text or "", r)]
+def _on_offer(text: str, rows: list[dict] | None, id_field: str, named) -> list[dict]:
+    """The rows this question may choose from. A retired row gives way to the row that replaced it, unless the
+    question names it (samples filed under it are still there) or the replacement is not on this box's list: then
+    the old row is the only one the box has for that kind of thing, whatever its text says."""
+    rows = rows or []
+    live = {str(r.get(id_field) or "").casefold() for r in rows if not is_retired(r)} - {""}
+
+    def replaced(row: dict) -> bool:
+        m = _RETIRED.match(str(row.get("Description") or ""))
+        use = m[1].casefold() if m else ""
+        return any(use.startswith(i) and not use[len(i):len(i) + 1].isalnum() for i in live)
+
+    return [r for r in rows if not replaced(r) or named(text or "", r)]
 
 
 def _score_pair(query_norm: str, doc_norm: str, overlap_pct: float, code_bonus: float) -> float:
@@ -161,8 +171,8 @@ def shortlist_catalog(
       3. Any unexpected failure inside the hybrid path → fall through to
          legacy lexical path; `diagnostics.fallback_reason` records why.
 
-    On every path a retired definition is a candidate only for a question that
-    names it (`_on_offer`).
+    On every path a retired definition gives way to the one that replaced it
+    (`_on_offer`).
     """
     diagnostics: dict = {
         "sampletype_codes": [],
@@ -173,8 +183,8 @@ def shortlist_catalog(
         "fallback_reason": None,
     }
 
-    sampletypes = _on_offer(user_text, sampletypes, _names_type)
-    assays = _on_offer(user_text, assays, _names_assay)
+    sampletypes = _on_offer(user_text, sampletypes, "SampleType", _names_type)
+    assays = _on_offer(user_text, assays, "Name", _names_assay)
 
     # Path 1/3: no/unready indexes → legacy
     st_ready = sampletype_index is not None and getattr(sampletype_index, "ready", False)
@@ -233,6 +243,10 @@ def _legacy_shortlist(
         _legacy_shortlist_one(user_text, sampletypes or [], k_st, _doc_from_sampletype, code_key="SampleType"),
         _legacy_shortlist_one(user_text, assays or [], k_a, _doc_from_assay, code_key=None),
     )
+
+
+#: The rows closest in meaning to the question that always stay on the shortlist, whatever the word match says.
+KEEP_CLOSEST = 3
 
 
 def lexical_scores(
@@ -313,6 +327,11 @@ def _hybrid_shortlist(
         (item, score, rank + 1) for rank, (item, score) in enumerate(on_offer[:max_k])
     ]
 
+    # A word ranking in which no row shares a word with the question orders the catalog by chance: no vote.
+    q_tokens = _tokenize(user_text)
+    if sem_ranked and not any(q_tokens & lex_doc_fn(item)[1] for item in catalog):
+        lex_ranked = []
+
     # Code-hit set (unconditional inclusion)
     code_hits: list[dict] = [item for hit, _, item in lex_scored if hit]
     code_hit_ids: set[str] = {item.get(id_field, "") for item in code_hits}
@@ -321,10 +340,11 @@ def _hybrid_shortlist(
     fused = fuse_rrf(lex_ranked, sem_ranked, id_fn=lambda x: x.get(id_field, ""), k=60)
     fused_kept = dynamic_cutoff(fused, ratio=ratio, min_k=min_k, max_k=max_k)
 
-    # Union: code-hits first (preserve catalog order), then fused minus duplicates.
+    # Union: code-hits first (preserve catalog order), then fused, then the rows closest in meaning, which a row
+    # low in the word ranking can otherwise push under the cutoff; minus duplicates.
     seen: set[str] = set()
     result: list[dict] = []
-    for item in code_hits + fused_kept:
+    for item in code_hits + fused_kept + [item for item, _, rank in sem_ranked if rank <= KEEP_CLOSEST]:
         key = item.get(id_field, "")
         if key in seen:
             continue
