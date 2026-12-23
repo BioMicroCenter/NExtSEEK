@@ -280,3 +280,52 @@ def test_supplies_inputs_only():
     t = time.perf_counter()
     assert not followup.supplies_inputs_only("ZZQ-990101QQZ-1\n" * 500 + " x")
     assert time.perf_counter() - t < 0.5
+
+
+# ------------------------------------------------------------------ files NExtSEEK builds (operator 2026-12-23)
+# A repository deposit, a NIH/RPPR progress report and an nf-core samplesheet are the report and pipeline
+# builders' files: naming one as a workbook or CSV no longer moves the follow-up off the router's choice.
+_NS_BUILT = [
+    "build me the GEO workbook of those 141 D.SEQ records from the previous message",
+    "Make the SRA submission spreadsheet for these samples",
+    "Put together a GEO submission report for these",
+    "Put together the PRIDE submission file for those mass spec samples",
+    "I need a workbook to submit these samples to GEO",
+    "Make a spreadsheet for submission to SRA for those",
+    "Write an NIH progress report for those projects",
+    "Give me the RPPR progress report file for those",
+    "Create the nf-core samplesheet csv for those samples",
+    "Make me a sample sheet file for nf-core from those",
+]
+
+
+@pytest.mark.parametrize("query", _NS_BUILT)
+def test_a_file_nextseek_builds_keeps_the_routers_choice(router_says_ns, split, query):
+    d = policy._decide_route(_User(), _Req(query), force_cc=False,
+                             history=[_turn(cc_router.ROUTE_NS)], chat_log=[_entry(cc_router.ROUTE_NS)])
+    assert d is router_says_ns, d.reasoning
+
+
+@pytest.mark.parametrize("query", [
+    "Make me a workbook of those samples.",
+    "Make a chart of those.",
+    "Export those with their GEO accessions to a spreadsheet",
+    "Make a spreadsheet of those with their GEO submission dates",
+    "Export those to a spreadsheet for my NIH progress report",
+    "Plot the GEO submission dates of those",
+    "Write a script that builds the GEO submission for those",
+    "Compare those to our GEO submission and send me the file",
+    "Download that report",
+    "Make the GEO workbook from that file",
+])
+def test_other_files_for_those_still_go_to_cc(router_says_ns, split, query):
+    d = policy._decide_route(_User(), _Req(query), force_cc=False,
+                             history=[_turn(cc_router.ROUTE_NS)], chat_log=[_entry(cc_router.ROUTE_NS)])
+    assert d.route == cc_router.ROUTE_CC and d.source == "followup", d.reasoning
+
+
+@pytest.mark.parametrize("query", [_NS_BUILT[0], _NS_BUILT[5], _NS_BUILT[7]])
+def test_a_chat_that_used_cc_still_keeps_them(router_says_ns, split, query):
+    d = policy._decide_route(_User(), _Req(query), force_cc=False,
+                             history=[_turn(cc_router.ROUTE_CC)], chat_log=[_entry(cc_router.ROUTE_CC)])
+    assert d.route == cc_router.ROUTE_CC and d.source == "sticky", d.reasoning
