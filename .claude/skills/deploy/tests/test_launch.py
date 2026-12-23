@@ -2487,3 +2487,55 @@ def test_tunnel_runs_ssh_in_the_foreground_and_returns_its_exit(monkeypatch):
 def test_tunnel_needs_ports_in_the_box_config(capsys, inst, why):
     code, out = run(["tunnel", "--instance", inst, "--print"], capsys)
     assert code == 2 and why in out.err
+
+
+# ---- the spending stop (--max-usd): the runner caps the launch and reports a stop ----
+def paid_nessie(tmp_path):
+    return {"nessie": {"cases": [{"file": _cases_file(tmp_path), "cc_turns_estimate": 1}]},
+            "paid": {"approved": True, "budget_usd": 7.5, "approved_by": "operator"}}
+
+
+def test_the_runner_caps_nessie_at_the_briefs_budget(tmp_path, capsys):
+    d, text = rendered_runner(tmp_path, capsys, **paid_nessie(tmp_path))
+    assert "--max-usd 7.5 --spend-file /app/runs/spend-20260926-1300.json" in text
+
+
+def test_a_budget_stop_is_a_finding_and_the_run_is_still_pulled(tmp_path, capsys):
+    d, text = rendered_runner(tmp_path, capsys, **paid_nessie(tmp_path))
+    block = text[text.index("  # the launch's spend"):]
+    block = block[:block.index("\n  done\n") + len("\n  done\n")]
+    (tmp_path / "in").mkdir()
+    (tmp_path / "in" / "c.json").write_text("{}")
+    stub = ('docker(){ echo "$*" >> calls; case "$*" in *"manage.py nessie"*) return 3;; esac; return 0; }\n'
+            'say(){ echo "$*" >> status; }\n'
+            'IN=in L=. H=. TAG=T INSTANCE=dev CASES=c.json NESSIE_FLAGS= CI_WRITE_USER=u NESSIE_ON=X\n')
+    r = subprocess.run(["bash", "-c", stub + block], cwd=tmp_path, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    status, calls = (tmp_path / "status").read_text(), (tmp_path / "calls").read_text()
+    assert "NESSIE_EXIT run=dev-c exit=3" in status and "FINDING BUDGET_STOP run=dev-c" in status
+    assert "cp nextseek:/app/runs/dev-c" in calls
+    assert "test -f /app/runs/spend-T.json || echo '{\"spent\": 0, \"largest\": 0}' > /app/runs/spend-T.json" in calls
+
+
+@pytest.mark.parametrize("code", [255, 124])
+def test_a_dropped_watch_says_the_run_goes_on_and_how_to_look_again(tmp_path, capsys, monkeypatch, code):
+    rc, out, d = preflight(tmp_path, capsys, good_preflight())
+    assert rc == 0, out.err
+    (tmp_path / "watch.sh").write_text("true\n")
+    calls = []
+
+    def dropped(cmd, *a, **k):   # the ssh client gave up, or the call timed out
+        calls.append(cmd)
+        if code == 124:
+            raise subprocess.TimeoutExpired(cmd, 1)
+        return subprocess.CompletedProcess(cmd, 255, stderr=b"Timeout, server box not responding.")
+    monkeypatch.setattr(L.subprocess, "run", dropped)
+    rc, out = run(["ssh", "--brief", str(d / "brief.json"), "--purpose", "watch",
+                   "--script", str(tmp_path / "watch.sh"), "--out", str(d / "watch.out")], capsys)
+    text = out.out + out.err
+    assert rc == 7 and len(calls) == 1 and (d / ".ssh-failed").exists()   # one connection, no retry
+    assert "goes on on the box" in text and "tmux session launch-20260926-1300" in text
+    assert text.index("HTTPS") < text.index("uv run")
+    again = (f"uv run {Path(L.__file__).resolve()} ssh --brief {d / 'brief.json'} --purpose watch --script "
+             f"{tmp_path / 'watch.sh'} --out {d / 'watch.out'} --after-failure \"<the operator's words>\"")
+    assert again in text

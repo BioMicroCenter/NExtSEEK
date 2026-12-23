@@ -36,6 +36,17 @@ def _copy_row_format(ws: Worksheet, source_row: int, target_row: int) -> None:
         tgt.hyperlink = cell.hyperlink
 
 
+def _insert_block(ws: Worksheet, at: int, amount: int, source_row: int, inserts: list[int]) -> None:
+    """Insert ``amount`` rows at ``at``, each formatted as ``source_row`` (which lies above ``at``), and add them to
+    ``inserts``. One ``insert_rows`` call: openpyxl shifts every cell below on each call."""
+    if amount <= 0:
+        return
+    ws.insert_rows(at, amount)
+    for row in range(at, at + amount):
+        inserts.append(row)
+        _copy_row_format(ws, source_row, row)
+
+
 def _write_cell(ws: Worksheet, row: int, col: int, value: Any) -> None:
     """
     Write a value into a worksheet cell unless the value is None.
@@ -350,13 +361,7 @@ def _populate_geo_seq_workbook(wb, report: Mapping[str, Any]) -> None:
     # The template's example library rows are sample_start_row..53; its ranges there are rebuilt at the end.
     detached = _detach_block_ranges(meta_sheet, sample_start_row, 53)
     inserts: list[int] = []  # every row inserted, in order, so the other ranges can follow
-    if extra_sample_rows:
-        template_row = 52
-        insert_at = template_row + 1
-        for offset in range(extra_sample_rows):
-            meta_sheet.insert_rows(insert_at + offset)
-            inserts.append(insert_at + offset)
-            _copy_row_format(meta_sheet, template_row, insert_at + offset)
+    _insert_block(meta_sheet, 53, extra_sample_rows, 52, inserts)
 
     def set_sample_field(row_idx: int, header_key: str, value: Any, occurrence: int = 0) -> None:
         key = _normalize_sheet_label(header_key)
@@ -423,11 +428,8 @@ def _populate_geo_seq_workbook(wb, report: Mapping[str, Any]) -> None:
         probe_row += 1
 
     extra_dp_rows = max(0, len(data_processing_steps) - data_processing_rows_available)
-    for i in range(extra_dp_rows):
-        insert_at = base_data_processing_row + data_processing_rows_available + i
-        meta_sheet.insert_rows(insert_at)
-        inserts.append(insert_at)
-        _copy_row_format(meta_sheet, base_data_processing_row + data_processing_rows_available - 1, insert_at)
+    after_steps = base_data_processing_row + data_processing_rows_available
+    _insert_block(meta_sheet, after_steps, extra_dp_rows, after_steps - 1, inserts)
 
     first_dp_label = meta_sheet.cell(row=base_data_processing_row, column=1).value or "*data processing step"
     for idx, step in enumerate(data_processing_steps):
@@ -451,14 +453,8 @@ def _populate_geo_seq_workbook(wb, report: Mapping[str, Any]) -> None:
     # ---- Paired-end experiments ----
     paired_header_row = _find_paired_end_header_row(meta_sheet)
     paired_data_start_row = paired_header_row + 1
-    paired_label_row_template = paired_data_start_row
 
-    if len(paired_end_experiments) > 1:
-        for i in range(len(paired_end_experiments) - 1):
-            insert_at = paired_data_start_row + i + 1
-            meta_sheet.insert_rows(insert_at)
-            inserts.append(insert_at)
-            _copy_row_format(meta_sheet, paired_label_row_template, insert_at)
+    _insert_block(meta_sheet, paired_data_start_row + 1, len(paired_end_experiments) - 1, paired_data_start_row, inserts)
 
     for idx, entry in enumerate(paired_end_experiments):
         if not isinstance(entry, Mapping):

@@ -215,17 +215,44 @@ _EXPRESSION_ASK = re.compile(
 )
 
 
+# Files NExtSEEK builds itself: a repository deposit, a NIH/RPPR progress report, an nf-core samplesheet (operator
+# 2026-12-23). Naming one as a workbook, file or report does not make the follow-up CC-shaped, so it keeps the router's
+# choice; asking for a chart, code, a comparison or analysis beside it still does (_BEYOND_A_BUILT_FILE).
+_NS_BUILT_FILE = re.compile(
+    r"\b(?:GEO|SRA|PRIDE)\s+(?:(?:metadata|sequencing|sample)\s+){0,2}(?:submission|deposit\w*|package|workbook|"
+    r"spreadsheet)\b"
+    r"|\b(?:submit|submitting|submission|deposit|depositing|deposition)\s+(?:(?:those|these|them|the|my|our)\s+(?:\w+\s+){0,2}?)?"
+    r"(?:to|for)\s+(?:GEO|SRA|PRIDE)\b"
+    r"|\bRPPR\b|\b(?:NIH|(?<!in )progress)\b(?:[\s/-]+\w+){0,2}?\s+report\b"
+    r"|\bsamplesheets?\b|\bnf-?core\s+sample\s+sheets?\b|\bsample\s+sheets?\b[^.?!]{0,30}?\bnf-?core\b",
+    re.IGNORECASE,
+)
+# The words are there but the built file is not what is asked for: a chart or code beside it, a deposit's dates or
+# accessions as columns, or a data table wanted for a report.
+_BEYOND_A_BUILT_FILE = re.compile(
+    r"\b(?:plot\w*|charts?|figures?|visuali[sz]\w*|code|scripts?|python|compar\w*|analy[sz]\w*)\b"
+    r"|\b(?:submission|deposit)\s+(?:dates?|accessions?|status|ids?|numbers?|links?)\b"
+    r"|\b(?:spreadsheet|workbook|csv|tsv|excel|xlsx|table|list)\b[^.?!]{0,60}?\b(?:for|in)\s+(?:my|our|the|an?)\s+"
+    r"(?:[\w-]+\s+){0,3}?(?:report|RPPR)\b",
+    re.IGNORECASE)
+
+
 def followup_shape(query: str | None) -> str | None:
     """Which engine a follow-up needs: ``"cc"``, ``"ns"``, or None when ``query`` is not a follow-up.
 
     ``"cc"`` when the message names a file or download, a chart, code, or a comparison, summary or
     analysis (other than an expression comparison, ``_EXPRESSION_ASK``), or points at an artifact
-    ("that chart", "the file"); every other follow-up is ``"ns"``.
+    ("that chart", "the file"); every other follow-up is ``"ns"``, and so is one asking for a file NExtSEEK builds
+    (``_NS_BUILT_FILE``).
     """
     cue = followup_cue(query)
     if cue is None:
         return None
     text = " ".join(str(query or "").split())
+    # "that file" anywhere, not only as the first cue: an earlier cue ("that-search") can label the same words.
+    if (_NS_BUILT_FILE.search(text) and not dict(_CUES)["that-artifact"].search(text)
+            and not _BEYOND_A_BUILT_FILE.search(text)):
+        return "ns"
     if cue == "that-artifact" or _CC_SHAPE.search(_EXPRESSION_ASK.sub(" ", text)):
         return "cc"
     return "ns"

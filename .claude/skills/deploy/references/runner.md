@@ -83,6 +83,7 @@ CI_NEW_REDS <ids>
 PINNED <file> measured={...} dropped=<ids>   # a cases file's non-empty _measure block re-pinned on this box
 FINDING PIN_FAILED <file> see <launch>/pin-<file>.log; this file's run was skipped
 NESSIE_START run=... utc=... login=admin|member  /  NESSIE_EXIT run=... exit=1 utc=...
+FINDING BUDGET_STOP run=... stopped on budget; ...
 STOPPED: <why>
 STOPPED: runner killed by SIGHUP after: <last line>      # its tmux died, or it was killed
 STOPPED: runner gone without finishing (its tmux or process died) after: <last line>   # written by the watcher
@@ -92,7 +93,9 @@ ALL_DONE
 ```
 
 `NESSIE_EXIT exit=1` means at least one non-known_fail case failed; it is not an infrastructure
-failure. A cases file whose pin failed has no NESSIE_START, so the Nessie section can hold fewer runs
+failure. `exit=3` is the spending stop, also a `FINDING BUDGET_STOP`: the brief's `budget_usd` caps all
+cases files of the launch through `/app/runs/spend-<TAG>.json`, and the run's log and report.html list
+the cases not run. A cases file whose pin failed has no NESSIE_START, so the Nessie section can hold fewer runs
 than the brief has cases files: count them against the `FINDING PIN_FAILED` lines.
 The `utc=` stamps are the `--since/--until` for `fetch_run.py` (the app clock is UTC).
 
@@ -115,6 +118,9 @@ hours. If the status has not moved for 30 minutes, report it; do not kill anythi
 uv run $K/launch.py ssh --brief $D/brief.json --purpose pull     # -> $D/box.tgz, unpacked into $D
 ```
 
+Old container logs are on the box, not in the pull: `<repo>/container-logs/<UTC time>-<container>.log.gz`,
+saved by `./startup.sh rebuild` before it removes a container, readable by the deploy account only, 90 days.
+
 ## The one-connection rule, as code
 
 `launch.py ssh` is the only door. It builds the transport per instance (dev: the whole remote
@@ -122,7 +128,7 @@ command as ONE argument, `echo <b64> | base64 -d | sudo -n -u <run_as> bash -l`,
 quoting trap cannot happen; prod: direct key login), holds a lock per launch folder so a second
 connection is refused, appends every connection to `$D/connections.jsonl`, and after one failed
 connection (exit 255 or a timeout) refuses every later one with exit 7 until the operator clears it
-(`--after-failure "<their words>"`). A timeout on port 22 is usually the VPN or a struggling
+(`--after-failure "<their words>"`). A dropped watch prints that the run goes on on the box, and the look-again command. A timeout on port 22 is usually the VPN or a struggling
 box: check the front door over HTTPS, then report.
 
 A read-only script of your own (a re-pin batch) goes through the same door:

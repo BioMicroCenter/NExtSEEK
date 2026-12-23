@@ -1168,6 +1168,9 @@ def runner_values(data: dict, brief: BriefForm, d: Path, exp_full: str, cases: l
         flags.append(f"--force-route {brief.nessie.force_route}")
     if brief.nessie and brief.nessie.pace_s:
         flags.append(f"--pace {brief.nessie.pace_s}")
+    if brief.nessie and brief.paid:
+        # the brief's budget is the run's cap; every case file of the launch adds to one spend file (run.sh)
+        flags.append(f"--max-usd {brief.paid.budget_usd} --spend-file /app/runs/spend-{tag}.json")
     markers = "\n".join(
         f"  marker {m.container} {shlex.quote(m.file)} '{m.pattern}'" for m in brief.live_markers) or "  :"
     return {
@@ -1396,8 +1399,15 @@ def _run_ssh(a, inst: rules.Instance, d: Path, tag: str, script: str) -> int:
     ledger(d, entry)
     if code in (124, 255):
         (d / ".ssh-failed").write_text(f"{a.purpose}: exit {code} at {entry['end']}: {err[:200]}")
-        raise Stop(EXIT_SSH, [f"the {a.purpose} connection to {inst.box} failed (exit {code}: {err[:200]}). "
-                              "One try, then report. Do not loop."])
+        lines = [f"the {a.purpose} connection to {inst.box} failed (exit {code}: {err[:200]}). "
+                 "One try, then report. Do not loop."]
+        if a.purpose == "watch":   # the runner is in tmux on the box and does not need this connection
+            again = shlex.join(["uv", "run", str(Path(__file__).resolve()), "ssh", "--brief", a.brief,
+                                "--purpose", "watch", "--script", a.script, *(["--out", a.out] if a.out else [])])
+            lines += [f"The run goes on on the box, in tmux session launch-{tag}. Check the front door over "
+                      "HTTPS first, then report. When the operator clears it, look again with:",
+                      f"  {again} --after-failure \"<the operator's words>\""]
+        raise Stop(EXIT_SSH, lines)
     if a.purpose == "pull" and code == 0:
         subprocess.run(["tar", "xzf", str(out_path), "-C", str(d)], check=False)
         print(f"OK: pulled into {d}")

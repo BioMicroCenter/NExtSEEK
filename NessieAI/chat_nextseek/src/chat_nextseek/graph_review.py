@@ -868,6 +868,9 @@ NARROW_QUERY = "{question} Count only {type_name} records whose {attribute} is {
 NARROW_QUERY_NO_TYPE = "{question} Count only records whose {attribute} is {value}."
 
 
+#: The fact for a value the question names that the query never applies.
+NOT_FILTERED_FACT = "The question names '{value}', but the search did not filter on it."
+
 #: The fact for a named value the query matched only as free text, when that text also matches other stored values.
 TEXT_MATCH_FACT = "The search matched '{value}' as text, which also matches {others}."
 
@@ -944,7 +947,7 @@ def _unapplied_value(t: _Turn) -> _Finding | None:
                 if not _tokens(vn) <= named:
                     if len(vn) < 3:         # a short code is no proof the question named it (TB for tuberculosis)
                         continue
-                    fact = f"The question names '{v}', but the search did not filter on it."
+                    fact = NOT_FILTERED_FACT.format(value=v)
                     return _Finding(f"question names {lab}.{attr}='{v}', Cypher never applies it", fact,
                                     _narrow_suggestion(t, lab, attr, str(v), fact))
                 if _tokens(vn) <= strict_named:

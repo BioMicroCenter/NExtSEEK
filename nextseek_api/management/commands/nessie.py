@@ -10,7 +10,8 @@ models) works with no separate ``django.setup()`` bootstrap.
 The harness drives cases through the real top-level router at ``--base-url``
 (default ``http://localhost:8000`` — gunicorn inside the same container),
 writes ``manifest.json`` + ``report.html`` under ``--out``, prints a summary,
-and exits non-zero iff a real (non ``known_fail``) case failed.
+and exits 1 iff a real (non ``known_fail``) case failed. A run that ``--max-usd``
+stopped exits 3 whatever its cases did, and lists the ids not run.
 
 Forced runs (the graph_search Nessie POC, all PAID at ``--tier full``):
 
@@ -58,6 +59,15 @@ class Command(BaseCommand):
                             help="Read the password from the environment variable NAME. The "
                                  "value is never printed.")
         parser.add_argument("--pace", type=float, default=0.0)
+        parser.add_argument("--max-usd", type=float, default=None,
+                            help="Run-level USD ceiling: no further case starts once spent + "
+                                 "reserve would pass it (reserve: $0.50 or the dearest case so "
+                                 "far), so one unusually dear case can still pass it. A turn with "
+                                 "no observed cost counts $0.50. Exit 3 when it stops the run.")
+        parser.add_argument("--spend-file", default=None,
+                            help="With --max-usd. Carries the spend across the runs of one launch. "
+                                 "It must exist: start it as {\"spent\": 0, \"largest\": 0}. A "
+                                 "missing or unreadable one stops the run.")
         parser.add_argument(
             "--consistency", action="store_true",
             help="Run the #33 consistency groups (auto-on for --tier full).",
@@ -140,6 +150,8 @@ class Command(BaseCommand):
                 force_parser_mode=opts["force_parser_mode"],
                 prompt_variant=opts["prompt_variant"],
                 on_case=self._progress_printer(),
+                max_usd=opts["max_usd"],
+                spend_file=opts["spend_file"],
             )
         except runner.BundleReaderUnavailable as e:
             # Raised before the first turn (runner.check_bundle_reader), e.g. when the
@@ -156,6 +168,8 @@ class Command(BaseCommand):
             raise CommandError(
                 f"{', '.join(arms_only)} only applies to --arms; a normal run has no resume "
                 f"and no turn cap.")
+        if opts["spend_file"] and opts["max_usd"] is None:
+            raise CommandError("--spend-file needs --max-usd.")
         if opts["force_parser_mode"] and opts["force_route"] != "ns":
             raise CommandError(
                 "--force-parser-mode needs --force-route ns: the switch lives in the NS "
@@ -169,6 +183,9 @@ class Command(BaseCommand):
 
     @staticmethod
     def _check_arms(opts, runner) -> list[str]:
+        if opts["max_usd"] is not None or opts["spend_file"]:
+            raise CommandError("--max-usd and --spend-file do not apply to --arms; cap it with "
+                               "--max-turns.")
         if not opts["cases"]:
             raise CommandError("--arms needs --cases: the arms run exactly the questions of a "
                                "cases file.")
@@ -382,6 +399,8 @@ class Command(BaseCommand):
             for e in real_fails:
                 detail = e.reason or ", ".join(e.failed_criteria)
                 w(f"    - {e.family}/{e.id}  [{e.status}]  {detail}")
+        elif manifest.budget_stop:
+            w(self.style.ERROR("GATE: INCOMPLETE (stopped on budget; no real failures among the cases run)"))
         else:
             w(self.style.SUCCESS("GATE: PASS (no real failures)"))
         if known_failed:
@@ -392,6 +411,14 @@ class Command(BaseCommand):
         w("")
         w(f"  report:   {out}/report.html")
         w(f"  manifest: {out}/manifest.json")
+
+        if manifest.budget_stop:
+            w("")
+            w(self.style.ERROR(f"STOPPED ON BUDGET: {manifest.budget_stop}. "
+                               f"Not run ({len(manifest.not_run)}):"))
+            for case_id in manifest.not_run:
+                w(f"    - {case_id}")
+            raise SystemExit(3)
 
         # Non-zero exit iff a real (non known_fail) case failed, so CI/gates work.
         if runner.gate_failed(manifest):

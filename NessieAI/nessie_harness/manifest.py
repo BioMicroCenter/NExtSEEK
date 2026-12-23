@@ -222,6 +222,9 @@ class NessieManifest(BaseModel):
     base_url: str | None = None
     git_sha: str | None = None
     entries: list[NessieManifestEntry] = Field(default_factory=list)
+    # A `--max-usd` run that stopped: why, and the ids it never started.
+    budget_stop: str | None = None
+    not_run: list[str] = Field(default_factory=list)
 
 
 # Entry statuses that mean the harness never issued a request for this case.

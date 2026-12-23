@@ -259,3 +259,33 @@ def test_a_parser_force_needs_the_ns_route(extra, suite, tmp_path):
     with pytest.raises(CommandError, match="--force-route ns"):
         _call("--tier", "full", "--force-parser-mode", "graph", *extra, "--out", str(tmp_path))
     assert suite == {}
+
+
+# ── --max-usd (a normal run's spending stop) ─────────────────────────────────
+
+def test_the_cap_and_spend_file_reach_the_run(suite, monkeypatch, tmp_path):
+    monkeypatch.setenv(PW_ENV, SECRET)
+    _call("--tier", "route", "--out", str(tmp_path), "--max-usd", "22", "--spend-file", "s.json")
+    assert suite["max_usd"] == 22.0 and suite["spend_file"] == "s.json"
+
+
+def test_a_run_stopped_on_budget_exits_3_and_lists_the_ids(monkeypatch, tmp_path):
+    monkeypatch.setenv(PW_ENV, SECRET)
+    stopped = _manifest().model_copy(update={"budget_stop": "stopped on budget: x", "not_run": ["q.later"]})
+    monkeypatch.setattr(runner, "run_suite", lambda **kw: stopped)
+    out = io.StringIO()
+    with pytest.raises(SystemExit) as e:
+        call_command("nessie", "--tier", "route", "--out", str(tmp_path), "--password-env", PW_ENV,
+                     "--max-usd", "1", stdout=out)
+    assert e.value.code == 3
+    assert "STOPPED ON BUDGET" in out.getvalue() and "q.later" in out.getvalue()
+    assert "GATE: PASS" not in out.getvalue()
+
+
+@pytest.mark.parametrize("extra", [["--spend-file", "s.json"], ["--arms", "graph", "--max-usd", "1"]])
+def test_a_cap_that_would_not_apply_is_refused(suite, arms, monkeypatch, tmp_path, extra):
+    monkeypatch.setenv(PW_ENV, SECRET)
+    args = _arms_args(tmp_path, *extra) if "--arms" in extra else ["--tier", "route", *extra]
+    with pytest.raises(CommandError, match="max-usd"):
+        _call(*args)
+    assert suite == {} and arms == {}

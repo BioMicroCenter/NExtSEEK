@@ -13,7 +13,7 @@ from typing import Any, Mapping, Sequence
 from openpyxl import load_workbook
 from openpyxl.worksheet.worksheet import Worksheet
 
-from .geo_xlsx import _copy_row_format, _write_cell
+from .geo_xlsx import _insert_block, _write_cell
 
 
 def _extract_sra_section_reports(
@@ -60,11 +60,7 @@ def _write_template_rows(
     ws = wb[sheet_name]
     headers = _worksheet_headers(ws, header_row=header_row)
 
-    if len(rows) > 1:
-        for i in range(len(rows) - 1):
-            insert_at = template_row + i + 1
-            ws.insert_rows(insert_at)
-            _copy_row_format(ws, template_row, insert_at)
+    _insert_block(ws, template_row + 1, len(rows) - 1, template_row, [])
 
     for row_idx, row in enumerate(rows, start=template_row):
         for col_idx, header in enumerate(headers, start=1):

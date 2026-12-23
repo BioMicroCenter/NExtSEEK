@@ -806,7 +806,7 @@ def _set_bedrock_key_impl(*, expires: str) -> None:
     state = load_instance(REPO_ROOT)
     env = state.compose_env() if state else {}
     key = (getpass.getpass("New Bedrock API key (hidden): ") if sys.stdin.isatty() else sys.stdin.readline())
-    from startup.lib import web_swap
+    from startup.lib import container_logs, web_swap
     from startup.lib.docker_ops import DockerOpsError
 
     def recreate(services) -> None:
@@ -814,6 +814,7 @@ def _set_bedrock_key_impl(*, expires: str) -> None:
         # the same gap-free swap a rebuild uses: the old web finishes its chat turns while the new one starts.
         in_place = [s for s in services if s != "web"]
         ui.info(f"recreating {', '.join(in_place)}")
+        container_logs.save_services(REPO_ROOT, env, in_place, warn=ui.warn)
         compose_up(in_place, REPO_ROOT, env, force_recreate=True, no_deps=True)
         ui.info("swapping web (the old container finishes its chat turns first; this can take minutes)")
         web_swap.swap(web_swap.make_runner(REPO_ROOT, env), REPO_ROOT, say=ui.info, warn=ui.warn)
@@ -1055,7 +1056,7 @@ def rebuild(
     ),
 ) -> None:
     """Safely rebuild a first-party component without touching volumes."""
-    from startup.lib import web_swap
+    from startup.lib import container_logs, web_swap
     from startup.lib.docker_ops import compose_build, compose_up
     from startup.lib.deploy_source import DeploySourceError, resolve_verified_source
     from startup.lib.rebuild_policy import resolve_component
@@ -1146,6 +1147,9 @@ def rebuild(
             env=state.compose_env(),
             builder=builder,
         )
+    def keep_logs(*services: str) -> None:
+        container_logs.save_services(REPO_ROOT, state.compose_env(), services, warn=ui.warn)
+
     if policy.restart_services and restart:
         # The web server is replaced without a gap unless the operator asked for
         # stop-first or the new image carries a migration (old code must not run on
@@ -1177,6 +1181,7 @@ def rebuild(
             ui.warn("the app containers change user (to 10001): no swap. Stopping web, nextseek and the "
                     "sidecar, fixing ownership of every volume and bind, then starting the sidecar and "
                     "the app; users see the restart page meanwhile.")
+            keep_logs(*ownership.STOP_SERVICES)   # before the stop: a slow save must not lengthen it
             try:
                 with ui.spinner("stopping web, nextseek and the sidecar"):
                     volumes.stop_app_services(REPO_ROOT, state.compose_env())
@@ -1204,6 +1209,10 @@ def rebuild(
                         f"about a minute. {why}")
         in_place = tuple(s for s in policy.restart_services
                          if s != "web" and not (switchover_sidecar and s == "nextseek-sidecar"))
+        # Every save before the first recreate: stop-first web is down until the worker is back. The swap saves web
+        # itself, and the switchover has saved its three.
+        keep_logs(*(s for s in policy.restart_services if not (s == "web" and swap_web)
+                    and not (switchover_sidecar and s in ownership.STOP_SERVICES)))
         with ui.spinner(f"recreating {policy.name} runtimes"):
             if "web" in policy.restart_services and not swap_web:
                 # Stop-first: web alone, before the worker. The old web drains and
@@ -1263,6 +1272,7 @@ def rebuild(
         # Its own step: nginx only (--no-deps), never SEEK, neo4j or anything else.
         ui.step(1, 1, "recreating the front door (nextseek_nginx) for docker/nginx.conf")
         seek_before = validate.seek_started_at(REPO_ROOT, state.compose_env())
+        container_logs.save_services(REPO_ROOT, state.compose_env(), ("nextseek_nginx",), warn=ui.warn)
         compose_up(
             services=("nextseek_nginx",),
             project_dir=REPO_ROOT,

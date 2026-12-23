@@ -1011,6 +1011,8 @@ def _mock_rebuild(
     )
     monkeypatch.setattr(docker_ops, "compose_build", lambda **kwargs: None)
     monkeypatch.setattr(docker_ops, "compose_up", lambda **kwargs: None)
+    from startup.lib import container_logs
+    monkeypatch.setattr(container_logs, "save_services", lambda *args, **kwargs: None)
     _stub_web_swap(monkeypatch)
     _stub_ownership(monkeypatch)
     monkeypatch.setattr(registry_push, "push_baselines", lambda *args, **kwargs: ())

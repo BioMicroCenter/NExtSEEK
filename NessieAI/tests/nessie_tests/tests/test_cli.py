@@ -266,10 +266,10 @@ def test_bayesian_refuses_every_other_selection_source(extra, monkeypatch, capsy
     assert "--bayesian" in msg and extra[0] in msg
 
 
-@pytest.mark.parametrize("extra", [["--max-usd", "40"], ["--resume"],
+@pytest.mark.parametrize("extra", [["--resume"],
                                    ["--full-timeout", "900"]])
 def test_the_paired_only_flags_refuse_to_be_silently_ignored(extra, monkeypatch, capsys):
-    """The mirror hazard. `run_suite` has no budget ceiling, no resume and no
+    """The mirror hazard. `run_suite` has no resume and no
     per-turn deadline parameter, so accepting these on a normal run would leave an
     operator believing a spending cap is in force on a paid full-tier run while
     nothing whatsoever is capped."""
@@ -583,3 +583,27 @@ def test_full_tier_whose_reader_reads_another_instance_refuses_before_the_first_
     out = capsys.readouterr().out
     assert "nothing was billed" in out and "http://h:8000" in out
     assert not (tmp_path / "manifest.json").exists()
+
+
+def test_a_normal_run_stopped_on_budget_exits_3_and_lists_the_ids(monkeypatch, tmp_path, capsys):
+    from NessieAI.tests.nessie_tests.manifest import NessieManifest
+    seen = {}
+
+    def stopped(**kw):
+        seen.update(kw)
+        return NessieManifest(started_at="a", ended_at="b", tier=kw["tier"], scope=kw["scope"],
+                              budget_stop="stopped on budget: x", not_run=["q.later"])
+    monkeypatch.setattr(cli.runner, "run_suite", stopped)
+    monkeypatch.setenv("NEXTSEEK_NESSIE_AUTH", "Basic x")
+    assert cli.main(["--base-url", "http://x", "--tier", "route", "--out", str(tmp_path),
+                     "--max-usd", "1"]) == 3
+    out = capsys.readouterr().out
+    assert seen["max_usd"] == 1.0 and "stopped on budget: x" in out and "q.later" in out
+
+
+def test_bayesian_refuses_a_spend_file(monkeypatch, capsys):
+    _tripwire_on_every_spend(monkeypatch)
+    with pytest.raises(SystemExit) as e:
+        cli.main(["--base-url", "http://x", "--bayesian", "--max-usd", "40", "--spend-file", "s.json"])
+    assert e.value.code == 2
+    assert "--spend-file" in capsys.readouterr().err.split("error:", 1)[1]

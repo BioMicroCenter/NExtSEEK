@@ -42,7 +42,8 @@ from dataclasses import dataclass
 from typing import Callable
 
 from . import graph_catalog
-from .graph_review import (DISCLOSURE_MAX, SAMPLE_ID_COLUMNS, TERM, VALUES_CAP, CatalogProvider, GraphReview,
+from .graph_review import (DISCLOSURE_MAX, NOT_FILTERED_FACT, SAMPLE_ID_COLUMNS, TERM, VALUES_CAP, CatalogProvider,
+                           Check, GraphReview,
                            ReviewInput, _contains_filters, _equality_filters, _excluded_terms, _free_text_terms,
                            _resolve, _var_labels, in_list_filters)
 from .graph_scope import scope_of
@@ -656,6 +657,9 @@ class _Variant:
     #: The same edit on the statement as the model wrote it, before ``_row_level``: what a click on the chip runs
     #: (``rerun_statement``). None when the chip has no statement of its own.
     readable: tuple[str, dict] | None = None
+    #: (the matched records that do not hold the named value, the value): counted only when the variant found one
+    #: distinct value; none means the value narrows nothing and the finding is dropped.
+    without: tuple[str, dict, str] | None = None
 
 
 def _differs(n: int, original: int | None) -> bool:
@@ -906,12 +910,18 @@ def _breakdown_variant(cy: str, params: dict, detail: str) -> _Variant | None:
     new = (f"{cy[:ret.start].rstrip()}\nWITH {var} WHERE {var}.{attr} IS NOT NULL\n"
            f"RETURN DISTINCT {var}.{attr} AS value")
     shown = value if len(value) <= 40 else value[:39].rstrip() + "…"
+    param, k = "review_value", 1
+    while param in params:
+        k += 1
+        param = f"review_value_{k}"
+    without = (f"{cy[:ret.start].rstrip()}\nWITH {var} WHERE {var}.{attr} IS NULL OR {var}.{attr} <> ${param}\n"
+               "RETURN 1 AS n")
 
     def fact(n, original):
         return (f"The matched records hold {n:,} different values where the question named '{shown}'."
                 if n >= 2 else None)
     return _Variant("unapplied_value", f"unapplied_value: distinct {attr} values", new, dict(params), fact,
-                    sets_expected=False)
+                    sets_expected=False, without=(without, {**params, param: value}, value))
 
 
 #: Tier 2's facts for a value the question names that the query never applies, bound only inside an EXISTS
@@ -1180,6 +1190,26 @@ def run_tier2(config, inp: ReviewInput, review: GraphReview, *, budget_s: float 
             if n is not None and owner == variant.check and isinstance(out.suggestion, dict):
                 out.suggestion["expected_count"] = n
 
+        def drop_if_all_hold(variant: _Variant) -> None:
+            """Drop the finding and its chip when the graph shows no matched record without the named value. A count
+            that failed or was not run leaves the review as Tier 1 wrote it."""
+            cypher, parameters, value = variant.without
+            timeout_s = max(1, min(COUNT_TIMEOUT_S, int(budget_s - (_clock() - t0))))
+            got = count_of(config, cypher, parameters, timeout_s=timeout_s)
+            total = got.get("total") if got.get("ok") else None
+            out.variants.append({"edit": f"{variant.check}: matched records without the value", "total": total,
+                                 "elapsed_ms": got.get("elapsed_ms"), "ok": total is not None})
+            if total != 0:
+                return
+            said = NOT_FILTERED_FACT.format(value=value)
+            if owner == variant.check and isinstance(out.suggestion, dict):
+                said, out.suggestion = out.suggestion.get("reason") or said, None
+            out.disclosure = (out.disclosure or "").replace(said, "").replace("  ", " ").strip() or None
+            out.checks = [Check(c.name, False, "dropped: every matched record holds the named value")
+                          if c.name == variant.check else c for c in out.checks]
+            if not out.suggestion and not out.disclosure:
+                out.verdict = "ok"
+
         def apply(variant: _Variant) -> bool:
             """Run one variant, record it, disclose its fact; False when it gave nothing to read."""
             timeout_s = max(1, min(COUNT_TIMEOUT_S, int(budget_s - (_clock() - t0))))
@@ -1201,6 +1231,8 @@ def run_tier2(config, inp: ReviewInput, review: GraphReview, *, budget_s: float 
             out.variants.append({"edit": variant.edit, "total": total, "elapsed_ms": got.get("elapsed_ms"), "ok": ok})
             if total is None:
                 return False
+            if total == 1 and variant.without and budget_s - (_clock() - t0) >= MIN_START_S:
+                drop_if_all_hold(variant)
             fact = variant.fact(total, original)
             if fact:
                 disclose(fact)

@@ -2,6 +2,7 @@ from __future__ import annotations
 import contextlib
 import dataclasses
 import json
+import math
 import os
 import re
 import subprocess
@@ -422,12 +423,91 @@ def run_case(v, *, tier, post_query, get_progress, bundle_reader=None,
         **case_money(turns_meta, turns_sent=turns_sent))
 
 
+#: What a turn with no observed cost is charged against `--max-usd`, and the least a case reserves.
+UNPRICED_TURN_USD = 0.50
+
+
+class SpendCap:
+    """`--max-usd` of a normal run, shared by the files of one launch through `spend_file`.
+
+    Before each case (a consistency group is one) nothing more is started when
+    spent + reserve > cap, reserve being the larger of $0.50 and the dearest case seen
+    so far. One unusually dear case can therefore still pass the cap. A turn with no
+    observed cost counts $0.50 and a partly observed one at least that, never zero.
+
+    A case's reserve is written to the file as `open` when it starts and dropped when its
+    cost is written, so a harness killed mid-case does not leave that case free.
+
+    The harness never creates `spend_file`: whoever starts the launch writes
+    `{"spent": 0, "largest": 0}` once. A missing or unreadable one stops the run, so a
+    lost file cannot reset the spend to zero.
+    """
+
+    def __init__(self, max_usd=None, spend_file=None):
+        self.max_usd, self.path = max_usd, Path(spend_file) if spend_file else None
+        self.spent = self.largest = 0.0
+        self.stop: str | None = None
+        if self.path is None:
+            return
+        try:
+            state = json.loads(self.path.read_text())
+            self.spent, self.largest = float(state["spent"]), float(state["largest"])
+            self.spent += float(state.get("open", 0.0))   # a case started and never priced
+            if not (math.isfinite(self.spent) and math.isfinite(self.largest)):
+                raise ValueError("not a finite number")
+        except (OSError, ValueError, KeyError, TypeError) as exc:
+            self.stop = (f"stopped on budget: the spend file {self.path} is missing or unreadable "
+                         f"({type(exc).__name__}), so what this launch already spent is unknown")
+
+    def refuses(self) -> bool:
+        """Asked once before each case. False also records that the case has started."""
+        if self.max_usd is None:
+            return False
+        reserve = max(UNPRICED_TURN_USD, self.largest)
+        if self.stop is None and self.spent + reserve > self.max_usd:
+            self.stop = (f"stopped on budget: ${self.spent:.2f} spent of the ${self.max_usd:.2f} cap, "
+                         f"and the next case reserves ${reserve:.2f}")
+        if self.stop is None:
+            self._save(open=reserve)
+        return self.stop is not None
+
+    def _save(self, **started) -> None:
+        if self.path is None:
+            return
+        try:
+            tmp = self.path.with_name(self.path.name + ".tmp")
+            tmp.write_text(json.dumps({"spent": self.spent, "largest": self.largest, **started}))
+            os.replace(tmp, self.path)
+        except OSError as exc:
+            self.stop = (f"stopped on budget: the spend file {self.path} could not be written "
+                         f"({type(exc).__name__}), so a later file could not know the spend")
+
+    def add(self, entry) -> None:
+        if self.max_usd is None:
+            return
+        def price(cost, partial):
+            if cost is None:
+                return UNPRICED_TURN_USD
+            return max(cost, UNPRICED_TURN_USD) if partial else cost
+        if entry.turns_meta:
+            charge = sum(price(t.cost, t.partial) for t in entry.turns_meta)
+            charge += UNPRICED_TURN_USD * max(0, entry.turns_sent - len(entry.turns_meta))
+        elif entry.cost is not None:
+            charge = price(entry.cost, entry.cost_partial)
+        else:
+            charge = UNPRICED_TURN_USD * entry.turns_sent
+        self.spent += charge
+        self.largest = max(self.largest, charge)
+        self._save()
+
+
 def run_suite(*, base_url, auth_header, tier, scope="specific", family=None, variant_id=None,
               corpus_path, out_dir, post_query=None, get_progress=None, bundle_reader=None,
               pace_s=0.0, run_consistency: bool = False, sample: float = 1.0, seed: int = 0,
               cases_path=None, force_route=None, force_parser_mode=None,
               sleep=time.sleep, clock=time.monotonic, prompt_variant=None,
-              session_clients=None, on_case=None) -> NessieManifest:
+              session_clients=None, on_case=None,
+              max_usd=None, spend_file=None) -> NessieManifest:
     """One whole run.
 
     `force_route` forces every turn, the consistency groups' included (a normal run
@@ -487,13 +567,19 @@ def run_suite(*, base_url, auth_header, tier, scope="specific", family=None, var
     started = _iso(clock)
     entries: list[NessieManifestEntry] = []
     total = len(variants)
+    cap = SpendCap(max_usd, spend_file)
+    not_run: list[str] = []
     for v in variants:
+        if cap.refuses():
+            not_run.append(v.id)
+            continue
         entry = run_case(
             v, tier=tier, post_query=post_query, get_progress=get_progress,
             bundle_reader=bundle_reader, pace_s=pace_s, force_route=force_route,
             force_parser_mode=force_parser_mode, prompt_variant=prompt_variant,
             strip_route_criteria=force_route is not None, sleep=sleep, clock=clock)
         entries.append(entry)
+        cap.add(entry)
         if on_case is not None:
             try:
                 on_case(len(entries), total, entry)
@@ -502,6 +588,9 @@ def run_suite(*, base_url, auth_header, tier, scope="specific", family=None, var
     if run_consistency:
         from NessieAI.tests.nessie_tests import consistency
         for g in corpus.load_consistency_groups(corpus_path):
+            if cap.refuses():
+                not_run.append(g["id"])
+                continue
             # Each query is a paid turn like any other, so it is priced like one.
             # Groups used to record no cost at all.
             g_turns: list[TurnMeta] = []
@@ -578,8 +667,9 @@ def run_suite(*, base_url, auth_header, tier, scope="specific", family=None, var
                     elapsed_s=round(clock() - g_t0, 3),
                     expected_fail=g_expected_fail,
                     **case_money(g_turns, turns_sent=g_sent[0])))
+            cap.add(entries[-1])
     manifest = NessieManifest(started_at=started, ended_at=_iso(clock), tier=tier, scope=scope,
-                              entries=entries, **run_meta)
+                              entries=entries, budget_stop=cap.stop, not_run=not_run, **run_meta)
     Path(out_dir).mkdir(parents=True, exist_ok=True)
     write_manifest(manifest, Path(out_dir) / "manifest.json")
     report.generate_html(manifest, Path(out_dir))

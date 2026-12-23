@@ -443,6 +443,8 @@ if [ $DO_NESSIE = 1 ]; then
   esac
   set -a; . "$H/.config/nextseek/ci.env"; set +a        # never echo these
   docker compose exec -T nextseek mkdir -p /app/runs </dev/null
+  # the launch's spend, one file for all case files: made here once and never reset (the harness stops if it is gone)
+  docker compose exec -T nextseek sh -c "test -f /app/runs/spend-$TAG.json || echo '{\"spent\": 0, \"largest\": 0}' > /app/runs/spend-$TAG.json" </dev/null
   for f in $CASES; do
     RUN=$INSTANCE-${f%.json}
     cp "$IN/$f" "$L/$f" || { say "CASES missing $f"; continue; }
@@ -470,7 +472,9 @@ if [ $DO_NESSIE = 1 ]; then
     docker compose exec -T -e "$PW" -e "$NESSIE_ON=1" nextseek uv run manage.py nessie --tier full \
       --cases /app/runs/$f --user "$U" --password-env "$PW" $NESSIE_FLAGS \
       --out /app/runs/$RUN </dev/null > "$L/nessie-$RUN.log" 2>&1
-    say "NESSIE_EXIT run=$RUN exit=$? utc=$(date -u +%FT%TZ)"
+    rc=$?
+    say "NESSIE_EXIT run=$RUN exit=$rc utc=$(date -u +%FT%TZ)"
+    [ "$rc" != 3 ] || say "FINDING BUDGET_STOP run=$RUN stopped on budget; the cases not run are listed in nessie-$RUN.log and report.html"
     docker cp nextseek:/app/runs/$RUN "$L/" > /dev/null 2>&1
     docker cp nextseek:/app/runs/$RUN "$H/backups/" > /dev/null 2>&1
   done

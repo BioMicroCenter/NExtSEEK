@@ -13,7 +13,8 @@ EXIT_CODES = """exit codes
      run a wrong answer is the measurement, not a gate failure)
   2  bad arguments. Owned by argparse, which is why no abort below reuses it:
      a wrapper that retried "the budget code" would loop forever on a typo.
-  3  --bayesian: the budget ceiling was reached. MONEY WAS SPENT and every
+  3  the --max-usd ceiling stopped the run. MONEY WAS SPENT. A normal run lists
+     the cases not run in its manifest and report.html. Under --bayesian every
      completed arm is on disk; rerun with a higher --max-usd and --resume.
   4  --bayesian: refused, --out already holds a paired run. Nothing was billed.
   5  --bayesian: the preflight refused the run -- the server did not honour
@@ -59,7 +60,7 @@ _SELECTION_FLAGS = (
     ("--consistency", "consistency"),
 )
 _PAIRED_ONLY_FLAGS = (
-    ("--max-usd", "max_usd"), ("--resume", "resume"), ("--full-timeout", "full_timeout"),
+    ("--resume", "resume"), ("--full-timeout", "full_timeout"),
 )
 # The route and parser forces of a normal run. `--bayesian` forces both routes
 # itself, so it refuses these as it refuses a second selection source.
@@ -125,11 +126,17 @@ def build_parser() -> argparse.ArgumentParser:
                         "force_route is silently dropped for anyone else. Budget it with "
                         "--max-usd and resume it with --resume.")
     p.add_argument("--max-usd", type=float, default=None,
-                   help="--bayesian only. Run-level USD ceiling, cumulative across resumes. "
-                        "Aborts cleanly before the arm that would breach it, keeping every "
-                        "completed arm; exit 3. Every turn's router and engine cost, NS and "
-                        "CC, counts toward it; a turn whose cost was not observed adds "
-                        "nothing, so the real spend can pass the ceiling.")
+                   help="Run-level USD ceiling; exit 3 when it stops the run. A normal run starts "
+                        "no further case once spent + reserve would pass it (reserve: $0.50 or the "
+                        "dearest case so far), so one unusually dear case can still pass it; a turn "
+                        "with no observed cost counts $0.50. Every turn's router and engine cost, "
+                        "NS and CC, counts toward it. Under --bayesian it is cumulative across "
+                        "resumes, keeps every completed arm, and a turn whose cost was not "
+                        "observed adds nothing.")
+    p.add_argument("--spend-file", type=Path, default=None,
+                   help="Normal run with --max-usd only. Carries the spend across the runs of one "
+                        "launch. It must exist: start it as {\"spent\": 0, \"largest\": 0}. A "
+                        "missing or unreadable one stops the run.")
     p.add_argument("--resume", action="store_true", default=False,
                    help="--bayesian only. Continue the paired run in --out: every (variant, arm) "
                         "already recorded there is skipped rather than repaid.")
@@ -264,20 +271,21 @@ def main(argv=None) -> int:
     auth = http_driver.basic_auth(a.user, a.password)
     supplied = _supplied_flags(argv)
 
+    if a.spend_file and (a.bayesian or a.max_usd is None):
+        build_parser().error("--spend-file needs --max-usd on a normal run (not --bayesian).")
     if a.bayesian:
         return _run_bayesian(a, auth, supplied)
 
     # The mirror of `_run_bayesian`'s mutual exclusion, and keyed on supplied-ness
     # for the same reason: `--full-timeout 600` names the default value, so a
-    # value comparison saw nothing and accepted it. `run_suite` has no budget
-    # ceiling, no resume and no per-turn deadline parameter, so silently accepting
-    # these would leave an operator believing a spending cap is in force on a paid
-    # full-tier run while nothing at all is capped.
+    # value comparison saw nothing and accepted it. `run_suite` has no resume
+    # and no per-turn deadline parameter, so silently accepting these would leave an
+    # operator believing they are in force on a paid full-tier run.
     paired_only = [name for name, dest in _PAIRED_ONLY_FLAGS if dest in supplied]
     if paired_only:
         build_parser().error(
             f"{', '.join(paired_only)} only applies to --bayesian; a normal run has "
-            f"no budget ceiling, no resume and no per-turn deadline.")
+            f"no resume and no per-turn deadline.")
     if a.force_parser_mode and a.force_route != "ns":
         build_parser().error(
             "--force-parser-mode needs --force-route ns: the switch lives in the NS "
@@ -303,7 +311,8 @@ def main(argv=None) -> int:
             out_dir=a.out, bundle_reader=bundle_reader, pace_s=a.pace,
             run_consistency=run_consistency, sample=a.sample, seed=a.seed,
             force_route=a.force_route, force_parser_mode=a.force_parser_mode,
-            prompt_variant=a.prompt_variant)
+            prompt_variant=a.prompt_variant,
+            max_usd=a.max_usd, spend_file=a.spend_file)
     except runner.BundleReaderUnavailable as e:
         print(f"nessie: {e}")
         print(f"nessie: exit {EXIT_BUNDLE_READER_UNAVAILABLE}. The full tier works inside the "
@@ -334,4 +343,8 @@ def main(argv=None) -> int:
     # The same string report.html and `manage.py nessie` print. The turns
     # themselves are each case's `turns_meta` in the manifest.
     print(f"nessie: fallback: {summary['fallback_display']}")
+    if manifest.budget_stop:
+        print(f"nessie: {manifest.budget_stop} (exit 3). Not run ({len(manifest.not_run)}): "
+              f"{', '.join(manifest.not_run) or 'none'}")
+        return 3
     return 1 if fails else 0

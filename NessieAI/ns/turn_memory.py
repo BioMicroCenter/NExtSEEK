@@ -90,6 +90,20 @@ def user_question(turn) -> str:
     return QueryTask.objects.filter(pk=turn.task_id).values_list("query", flat=True).first() or ""
 
 
+def append_event(turn, event: str, data: dict) -> None:
+    """Append one event to the progress of the turn's QueryTask, also after the turn has ended.
+
+    The row lock keeps this write from dropping the turn's events. The turn's own writer reads without a lock, so an
+    event it saves in the same instant can drop this one. Only ``progress`` is saved: the task's status and result
+    are the turn's."""
+    from django.db import transaction
+    from nextseek_api.assistant.models_db import QueryTask
+    with transaction.atomic():
+        task = QueryTask.objects.select_for_update().get(pk=turn.task_id)
+        task.progress = [*(task.progress or []), {"event": event, "data": data}]
+        task.save(update_fields=["progress"])
+
+
 def get_vocabulary(turn) -> dict | None:
     value = _rows(turn).values_list("vocabulary", flat=True).first()
     return value if isinstance(value, dict) else None

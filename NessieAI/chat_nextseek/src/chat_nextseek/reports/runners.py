@@ -65,6 +65,27 @@ def _report_projects(config, project_id) -> "tuple[tuple[int, ...] | None, str |
     return scope.project_ids, None
 
 
+class _GraphReadError(RuntimeError):
+    """A graph read that came back not ok (``tool_neo4j_query`` returns the failure instead of raising it)."""
+
+
+def _is_database_error(exc: Exception) -> bool:
+    from mysql.connector import Error as MySQLError  # noqa: PLC0415
+    from neo4j.exceptions import DriverError, Neo4jError  # noqa: PLC0415 (importing this module needs no driver)
+
+    return isinstance(exc, (_GraphReadError, MySQLError, DriverError, Neo4jError))
+
+
+def _error_text(exc: Exception) -> str:
+    """A report failure as the caller may read it: a plain ``ValueError``'s own message (an unknown project lists only
+    the caller's projects), else the exception's class. The repr, which can carry a host or SQL, goes to the log."""
+    print(f"[DEBUG][REPORTER] {exc!r}")
+    if type(exc) is ValueError:
+        return str(exc)
+    what = "a database read failed" if _is_database_error(exc) else "the report step failed"
+    return f"{what} ({type(exc).__name__})"
+
+
 def _project_condition(column: str, ids: "tuple[int, ...]") -> "tuple[str, list]":
     """A SQL condition keeping ``column`` to ``ids``; an empty set keeps nothing."""
     if not ids:
@@ -214,7 +235,7 @@ def _neo4j_investigation_sample_uuids(
     print("[REPORTER][NEO4J] Running investigation sample report query", {"cypher": cypher, "params": params})
     res = tool_neo4j_query(config, cypher, params)
     if not res.get("ok"):
-        raise RuntimeError(res.get("error", "Neo4j query failed"))
+        raise _GraphReadError(res.get("error", "Neo4j query failed"))
     return [r["uuid"] for r in (res.get("data") or []) if r.get("uuid")]
 
 
@@ -491,7 +512,7 @@ def run_project_sample_report(
         }
 
     except Exception as e:
-        return {"ok": False, "error": repr(e)}
+        return {"ok": False, "error": _error_text(e)}
 
 
 def _investigation_filing(cursor, investigation_scope: dict, sop_ids: list, visible) -> None:
@@ -713,7 +734,7 @@ def run_project_protocols_report(
         }
 
     except Exception as e:
-        return {"ok": False, "error": repr(e)}
+        return {"ok": False, "error": _error_text(e)}
 
 
 def run_project_published_report(  # noqa: C901
@@ -820,7 +841,8 @@ def run_project_published_report(  # noqa: C901
     neo4j_result = tool_neo4j_query(config, cypher, cypher_params)
 
     if not neo4j_result.get("ok"):
-        samples_result = {"ok": False, "error": neo4j_result.get("error", "Neo4j query failed")}
+        print(f"[DEBUG][REPORTER] published graph read failed: {neo4j_result.get('error')!r}")
+        samples_result = {"ok": False, "error": "a database read failed (graph)"}
     else:
         rows = neo4j_result.get("data") or []
         uids = [r["uuid"] for r in rows if r.get("uuid")]
@@ -970,7 +992,7 @@ WHERE {prod_where};
                     "unparsable_titles": unparsable_p,
                 }
     except Exception as e:
-        protocols_result = {"ok": False, "error": repr(e)}
+        protocols_result = {"ok": False, "error": _error_text(e)}
 
     # ── 3. Write artifact + return ─────────────────────────────────────────────
     report_filename = f"project_{project_label}_{ts}.published.json"
@@ -1188,7 +1210,17 @@ def reporter_reply_footer(
         if not saved_files:
             lines.append("- **Download report:** none generated")
     else:
-        lines.append(f"- **Download report:** `{reporter_result.get('uuid_report_file')}`")
+        path = reporter_result.get("uuid_report_file") or reporter_result.get("report_file")
+        lines.append(f"- **Download report:** `{path}`" if path else "- **Download report:** none generated")
+
+    titles = (reporter_result.get("titles_preview") or []) if summary_mode == "protocols" else []
+    if titles:
+        note = f"- **Protocol titles ({len(titles)} of {reporter_result.get('titles_saved') or len(titles)}):**"
+        # The file is written before a lab scope narrows the result.
+        if (reporter_result.get("scope") or {}).get("kind") == "lab":
+            note += " the file is not narrowed to the lab"
+        lines.append(note)
+        lines.extend(f"  - `{title}`" for title in titles)
 
     if summary_mode in ("RPPR", "samples"):
         samples_block = reporter_result.get("samples") or {} if summary_mode == "RPPR" else reporter_result
@@ -1342,6 +1374,23 @@ def _entity_named_by_labs(config, lab_names: "list[str] | None") -> "dict | None
 TOP_TYPES_SHOWN = 5
 
 
+def _split_totals(block: dict) -> dict:
+    """How the lab and year counts add up against the report's total, computed so the writer never guesses it.
+    A single key is the scope, not a split (see ``_top_labs``)."""
+    total = block.get("rows_returned")
+    if not isinstance(total, int):
+        return {}
+    lines = []
+    for name, key in (("lab", "labs_table"), ("year", "years_table")):
+        table = block.get(key) or {}
+        if len(table) > 1:
+            added = sum(table.values())
+            relation = "equal to" if added == total else "more than" if added > total else "less than"
+            sum_text = f"{added:,}, {relation}"
+            lines.append(f"all {name} counts together add up to {sum_text} the total of {total:,}")
+    return {"split_totals": lines} if lines else {}
+
+
 def _types_not_itemised(table, shown: int = TOP_TYPES_SHOWN) -> "dict | None":
     """``{"types": n, "samples": m}`` for the sample types past the top ``shown`` of a sampletypes table, or None
     when all of them are itemised. The writer gets only the top types, so the reply must say what it left out."""
@@ -1427,8 +1476,7 @@ def run_reporter_summary(
         try:
             return fn(*a, **kw)
         except Exception as e:
-            print(f"[DEBUG][REPORTER] {block} block failed: {e!r}")
-            return {"ok": False, "error": repr(e), "block": block}
+            return {"ok": False, "error": _error_text(e), "block": block}
 
     try:
         if summary_mode == "RPPR":
@@ -1472,7 +1520,14 @@ def run_reporter_summary(
                 day_range=day_range, outputs_root=log_dir or "outputs",
             ), fallback_labs)
     except Exception as e:
-        reporter_result = {"ok": False, "error": repr(e)}
+        reporter_result = {"ok": False, "error": _error_text(e)}
+
+    # An RPPR or published result carries its errors on its blocks; the reply reads the top one.
+    if not reporter_result.get("ok") and not reporter_result.get("error"):
+        for block in ("samples", "protocols"):
+            if error := (reporter_result.get(block) or {}).get("error"):
+                reporter_result["error"] = error
+                break
 
     # The uuid list exists so scoping can run; past this point it is dead weight.
     # reporter_result reaches debug_payload (orchestrator.py:715,769) and
@@ -1522,6 +1577,7 @@ def run_reporter_summary(
             # global one — which is how task 812's prose reported 50,179 records for
             # a report whose samples block held 0.
             "scope": r.get("scope"),
+            **_split_totals(r),
         }
 
     reporter_summary: dict = {
@@ -1548,6 +1604,7 @@ def run_reporter_summary(
             "top_labs": _top_labs((reporter_result.get("protocols") or {}).get("labs_table")),
             "years": top_items((reporter_result.get("protocols") or {}).get("years_table"), 10),
             "scope": (reporter_result.get("protocols") or {}).get("scope"),
+            **_split_totals(reporter_result.get("protocols") or {}),
         }
         reporter_summary["published"] = {
             "samples": _sub_summary((reporter_result.get("published") or {}).get("samples") or {}),
@@ -1561,7 +1618,12 @@ def run_reporter_summary(
             "top_labs": _top_labs(reporter_result.get("labs_table")),
             "years": top_items(reporter_result.get("years_table"), 10),
             "top_months": top_items(reporter_result.get("months_table"), 12),
+            **_split_totals(reporter_result),
         })
+        if shown := len(reporter_result.get("titles_preview") or []):
+            total = reporter_result.get("titles_saved") or shown
+            count = f"all {total}" if shown == total else f"the first {shown} of {total}"
+            reporter_summary["titles_listed_below"] = f"{count} protocol titles are listed under your reply"
     elif summary_mode == "published":
         pub_samples = reporter_result.get("samples") or {}
         pub_protocols = reporter_result.get("protocols") or {}

@@ -45,6 +45,7 @@ import pathlib
 import re
 import sys
 from collections import Counter
+from html import escape as html_escape
 
 # This script lives in .claude/skills/nessie-run-review/scripts/, so the repo root is
 # four levels up; the triage form lives in the importable package.
@@ -349,13 +350,19 @@ def main():
     ]
 
     title = triage.get("title", "nessie_tests run review")
+    reframe = triage.get("reframe", "")
+    # A `--max-usd` run that stopped looks like a complete smaller run unless the page says so.
+    if manifest.get("budget_stop"):
+        not_run = manifest.get("not_run") or []
+        reframe = (f"<b>{html_escape(manifest['budget_stop'])}.</b> Not run ({len(not_run)}): "
+                   f"{html_escape(', '.join(not_run) or 'none')}<br>{reframe}")
     data = {
         "schema_version": review_data.SCHEMA_VERSION,
         "header": {"title": title, "eyebrow": triage.get("eyebrow", ""),
                    "headline": triage.get("headline", ""), "subhead": triage.get("subhead", ""),
                    "runroot": triage.get("runroot", "/app/outputs/<run>")},
         "meta": {"runline": triage.get("runline", []), "stats": stats,
-                 "reframe": triage.get("reframe", ""),
+                 "reframe": reframe,
                  "coverage_lede": triage.get("coverage_lede"),
                  # The CURRENT cap, taken from limits.py rather than frozen here. A triage may
                  # still pin an older one to review a run that really was capped at 250.

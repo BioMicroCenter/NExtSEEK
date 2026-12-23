@@ -1421,3 +1421,97 @@ def test_a_slow_list_gets_no_breakdown(monkeypatch):
     rows = [{"uuid": f"A-{i}", "type": "T"} for i in range(4)]
     assert g2.whole_result_breakdown(_cfg(), PAIR_CYPHER, PAIR_PARAMS, rows, elapsed_ms=g2.SKIP_AFTER_MS + 1) is None
     assert calls == []
+
+
+# -- a named value every matched record already holds narrows nothing (NF-1221) -------------------------------------
+# Dev task 4547: the project name is also the stored Scientist value of every patient the study scope matched, and the
+# review said the search had not filtered on it and offered "Only <name>".
+SOLE_CASES = [
+    ("Do any TCGA lung cancer patients have sequencing data?", "T_PAT", "Patient", "Scientist", "TCGA",
+     "MATCH (p:T_PAT)-[:IN_STUDY]->(st:Study) WHERE st.title IN ['LUAD','LUSC'] AND EXISTS "
+     "{ (d:T_D_SEQ)-[:DERIVED_FROM*1..12]->(p) } RETURN st.title AS study, count(DISTINCT p) AS n"),
+    ("How many Orchard tissue samples are there?", "T_TIS", "Tissue", "Project", "Orchard",
+     "MATCH (t:T_TIS) WHERE t.Organ = 'Leaf' RETURN count(t) AS n"),
+]
+
+
+def _sole_review(case):
+    question, label, type_name, attr, value, cypher = case
+    catalog = DictCatalog({f"{label}.*": [[attr, 2]], f"{label}.{attr}": [[value, 900], ["Another", 3]],
+                           f"{label}.@name": [[type_name, 903]]})
+    inp = _inp(cypher, rows=[{"n": 900}], total=1, question=question)
+    review = review_tier1(inp, catalog)
+    assert review.suggestion["label"] == f"Only {value}" and value in review.disclosure
+    return inp, review
+
+
+def _graph_holds(monkeypatch, distinct, without):
+    """The distinct-value probe answers ``distinct``; the count of records without the value answers ``without``."""
+    asked = []
+
+    def count_of(config, cypher, parameters, *, timeout_s=10):
+        asked.append((cypher, parameters))
+        total = distinct if "RETURN DISTINCT" in cypher else without
+        return {"ok": total is not None, "total": total, "error": None, "elapsed_ms": 1}
+    monkeypatch.setattr(g2, "count_of", count_of)
+    return asked
+
+
+@pytest.mark.parametrize("case", SOLE_CASES, ids=["real", "other"])
+def test_a_value_every_matched_record_holds_drops_the_finding_and_its_chip(monkeypatch, case):
+    inp, review = _sole_review(case)
+    asked = _graph_holds(monkeypatch, distinct=1, without=0)
+    out = g2.run_tier2(object(), inp, review)
+    assert out.suggestion is None and out.disclosure is None and out.verdict == "ok"
+    assert not next(c for c in out.checks if c.name == "unapplied_value").fired
+    cypher, params = asked[-1]
+    assert f".{case[3]} IS NULL OR " in cypher and cypher.endswith("RETURN 1 AS n")
+    assert case[4] in params.values()
+    assert review.suggestion is not None                             # the Tier 1 review is not changed
+
+
+@pytest.mark.parametrize("distinct, without", [(1, 4), (1, None), (None, 0), (2, 0)],
+                         ids=["some-lack-it", "count-failed", "probe-failed", "two-values"])
+def test_the_finding_stays_unless_every_matched_record_is_shown_to_hold_the_value(monkeypatch, distinct, without):
+    inp, review = _sole_review(SOLE_CASES[1])
+    _graph_holds(monkeypatch, distinct=distinct, without=without)
+    out = g2.run_tier2(object(), inp, review)
+    assert out.suggestion["label"] == "Only Orchard" and "did not filter" in out.disclosure
+    assert next(c for c in out.checks if c.name == "unapplied_value").fired
+
+
+def test_a_slow_turn_keeps_the_finding(monkeypatch):
+    inp, review = _sole_review(SOLE_CASES[1])
+    asked = _graph_holds(monkeypatch, distinct=1, without=0)
+    inp.elapsed_ms = g2.SKIP_AFTER_MS + 1
+    out = g2.run_tier2(object(), inp, review)
+    assert asked == [] and out.suggestion["label"] == "Only Orchard"
+
+
+@pytest.mark.parametrize("case", SOLE_CASES, ids=["real", "other"])
+def test_the_without_statement_is_proven_for_a_member(monkeypatch, case):
+    inp, review = _sole_review(case)
+    asked = _graph_holds(monkeypatch, distinct=1, without=0)
+    g2.run_tier2(object(), inp, review)
+    outcome = scope_cypher(*asked[-1], MEMBER)
+    assert isinstance(outcome, Scoped), getattr(outcome, "reasons", None)
+
+
+def test_count_of_reads_no_rows_as_a_known_zero(fake_driver):
+    fake_driver(_Session([], total=0))
+    got = g2.count_of(_cfg(), "MATCH (t:T_TIS) WITH t WHERE t.Project IS NULL RETURN 1 AS n", {})
+    assert got["ok"] and got["total"] == 0
+
+
+def test_the_second_count_gets_only_what_is_left_of_the_budget(monkeypatch):
+    inp, review = _sole_review(SOLE_CASES[1])
+    now, timeouts = [0.0], []
+    monkeypatch.setattr(g2, "_clock", lambda: now[0])
+
+    def count_of(config, cypher, parameters, *, timeout_s=10):
+        timeouts.append(timeout_s)
+        now[0] += 5.0
+        return {"ok": True, "total": 1 if "RETURN DISTINCT" in cypher else 0, "error": None, "elapsed_ms": 5000}
+    monkeypatch.setattr(g2, "count_of", count_of)
+    g2.run_tier2(object(), inp, review, budget_s=8.0)
+    assert timeouts[1] <= 3
