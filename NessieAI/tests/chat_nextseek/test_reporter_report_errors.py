@@ -9,6 +9,8 @@ from __future__ import annotations
 import types
 
 import pytest
+from mysql.connector.errors import InterfaceError
+from neo4j.exceptions import ServiceUnavailable
 
 from chat_nextseek.graph_scope import SCOPE_ATTR, GraphScope
 from chat_nextseek.reports import runners
@@ -51,10 +53,16 @@ def test_only_the_callers_projects_are_listed(tmp_path, scope, listed, mode):
 
 
 @pytest.mark.parametrize("mode", ["RPPR", "samples"])
-def test_a_failure_that_is_not_about_the_request_names_only_its_class(monkeypatch, tmp_path, mode):
+@pytest.mark.parametrize("exc, said", [
+    (InterfaceError("Can't connect to server on 'db.internal' (111)"), "a database read failed (InterfaceError)"),
+    (ServiceUnavailable("no route to 'graph.internal'"), "a database read failed (ServiceUnavailable)"),
+    (runners._GraphReadError("bad Cypher on 'graph.internal'"), "a database read failed (_GraphReadError)"),
+    (KeyError("db.internal"), "the report step failed (KeyError)"),
+    (PermissionError("/srv/private"), "the report step failed (PermissionError)"),
+])
+def test_a_failure_that_is_not_about_the_request_names_only_its_class(monkeypatch, tmp_path, mode, exc, said):
     def boom(*a, **k):
-        raise ConnectionError("Can't connect to server on 'db.internal' (111)")
+        raise exc
     for name in ("run_project_sample_report", "run_project_protocols_report", "run_project_published_report"):
         monkeypatch.setattr(runners, name, boom)
-    error = _run(tmp_path, "Project one", mode, ADMIN)["error"]
-    assert error == "a database read failed (ConnectionError)"
+    assert _run(tmp_path, "Project one", mode, ADMIN)["error"] == said

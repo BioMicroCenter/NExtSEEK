@@ -65,11 +65,25 @@ def _report_projects(config, project_id) -> "tuple[tuple[int, ...] | None, str |
     return scope.project_ids, None
 
 
+class _GraphReadError(RuntimeError):
+    """A graph read that came back not ok (``tool_neo4j_query`` returns the failure instead of raising it)."""
+
+
+def _is_database_error(exc: Exception) -> bool:
+    from mysql.connector import Error as MySQLError  # noqa: PLC0415
+    from neo4j.exceptions import DriverError, Neo4jError  # noqa: PLC0415 (importing this module needs no driver)
+
+    return isinstance(exc, (_GraphReadError, MySQLError, DriverError, Neo4jError))
+
+
 def _error_text(exc: Exception) -> str:
     """A report failure as the caller may read it: a plain ``ValueError``'s own message (an unknown project lists only
     the caller's projects), else the exception's class. The repr, which can carry a host or SQL, goes to the log."""
     print(f"[DEBUG][REPORTER] {exc!r}")
-    return str(exc) if type(exc) is ValueError else f"a database read failed ({type(exc).__name__})"
+    if type(exc) is ValueError:
+        return str(exc)
+    what = "a database read failed" if _is_database_error(exc) else "the report step failed"
+    return f"{what} ({type(exc).__name__})"
 
 
 def _project_condition(column: str, ids: "tuple[int, ...]") -> "tuple[str, list]":
@@ -221,7 +235,7 @@ def _neo4j_investigation_sample_uuids(
     print("[REPORTER][NEO4J] Running investigation sample report query", {"cypher": cypher, "params": params})
     res = tool_neo4j_query(config, cypher, params)
     if not res.get("ok"):
-        raise RuntimeError(res.get("error", "Neo4j query failed"))
+        raise _GraphReadError(res.get("error", "Neo4j query failed"))
     return [r["uuid"] for r in (res.get("data") or []) if r.get("uuid")]
 
 
