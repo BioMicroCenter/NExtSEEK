@@ -199,19 +199,25 @@ def test_every_forced_recreate_of_a_rebuild_is_saved_first(repo, monkeypatch, ar
     assert forced
 
 
-def test_the_switchover_saves_after_the_stop(repo, monkeypatch):
+@pytest.mark.parametrize("switchover", [False, True], ids=["stop-first", "switchover"])
+def test_no_log_is_saved_while_web_is_down(repo, monkeypatch, switchover):
+    """A save can take minutes a container. Stop-first web waits for the worker's migrate, so a save between the two
+    recreates, or after the switchover's stop, would keep the restart page up that much longer."""
     from startup.steps import volumes
 
     cc._saved_state(repo, ci_profile="dev")
     cc._mock_rebuild(monkeypatch)
-    cc._stub_ownership(monkeypatch, user_changed=True)
+    cc._stub_nessie_prerequisites(monkeypatch)
+    cc._stub_ownership(monkeypatch, user_changed=switchover)
     seen = _record(monkeypatch)
-    monkeypatch.setattr(volumes, "stop_app_services", lambda root, env: seen.append(("stop",)))
-    result = CliRunner().invoke(cli.app, ["rebuild", "--no-ci"])
+    monkeypatch.setattr(volumes, "stop_app_services", lambda root, env: seen.append(("stop", ("web",), True)))
+    result = CliRunner().invoke(cli.app, ["rebuild", "--no-ci", *([] if switchover else ["--stop-first"])])
     assert result.exit_code == 0, result.output
-    assert seen[0] == ("stop",) and seen[1] == ("save", ownership.STOP_SERVICES), seen
+    down = next(i for i, step in enumerate(seen) if step[0] != "save" and "web" in step[1] and step[2])
     saves = [s for step in seen if step[0] == "save" for s in step[1]]
-    assert len(saves) == len(set(saves))   # nothing saved twice
+    assert not [step for step in seen[down:] if step[0] == "save" and step[1]], seen
+    assert {"web", "nextseek"} <= set(saves) and len(saves) == len(set(saves)), seen   # all of them, none twice
+    assert not switchover or set(ownership.STOP_SERVICES) <= set(saves)
 
 
 def test_a_web_that_had_exited_is_saved_before_the_plain_up_replaces_it(tmp_path, monkeypatch):

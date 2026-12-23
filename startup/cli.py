@@ -1181,10 +1181,10 @@ def rebuild(
             ui.warn("the app containers change user (to 10001): no swap. Stopping web, nextseek and the "
                     "sidecar, fixing ownership of every volume and bind, then starting the sidecar and "
                     "the app; users see the restart page meanwhile.")
+            keep_logs(*ownership.STOP_SERVICES)   # before the stop: a slow save must not lengthen it
             try:
                 with ui.spinner("stopping web, nextseek and the sidecar"):
                     volumes.stop_app_services(REPO_ROOT, state.compose_env())
-                    keep_logs(*ownership.STOP_SERVICES)   # stopped, not yet replaced
                 volumes.ensure_app_ownership(REPO_ROOT, state.compose_env(), check_only=False,
                                              say=_say_ownership)
                 compose_up(services=("nextseek-sidecar",), project_dir=REPO_ROOT, env=state.compose_env(),
@@ -1209,14 +1209,16 @@ def rebuild(
                         f"about a minute. {why}")
         in_place = tuple(s for s in policy.restart_services
                          if s != "web" and not (switchover_sidecar and s == "nextseek-sidecar"))
+        # Every save before the first recreate: stop-first web is down until the worker is back. The swap saves web
+        # itself, and the switchover has saved its three.
+        keep_logs(*(s for s in policy.restart_services if not (s == "web" and swap_web)
+                    and not (switchover_sidecar and s in ownership.STOP_SERVICES)))
         with ui.spinner(f"recreating {policy.name} runtimes"):
             if "web" in policy.restart_services and not swap_web:
                 # Stop-first: web alone, before the worker. The old web drains and
                 # stops before the worker is recreated and migrates, so old code never
                 # serves on the new schema; the new web waits in the entrypoint until
                 # the worker has migrated.
-                if not switchover_sidecar:   # the switchover saved it after the stop
-                    keep_logs("web")
                 compose_up(
                     services=("web",),
                     project_dir=REPO_ROOT,
@@ -1224,7 +1226,6 @@ def rebuild(
                     force_recreate=True,
                     no_deps=True,
                 )
-            keep_logs(*(s for s in in_place if not (switchover_sidecar and s in ownership.STOP_SERVICES)))
             compose_up(
                 services=in_place,
                 project_dir=REPO_ROOT,
