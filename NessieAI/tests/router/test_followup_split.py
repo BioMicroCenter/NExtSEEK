@@ -296,6 +296,7 @@ _NS_BUILT = [
     "Give me the RPPR progress report file for those",
     "Create the nf-core samplesheet csv for those samples",
     "Make me a sample sheet file for nf-core from those",
+    "Write the RPPR for those",
 ]
 
 
@@ -317,6 +318,9 @@ def test_a_file_nextseek_builds_keeps_the_routers_choice(router_says_ns, split, 
     "Compare those to our GEO submission and send me the file",
     "Download that report",
     "Make the GEO workbook from that file",
+    "Export those samples that were already submitted to GEO as a CSV",
+    "Save those as a csv so that I can include them in my progress report",
+    "Which of these are in progress and report them as a csv",
 ])
 def test_other_files_for_those_still_go_to_cc(router_says_ns, split, query):
     d = policy._decide_route(_User(), _Req(query), force_cc=False,

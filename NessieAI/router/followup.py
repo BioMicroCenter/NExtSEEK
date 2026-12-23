@@ -221,9 +221,9 @@ _EXPRESSION_ASK = re.compile(
 _NS_BUILT_FILE = re.compile(
     r"\b(?:GEO|SRA|PRIDE)\s+(?:(?:metadata|sequencing|sample)\s+){0,2}(?:submission|deposit\w*|package|workbook|"
     r"spreadsheet)\b"
-    r"|\b(?:submit\w*|submission|deposit\w*)\s+(?:(?:those|these|them|the|my|our)\s+(?:\w+\s+){0,2}?)?"
+    r"|\b(?:submit|submitting|submission|deposit|depositing|deposition)\s+(?:(?:those|these|them|the|my|our)\s+(?:\w+\s+){0,2}?)?"
     r"(?:to|for)\s+(?:GEO|SRA|PRIDE)\b"
-    r"|\b(?:NIH|RPPR|progress)\b(?:[\s/-]+\w+){0,2}?\s+report\b"
+    r"|\bRPPR\b|\b(?:NIH|(?<!in )progress)\b(?:[\s/-]+\w+){0,2}?\s+report\b"
     r"|\bsamplesheets?\b|\bnf-?core\s+sample\s+sheets?\b|\bsample\s+sheets?\b[^.?!]{0,30}?\bnf-?core\b",
     re.IGNORECASE,
 )
@@ -232,8 +232,8 @@ _NS_BUILT_FILE = re.compile(
 _BEYOND_A_BUILT_FILE = re.compile(
     r"\b(?:plot\w*|charts?|figures?|visuali[sz]\w*|code|scripts?|python|compar\w*|analy[sz]\w*)\b"
     r"|\b(?:submission|deposit)\s+(?:dates?|accessions?|status|ids?|numbers?|links?)\b"
-    r"|\b(?:spreadsheet|workbook|csv|tsv|excel|xlsx|table|list)\b[^.?!]{0,20}?\b(?:for|in)\s+(?:my|our|the|an?)\s+"
-    r"(?:[\w-]+\s+){0,3}?report\b",
+    r"|\b(?:spreadsheet|workbook|csv|tsv|excel|xlsx|table|list)\b[^.?!]{0,60}?\b(?:for|in)\s+(?:my|our|the|an?)\s+"
+    r"(?:[\w-]+\s+){0,3}?(?:report|RPPR)\b",
     re.IGNORECASE)
 
 
