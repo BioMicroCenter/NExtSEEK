@@ -18,6 +18,7 @@ modes (env HARNESS_MODE):
 env: HARNESS_MODEL (embedder), HARNESS_VERSIONS (default "old,new": the run/<dir> names; the first is
      the baseline), HARNESS_MIN_K / HARNESS_RATIO / HARNESS_MAX_K (cutoff), HARNESS_TAG (file suffix).
 """
+import functools
 import json
 import os
 import sys
@@ -66,7 +67,10 @@ def served_assays(ver, committed, titles):
 
 
 def lex_rank(q, items, doc_fn, code_key):
-    """The product's own word score over every row, best first (the shortlist keeps only the top)."""
+    """The product's own word score over every row, best first (the shortlist keeps only the top). Empty on code from
+    before lexical_scores: only analyze.py and explain_lex.py read it, never the replay or compare_code.py."""
+    if not hasattr(cm, "lexical_scores"):
+        return []
     return sorted(cm.lexical_scores(q, items, doc_fn, code_key), key=lambda x: (x[0], x[1]), reverse=True)
 
 
@@ -106,7 +110,9 @@ def main():
     t0 = time.time()
     from sentence_transformers import SentenceTransformer
     model = SentenceTransformer(MODEL)
-    enc = lambda texts: model.encode(texts, convert_to_numpy=True, show_progress_bar=False)
+    # A question is asked of every index of every version: embed it once.
+    one = functools.lru_cache(maxsize=None)(lambda t: model.encode([t], convert_to_numpy=True, show_progress_bar=False))
+    enc = lambda texts: one(texts[0]) if len(texts) == 1 else model.encode(texts, convert_to_numpy=True, show_progress_bar=False)
     cat = {v: build(v, enc) for v in VERSIONS}
     trunc = {}
     for v in VERSIONS:

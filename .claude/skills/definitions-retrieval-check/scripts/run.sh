@@ -4,9 +4,10 @@
 #
 # usage: bash run.sh <work dir> <minilm|bge> [extra docker -e args, e.g. -e HARNESS_MODE=replay]
 # The work dir holds run/<version>/ catalogs, questions.json and (for replay) replay_turns.json.
+# HARNESS_REPO=<another checkout> runs that checkout's code instead of this one's (old code against new code).
 set -euo pipefail
 WD=$(cd "$1" && pwd); M=$2; shift 2
-REPO=$(cd "$(dirname "$0")/../../../.." && pwd)
+REPO=$(cd "${HARNESS_REPO:-$(dirname "$0")/../../../..}" && pwd)
 case $M in
   minilm) MODEL=sentence-transformers/all-MiniLM-L6-v2 ;;
   bge) MODEL=BAAI/bge-small-en-v1.5 ;;
