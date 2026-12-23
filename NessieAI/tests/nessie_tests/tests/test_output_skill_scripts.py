@@ -73,12 +73,12 @@ def _entries():
     ]
 
 
-def _run_dir(tmp_path, entries=None, triage=None):
+def _run_dir(tmp_path, entries=None, triage=None, **record):
     run = tmp_path / "run"
     run.mkdir()
     (run / "manifest.json").write_text(json.dumps(
         {"started_at": "t0", "ended_at": "t1", "tier": "full", "scope": "all",
-         "entries": entries if entries is not None else _entries()}), encoding="utf-8")
+         "entries": entries if entries is not None else _entries(), **record}), encoding="utf-8")
     (run / "turns.json").write_text("[]", encoding="utf-8")
     tri = tmp_path / "triage.json"
     tri.write_text(json.dumps(triage or {"title": "t"}), encoding="utf-8")
@@ -117,6 +117,28 @@ def test_build_report_produces_a_report_with_one_record_per_case(tmp_path):
 
 
 # --------------------------------------------------------------------------- #
+# build_report: a run that stopped on its budget
+STOP = "stopped on budget: $21.80 spent of the $22.00 cap, and the next case reserves $0.50"
+
+
+def _reframe(html):
+    return json.loads(html.split('id="review-data">')[1].split("</script>")[0])["meta"]["reframe"]
+
+
+def test_a_budget_stop_is_on_the_page_with_the_cases_that_did_not_run(tmp_path):
+    html = _build(tmp_path, triage={"title": "t", "reframe": "Dev is green."},
+                  budget_stop=STOP, not_run=["graph.never", "cc.<never>"])
+    reframe = _reframe(html)
+    assert STOP in reframe and "Not run (2): graph.never, cc.&lt;never&gt;" in reframe
+    assert reframe.endswith("Dev is green.")
+    assert _load("check_page").check(html) == []
+
+
+def test_a_run_with_no_stop_says_nothing_about_a_budget(tmp_path):
+    html = _build(tmp_path, triage={"title": "t", "reframe": "Dev is green."}, budget_stop=None, not_run=[])
+    assert _reframe(html) == "Dev is green."
+
+
 # build_report: the stat tiles
 # --------------------------------------------------------------------------- #
 
