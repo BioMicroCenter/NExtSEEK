@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import sys
 
 
 def _norm_text(text: str) -> str:
@@ -14,12 +15,38 @@ def _norm_text(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip()
 
 
+#: Words that say how something is asked or joined, never what it is about. A definition that happens to hold "that"
+#: and "with" must not outrank the right one, so the word match drops them on both sides. Besides common English, the
+#: last two lines hold the words nearly every question here uses for anything at all, and the definitions with them.
+#: A word that could name a sample, a method or a field does not belong here ("t" of T cell, "d" of D.SEQ).
+FILLER_WORDS = frozenset("""
+    a an the this that these those it its they them their there here
+    i me my we us our you your
+    is are was were be been being am do does did done have has had having
+    can could will would shall should may might must
+    of in on at to from by for with without within into onto as about between among through during than then
+    out up off over under because while
+    and or but if so not no nor also just only both either each every any all some such other more one ones
+    who whom whose which what when where why how many much
+    find show list give tell get see look looking want need please let know now instead again
+    s re ve ll
+    sample samples data dataset datasets
+    type types record records use uses used using called
+""".split())
+
+
+def _content(text: str) -> str:
+    """``text`` normalized, without its filler words; kept whole when it holds nothing else."""
+    words = _norm_text(text).split()
+    return " ".join([w for w in words if w not in FILLER_WORDS] or words)
+
+
 def _tokenize(text: str) -> set[str]:
     """
-    Tokenize normalized text into a set with simple plural/ies reductions.
+    Tokenize normalized text into a set with simple plural/ies reductions, filler words left out.
     Expands tokens to catch small inflection variants while keeping output deterministic.
     """
-    tokens = set(_norm_text(text).split())
+    tokens = set(_content(text).split())
     expanded: set[str] = set()
     for t in tokens:
         expanded.add(t.rstrip("s"))
@@ -60,6 +87,45 @@ def _doc_from_assay(assay: dict) -> tuple[str, set[str]]:
     ]
     doc = " ".join(str(p) for p in parts if p)
     return doc, _tokenize(doc)
+
+
+#: How a curator retires a definition: its description opens "Retired: use <the row that replaced it>."
+_RETIRED = re.compile(r"\s*retired\s*:\s*use\s+(.+)", re.IGNORECASE | re.DOTALL)
+#: What may follow the replacement's title in that text. Anything else means the text gives a longer title.
+_TITLE_ENDS = re.compile(r"\s*$|[.,;:](?:\s|$)|\s+or\s")
+
+
+def is_retired(row: dict) -> bool:
+    """True when the row's description opens with "Retired: use ..."."""
+    return bool(_RETIRED.match(str(row.get("Description") or "")))
+
+
+def _names_type(text: str, row: dict) -> bool:
+    """The question holds the sample type's code as a word of its own, alone or opening a sample's UID."""
+    code = str(row.get("SampleType") or "")
+    return bool(code) and bool(re.search(rf"(?<![\w.]){re.escape(code)}(?!\w)", text, re.IGNORECASE))
+
+
+def _names_assay(text: str, row: dict) -> bool:
+    """The question holds the assay's title, with or without the title's bracketed part."""
+    name, q = str(row.get("Name") or ""), f" {_norm_text(text)} "
+    titles = {_norm_text(name), _norm_text(re.sub(r"\([^)]*\)", " ", name))} - {""}
+    return any(f" {t} " in q for t in titles)
+
+
+def _on_offer(text: str, rows: list[dict] | None, id_field: str, named) -> list[dict]:
+    """The rows this question may choose from. A retired row gives way to the row that replaced it, unless the
+    question names it (samples filed under it are still there) or the replacement is not on this box's list: then
+    the old row is the only one the box has for that kind of thing, whatever its text says."""
+    rows = rows or []
+    live = {str(r.get(id_field) or "").casefold() for r in rows if not is_retired(r)} - {""}
+
+    def replaced(row: dict) -> bool:
+        m = _RETIRED.match(str(row.get("Description") or ""))
+        use = m[1].casefold() if m else ""
+        return any(use.startswith(i) and _TITLE_ENDS.match(use, len(i)) for i in live)
+
+    return [r for r in rows if not replaced(r) or named(text or "", r)]
 
 
 def _score_pair(query_norm: str, doc_norm: str, overlap_pct: float, code_bonus: float) -> float:
@@ -106,6 +172,9 @@ def shortlist_catalog(
          (ratio, min_k, max_k). Code-hit items always included.
       3. Any unexpected failure inside the hybrid path → fall through to
          legacy lexical path; `diagnostics.fallback_reason` records why.
+
+    On every path a retired definition gives way to the one that replaced it
+    (`_on_offer`).
     """
     diagnostics: dict = {
         "sampletype_codes": [],
@@ -115,6 +184,9 @@ def shortlist_catalog(
         "enabled": False,
         "fallback_reason": None,
     }
+
+    sampletypes = _on_offer(user_text, sampletypes, "SampleType", _names_type)
+    assays = _on_offer(user_text, assays, "Name", _names_assay)
 
     # Path 1/3: no/unready indexes → legacy
     st_ready = sampletype_index is not None and getattr(sampletype_index, "ready", False)
@@ -175,34 +247,46 @@ def _legacy_shortlist(
     )
 
 
-def _legacy_shortlist_one(
-    user_text: str, items: list[dict], k: int | None, doc_fn, code_key: str | None,
-) -> list[dict]:
-    """Top ``k`` items by blended score, or every item ranked when ``k`` is None (no cut)."""
+#: The rows closest in meaning to the question that always stay on the shortlist, whatever the word match says.
+KEEP_CLOSEST = 3
+
+
+def lexical_scores(
+    user_text: str, items: list[dict], doc_fn, code_key: str | None,
+) -> list[tuple[bool, float, dict]]:
+    """(the question holds the item's code, blended word score, item) for every item, in the catalog's own order.
+
+    Codes are looked for in the whole question; the word score compares both sides without their filler words."""
     q_norm = _norm_text(user_text)
+    q_content = _content(user_text)
     q_tokens = _tokenize(user_text)
-    if not q_norm:
-        return items[:k]
+    q_norm_nospace = q_norm.replace(" ", "")
     scored = []
     for item in items:
         doc, doc_tokens = doc_fn(item)
-        doc_norm = _norm_text(doc)
         overlap = 0.0
         if q_tokens and doc_tokens:
             overlap = (len(q_tokens & doc_tokens) / max(len(q_tokens), 1)) * 100.0
         code_bonus = 0.0
         code_hit = False
-        if code_key:
-            code = (item.get(code_key) or "").lower()
-            if code:
-                code_plain = code.replace(".", "")
-                q_norm_nospace = q_norm.replace(" ", "")
-                if code in q_norm or code_plain in q_norm_nospace:
-                    code_bonus += 35.0; code_hit = True
-                if code in q_tokens or code_plain in q_tokens:
-                    code_bonus += 15.0; code_hit = True
-        score = _score_pair(q_norm, doc_norm, overlap, code_bonus)
-        scored.append((code_hit, score, item))
+        code = (item.get(code_key) or "").lower() if code_key else ""
+        if code:
+            code_plain = code.replace(".", "")
+            if code in q_norm or code_plain in q_norm_nospace:
+                code_bonus += 35.0; code_hit = True
+            if code in q_tokens or code_plain in q_tokens:
+                code_bonus += 15.0; code_hit = True
+        scored.append((code_hit, _score_pair(q_content, _content(doc), overlap, code_bonus), item))
+    return scored
+
+
+def _legacy_shortlist_one(
+    user_text: str, items: list[dict], k: int | None, doc_fn, code_key: str | None,
+) -> list[dict]:
+    """Top ``k`` items by blended score, or every item ranked when ``k`` is None (no cut)."""
+    if not _norm_text(user_text):
+        return items[:k]
+    scored = lexical_scores(user_text, items, doc_fn, code_key)
     scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
     return [item for _, _, item in scored[:k]]
 
@@ -220,83 +304,49 @@ def _hybrid_shortlist(
     """Run lexical + semantic + code-hit, fuse with RRF, dynamic-cutoff.
 
     Returns (shortlisted_items, ranks_dict) where ranks_dict is keyed by
-    the item's id_field value.
+    the item's id_field value. Every item returned is ``catalog``'s own row.
     """
     from chat_nextseek.helpers.tools.catalog_semantic import fuse_rrf, dynamic_cutoff  # noqa: PLC0415
 
-    q_norm = _norm_text(user_text)
-    q_tokens = _tokenize(user_text)
-
-    # The semantic index may be built from a richer catalog than `catalog`
-    # (e.g. FULL assays for embedding, MIN passed in here for LLM consumption).
-    # Map id_field → MIN entry so every returned item comes from `catalog`,
-    # never from sem_index._items_by_id.
-    catalog_by_id: dict[str, dict] = {item.get(id_field, ""): item for item in catalog}
-
-    def _to_min(item: dict) -> dict:
-        return catalog_by_id.get(item.get(id_field, ""), item)
-
-    # Lexical ranking — full catalog, sorted desc by score, take top max_k
-    lex_scored: list[tuple[dict, float]] = []
-    for item in catalog:
-        doc, doc_tokens = lex_doc_fn(item)
-        doc_norm = _norm_text(doc)
-        overlap = 0.0
-        if q_tokens and doc_tokens:
-            overlap = (len(q_tokens & doc_tokens) / max(len(q_tokens), 1)) * 100.0
-        code_bonus = 0.0
-        if code_key:
-            code = (item.get(code_key) or "").lower()
-            if code:
-                code_plain = code.replace(".", "")
-                q_norm_nospace = q_norm.replace(" ", "")
-                if code in q_norm or code_plain in q_norm_nospace:
-                    code_bonus += 35.0
-                if code in q_tokens or code_plain in q_tokens:
-                    code_bonus += 15.0
-        score = _score_pair(q_norm, doc_norm, overlap, code_bonus)
-        lex_scored.append((item, score))
-    lex_scored.sort(key=lambda x: -x[1])
+    # Lexical ranking: the whole catalog, sorted desc by score, take top max_k
+    lex_scored = lexical_scores(user_text, catalog, lex_doc_fn, code_key)
     lex_ranked: list[tuple[dict, float, int]] = [
-        (item, score, rank + 1) for rank, (item, score) in enumerate(lex_scored[:max_k])
+        (item, score, rank + 1)
+        for rank, (_, score, item) in enumerate(sorted(lex_scored, key=lambda x: -x[1])[:max_k])
     ]
 
-    # Semantic ranking
-    sem_ranked: list[tuple[dict, float, int]] = sem_index.query(user_text, top_n=max_k)
+    # Semantic ranking, over the rows of ``catalog`` only. The index is built from a richer catalog (full rows, also
+    # of assays this box does not serve), so it ranks everything and the rows not on offer are dropped before ranks
+    # are given: left in, they take places in the cutoff and the shortlist comes out short. Ids match ignoring case,
+    # as assay_catalog joins a box's titles to their definitions.
+    by_id: dict[str, dict] = {str(item.get(id_field) or "").casefold(): item for item in catalog}
+    on_offer = [
+        (by_id[key], score)
+        for item, score, _ in sem_index.query(user_text, top_n=sys.maxsize)
+        if (key := str(item.get(id_field) or "").casefold()) in by_id
+    ]
+    sem_ranked: list[tuple[dict, float, int]] = [
+        (item, score, rank + 1) for rank, (item, score) in enumerate(on_offer[:max_k])
+    ]
+
+    # A word ranking in which no row shares a word with the question orders the catalog by chance: no vote.
+    q_tokens = _tokenize(user_text)
+    if sem_ranked and not any(q_tokens & lex_doc_fn(item)[1] for item in catalog):
+        lex_ranked = []
 
     # Code-hit set (unconditional inclusion)
-    code_hits: list[dict] = []
-    code_hit_ids: set[str] = set()
-    if code_key:
-        for item in catalog:
-            code = (item.get(code_key) or "").lower()
-            if not code:
-                continue
-            code_plain = code.replace(".", "")
-            q_norm_nospace = q_norm.replace(" ", "")
-            if code in q_norm or code_plain in q_norm_nospace or code in q_tokens or code_plain in q_tokens:
-                code_hits.append(item)
-                code_hit_ids.add(item.get(id_field, ""))
+    code_hits: list[dict] = [item for hit, _, item in lex_scored if hit]
+    code_hit_ids: set[str] = {item.get(id_field, "") for item in code_hits}
 
     # RRF fuse lex + sem
     fused = fuse_rrf(lex_ranked, sem_ranked, id_fn=lambda x: x.get(id_field, ""), k=60)
     fused_kept = dynamic_cutoff(fused, ratio=ratio, min_k=min_k, max_k=max_k)
 
-    # Union: code-hits first (preserve catalog order), then fused minus duplicates.
-    # Remap every item to its MIN counterpart so the caller never sees objects
-    # that originated from the semantic index's (possibly richer) catalog.
+    # Union: code-hits first (preserve catalog order), then fused, then the rows closest in meaning, which a row
+    # low in the word ranking can otherwise push under the cutoff; minus duplicates.
     seen: set[str] = set()
     result: list[dict] = []
-    for item in code_hits:
-        item = _to_min(item)
-        key = item.get(id_field, "")
-        if key in seen:
-            continue
-        result.append(item); seen.add(key)
-    for item in fused_kept:
-        if item.get(id_field, "") not in catalog_by_id:  # only in the index's richer catalog: this box does not list it
-            continue
-        item = _to_min(item)
+    for item in code_hits + fused_kept + [item for item, _, rank in sem_ranked if rank <= KEEP_CLOSEST]:
         key = item.get(id_field, "")
         if key in seen:
             continue
