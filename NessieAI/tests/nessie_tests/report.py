@@ -115,6 +115,10 @@ def generate_html(manifest: NessieManifest, out_dir: Path) -> Path:
         for e in manifest.entries)
     cost = cost_summary(manifest.entries)
     fallback = fallback_summary(manifest.entries)
+    stopped = ""
+    if manifest.budget_stop:
+        stopped = (f"<p class=failed><b>{html.escape(manifest.budget_stop)}.</b> Not run "
+                   f"({len(manifest.not_run)}): {html.escape(', '.join(manifest.not_run) or 'none')}</p>")
     doc = (f"<html><head><title>nessie {manifest.tier}/{manifest.scope}</title>"
            "<style>.failed{background:#fdd}.passed{background:#dfd}.error{background:#fbb}"
            ".xpass{background:#ffe0b2}.outage{background:#e0e0e0}"
@@ -132,7 +136,7 @@ def generate_html(manifest: NessieManifest, out_dir: Path) -> Path:
            # this line and the CLI's cannot drift; it says `unmeasured` when the
            # harness stopped polling before `query_complete` and `PARTIAL` when
            # only some cases reported — an NS-routed case never reports one.
-           f"<p>cost: {html.escape(cost['cost_display'])}</p>"
+           f"<p>cost: {html.escape(cost['cost_display'])}</p>{stopped}"
            # Shared with the CLI and `manage.py nessie` for the same reason. The
            # turns are listed per case in the manifest's `turns_meta`.
            f"<p>fallback: {html.escape(fallback['fallback_display'])}</p>"

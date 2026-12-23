@@ -1168,6 +1168,9 @@ def runner_values(data: dict, brief: BriefForm, d: Path, exp_full: str, cases: l
         flags.append(f"--force-route {brief.nessie.force_route}")
     if brief.nessie and brief.nessie.pace_s:
         flags.append(f"--pace {brief.nessie.pace_s}")
+    if brief.nessie and brief.paid:
+        # the brief's budget is the run's cap; every case file of the launch adds to one spend file (run.sh)
+        flags.append(f"--max-usd {brief.paid.budget_usd} --spend-file /app/runs/spend-{tag}.json")
     markers = "\n".join(
         f"  marker {m.container} {shlex.quote(m.file)} '{m.pattern}'" for m in brief.live_markers) or "  :"
     return {

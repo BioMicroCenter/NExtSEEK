@@ -83,6 +83,7 @@ CI_NEW_REDS <ids>
 PINNED <file> measured={...} dropped=<ids>   # a cases file's non-empty _measure block re-pinned on this box
 FINDING PIN_FAILED <file> see <launch>/pin-<file>.log; this file's run was skipped
 NESSIE_START run=... utc=... login=admin|member  /  NESSIE_EXIT run=... exit=1 utc=...
+FINDING BUDGET_STOP run=... stopped on budget; ...
 STOPPED: <why>
 STOPPED: runner killed by SIGHUP after: <last line>      # its tmux died, or it was killed
 STOPPED: runner gone without finishing (its tmux or process died) after: <last line>   # written by the watcher
@@ -92,7 +93,9 @@ ALL_DONE
 ```
 
 `NESSIE_EXIT exit=1` means at least one non-known_fail case failed; it is not an infrastructure
-failure. A cases file whose pin failed has no NESSIE_START, so the Nessie section can hold fewer runs
+failure. `exit=3` is the spending stop, also a `FINDING BUDGET_STOP`: the brief's `budget_usd` caps all
+cases files of the launch through `/app/runs/spend-<TAG>.json`, and the run's log and report.html list
+the cases not run. A cases file whose pin failed has no NESSIE_START, so the Nessie section can hold fewer runs
 than the brief has cases files: count them against the `FINDING PIN_FAILED` lines.
 The `utc=` stamps are the `--since/--until` for `fetch_run.py` (the app clock is UTC).
 

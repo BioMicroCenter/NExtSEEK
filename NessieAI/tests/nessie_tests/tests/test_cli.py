@@ -266,10 +266,10 @@ def test_bayesian_refuses_every_other_selection_source(extra, monkeypatch, capsy
     assert "--bayesian" in msg and extra[0] in msg
 
 
-@pytest.mark.parametrize("extra", [["--max-usd", "40"], ["--resume"],
+@pytest.mark.parametrize("extra", [["--resume"],
                                    ["--full-timeout", "900"]])
 def test_the_paired_only_flags_refuse_to_be_silently_ignored(extra, monkeypatch, capsys):
-    """The mirror hazard. `run_suite` has no budget ceiling, no resume and no
+    """The mirror hazard. `run_suite` has no resume and no
     per-turn deadline parameter, so accepting these on a normal run would leave an
     operator believing a spending cap is in force on a paid full-tier run while
     nothing whatsoever is capped."""
