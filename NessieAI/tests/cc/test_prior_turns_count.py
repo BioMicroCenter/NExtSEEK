@@ -138,7 +138,13 @@ def test_a_count_past_the_cap_says_the_file_is_capped(tmp_path, outputs, monkeyp
     reader = _Reader(GraphScope.admin("test"), "NHP")
     dest, _ = _stage(tmp_path, outputs, [_ns_entry()], [_counted(outputs, NHP_COUNT, 3)], graph_query=reader)
     assert _uuids(dest / "turn-01" / "samples.csv") == ["NHP-1", "NHP-2"]
-    assert "(the first 2 of 3" in (dest / "MANIFEST.md").read_text()
+    md = (dest / "MANIFEST.md").read_text()
+    assert "(the first 2 of 3" in md
+    assert "sample UIDs: the first 2 of 3, in `samples.csv`" in md
+    assert "these are the samples it counted" not in md
+    # A later staging keeps the file, and still says it is capped.
+    _stage(tmp_path, outputs, [_ns_entry()], [_counted(outputs, NHP_COUNT, 3)], graph_query=reader)
+    assert "sample UIDs: the first 2 of 3, in `samples.csv`" in (dest / "MANIFEST.md").read_text()
 
 
 @pytest.mark.parametrize("cypher, data", [

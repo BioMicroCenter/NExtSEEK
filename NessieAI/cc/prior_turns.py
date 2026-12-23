@@ -432,7 +432,7 @@ def _stage_counted(counted: tuple[int, str, dict], turn_dir: Path, graph_query: 
         return {"counted_key": key, "counted_mismatch": True}
     if previous.get("counted_key") == key and (turn_dir / SAMPLES_CSV).is_file():
         files.extend(f for f in previous.get("files") or [] if f.get("file") == SAMPLES_CSV)
-        return {k: previous.get(k) for k in ("samples_key", "samples_count", "counted_key")}
+        return {**{k: previous.get(k) for k in ("samples_key", "samples_count", "counted_key")}, "counted_total": n}
     try:
         # trips=False: one failed listing may be this statement's own fault, so older turns still get theirs.
         result = _as_dict(graph_query(listing, parameters, trips=False))
@@ -451,7 +451,7 @@ def _stage_counted(counted: tuple[int, str, dict], turn_dir: Path, graph_query: 
         return {"counted_key": key, "counted_mismatch": True}
     staged = _stage_samples(uids, turn_dir, graph_query, previous, files, skipped, scope_key=scope_key,
                             total=n, named="this turn counted")
-    return {**staged, "counted_key": key} if staged.get("samples_count") else staged
+    return {**staged, "counted_key": key, "counted_total": n} if staged.get("samples_count") else staged
 
 
 def _stage_ns_turn(entry: dict, bundle: dict, turn_dir: Path, *, safe_ns_path: SafePath,
@@ -616,8 +616,11 @@ def _render_manifest(turns: list[dict]) -> str:
             if t["sample_uids"]:
                 lines.append(f"- sample UIDs: {t['sample_uids']}, in `rows.csv`")
             elif t.get("samples_count") and t.get("counted_key"):
-                lines.append(f"- sample UIDs: {t['samples_count']}, in `samples.csv` (this turn returned a count: "
-                             "these are the samples it counted)")
+                total = t.get("counted_total") or 0
+                capped = total > MAX_SAMPLE_UIDS
+                number = f"the first {MAX_SAMPLE_UIDS} of {total}" if capped else t["samples_count"]
+                lines.append(f"- sample UIDs: {number}, in `samples.csv` (this turn returned a count: "
+                             f"these are {'the first of ' if capped else ''}the samples it counted)")
             elif t.get("count") and t.get("has_cypher"):
                 lines.append("- no sample UIDs: this turn returned a count or grouped rows. The cypher in "
                              "`search_details.json` is the whole definition of its samples: to list them or "
