@@ -431,6 +431,10 @@ git diff --name-only HEAD@{1} HEAD -- '*migrations*'
 #    The worker and dispatcher reattach the existing
 #    attribute_mutation_broker SQLite volume; rebuild does not remove or renew
 #    that volume.
+#    Before it replaces or removes a container, rebuild saves that container's `docker logs` to
+#    container-logs/ (kept 90 days). A container recreated in place is saved before it stops, so its
+#    shutdown lines are not kept. Not covered: `reset`, the plain `compose up` of install and reset,
+#    and a container replaced by hand with docker.
 
 # 4. Watch the boot (entrypoint runs collectstatic → DB probe → migrate):
 docker compose logs -f web     # until gunicorn workers are up; no FAILED markers (the worker: docker logs -f nextseek)

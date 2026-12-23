@@ -118,6 +118,9 @@ hours. If the status has not moved for 30 minutes, report it; do not kill anythi
 uv run $K/launch.py ssh --brief $D/brief.json --purpose pull     # -> $D/box.tgz, unpacked into $D
 ```
 
+Old container logs are on the box, not in the pull: `<repo>/container-logs/<UTC time>-<container>.log.gz`,
+saved by `./startup.sh rebuild` before it removes a container, readable by the deploy account only, 90 days.
+
 ## The one-connection rule, as code
 
 `launch.py ssh` is the only door. It builds the transport per instance (dev: the whole remote

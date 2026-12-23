@@ -24,6 +24,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Sequence
 
+from startup.lib import container_logs
 from startup.lib.docker_ops import _build_env
 
 NGINX = "nextseek_nginx"
@@ -204,10 +205,14 @@ def swap(run, repo_root: Path, *, say=print, warn=print, sleep=time.sleep,
             "`docker compose exec nextseek_nginx nginx -s reload`, then rebuild again.")
     if not ids:
         say("no web container is running: starting one (no swap needed)")
+        # an exited one is still there, and `up` replaces it when the image changed
+        container_logs.save_containers(
+            repo_root, run(["docker", "compose", "ps", "-a", "-q", "web"]).stdout.split(), warn=warn)
         _ok(run, up_web, "starting web")
         return "started"
     if not run(["docker", "compose", "ps", "-q", "--status=running", NGINX]).stdout.strip():
         say("the front door is down, so nobody is being served: replacing web in place")
+        container_logs.save_containers(repo_root, ids, warn=warn)
         _ok(run, [*up_web[:-1], "--force-recreate", "web"], "recreating web")
         return "started"
 
@@ -247,6 +252,7 @@ def swap(run, repo_root: Path, *, say=print, warn=print, sleep=time.sleep,
                 f"docker stop {old_name} failed ({(r.stderr or '').strip()[-200:]}). The front door already "
                 f"serves {new_name}; stop and remove {old_name} by hand, then delete "
                 "docker/nginx-upstream/pin.conf and reload nginx.")
+        container_logs.save_containers(repo_root, [old], warn=warn)   # stopped, so its last lines are in
         _ok(run, ["docker", "rm", old], f"removing {old_name}")
         _pin(run, repo_root, None)
         say(f"swap done: {new_name} serves, pin removed")
@@ -254,6 +260,7 @@ def swap(run, repo_root: Path, *, say=print, warn=print, sleep=time.sleep,
     except BaseException:
         if not committed:
             if new:
+                container_logs.save_containers(repo_root, [new], warn=warn)   # why it did not take over
                 run(["docker", "rm", "-f", new])
             try:
                 _pin(run, repo_root, None)

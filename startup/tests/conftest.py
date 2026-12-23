@@ -75,3 +75,13 @@ def _never_write_the_checkouts_env(monkeypatch):
     real, checkout = config.ensure_host_gid, Path(__file__).resolve().parents[2]
     monkeypatch.setattr(config, "ensure_host_gid", lambda repo_root: Path(repo_root) / ".env"
                         if Path(repo_root).resolve() == checkout else real(repo_root))
+
+
+@pytest.fixture(autouse=True)
+def _no_real_container_logs(monkeypatch):
+    """A rebuild test must never reach the machine's docker: every save fails, warns and goes on."""
+    try:
+        from startup.lib import container_logs
+    except ImportError:
+        return
+    monkeypatch.setattr(container_logs, "DOCKER", "/bin/false")

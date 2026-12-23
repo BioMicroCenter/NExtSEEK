@@ -311,6 +311,8 @@ startup/.ci-write-run.xml
 # The checkout's log directory (LOG_DIR=./logs in docker-compose.yml): graph_sync's run directories, journals and
 # archives are written there.
 /logs/
+# `./startup.sh rebuild` saves each container's log here before removing it (startup/lib/container_logs.py)
+/container-logs/
 
 # nf-core selection evals: outputs built from production metadata and SOP text. Never commit them.
 NessieAI/chat_nextseek/evals/prod_digests*.json
